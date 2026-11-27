@@ -69,6 +69,7 @@ def _order_lines(order: SalesOrder, note: DeliveryNote | None) -> list[dict]:
                 "line_no": line.line_no,
                 "description": line.description,
                 "drawing_no": line.drawing_no,
+                "drawing_rev": line.drawing_rev,
                 "unit": line.unit,
                 "ordered": str(line.quantity),
                 "delivered_before": f"{before:.3f}",

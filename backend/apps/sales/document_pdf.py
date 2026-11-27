@@ -329,3 +329,15 @@ def build(doc: Document, *, compress: bool = True) -> bytes:
         pageCompression=1 if compress else 0,
     ).build(story, onFirstPage=on_page, onLaterPages=on_page)
     return buffer.getvalue()
+
+
+def drawing_rev(line) -> str:
+    """The drawing revision of a proforma or sales order line (testing T14, 20 Nov 2026: the
+    proforma printed "Drawing dwg123456" without "rev 01"). Lines made before the revision
+    was copied onto them take it from their quotation line, for the same drawing."""
+    if getattr(line, "drawing_rev", ""):
+        return line.drawing_rev
+    source = getattr(line, "quotation_line", None)
+    if source is not None and source.drawing_no == line.drawing_no:
+        return source.drawing_rev
+    return ""

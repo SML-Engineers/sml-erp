@@ -12,7 +12,7 @@ from apps.core.models import Company
 from apps.core.print_layout import ALIGN
 from apps.vouchers.printing import Table, _logo
 
-from .document_pdf import GRID, SHADE, SLOGAN, qty
+from .document_pdf import GRID, SHADE, SLOGAN, drawing_rev, qty
 from .models import DeliveryNote
 
 # key, label shown in the designer, may it be hidden?
@@ -134,6 +134,8 @@ def contents(note: DeliveryNote, widths: dict[str, float]) -> dict:
         for n, line in enumerate(note.lines.select_related("order_line"), start=1):
             ol = line.order_line
             text = ol.description + (f"\nDrawing {ol.drawing_no}" if ol.drawing_no else "")
+            if ol.drawing_no and drawing_rev(ol):
+                text += f" rev {drawing_rev(ol)}"
             unit = "" if ol.unit == "pcs" else f" {ol.unit}"
             rows.append(
                 [

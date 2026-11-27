@@ -164,7 +164,9 @@ function NoteForm({ note, orderId, lines, address }: { note?: DNDetail; orderId?
                 <td>{l.line_no}</td>
                 <td>
                   {l.description}
-                  {l.drawing_no && <div className="muted">{l.drawing_no}</div>}
+                  {l.drawing_no && (
+                    <div className="muted">{l.drawing_rev ? t("dn.drawingRev", { no: l.drawing_no, rev: l.drawing_rev }) : l.drawing_no}</div>
+                  )}
                   {l.schedule.length > 0 && (
                     <div className="muted">{l.schedule.map((d) => `${d.due_date}: ${formatQuantity(d.quantity)}`).join(" · ")}</div>
                   )}

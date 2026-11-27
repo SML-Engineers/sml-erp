@@ -179,3 +179,11 @@ test("asks before cancelling an issued delivery note (testing T49)", async () =>
   fireEvent.click(within(dialog).getByRole("button", { name: "No, go back" }));
   expect(calls).not.toHaveBeenCalledWith("/api/v1/delivery-notes/8/cancel/", expect.anything());
 });
+
+// Testing T14 (20 Nov 2026): the drawing revision decides what is made; it was missing.
+test("a line shows its drawing with the revision", async () => {
+  const shaft = { ...caps, description: "shaft", drawing_no: "dwg123456", drawing_rev: "01", quantity: "50.000" };
+  mockApi({ "GET /api/v1/delivery-notes/8/": { body: { ...draft, lines: [shaft] } } });
+  renderAt("/delivery-notes/8", <DeliveryNotePage />, "/delivery-notes/:id");
+  expect(await screen.findByText("dwg123456 rev 01")).toBeInTheDocument();
+});

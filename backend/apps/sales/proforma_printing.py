@@ -22,6 +22,7 @@ from .document_pdf import (
     Document,
     Line,
     build,
+    drawing_rev,
     heading,
     money,
     qty,
@@ -115,7 +116,9 @@ def document(proforma: ProformaInvoice) -> Document:
     for line in proforma.lines.select_related("tax_code"):
         text = line.description
         if line.drawing_no:
-            text += f"\nDrawing {line.drawing_no}"
+            text += f"\nDrawing {line.drawing_no}" + (
+                f" rev {drawing_rev(line)}" if drawing_rev(line) else ""
+            )
         if line.is_tooling:
             text += "\n(Tooling – charged once)"
         shown = qty(line.quantity) + ("" if line.unit == "pcs" else f" {line.unit}")

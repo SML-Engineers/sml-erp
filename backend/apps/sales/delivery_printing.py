@@ -13,7 +13,18 @@ from reportlab.platypus import KeepTogether, SimpleDocTemplate, Spacer
 from apps.core.models import Company
 from apps.vouchers.printing import Table
 
-from .document_pdf import GRID, MARGIN, MARK_COLOUR, SHADE, SLOGAN, WIDTH, Styles, letterhead, qty
+from .document_pdf import (
+    GRID,
+    MARGIN,
+    MARK_COLOUR,
+    SHADE,
+    SLOGAN,
+    WIDTH,
+    Styles,
+    drawing_rev,
+    letterhead,
+    qty,
+)
 from .models import DeliveryNote
 
 MARKS = {
@@ -89,6 +100,8 @@ def _standard(note: DeliveryNote, *, compress: bool = True) -> bytes:
     for n, line in enumerate(note.lines.select_related("order_line"), start=1):
         ol = line.order_line
         text = ol.description + (f"\nDrawing {ol.drawing_no}" if ol.drawing_no else "")
+        if ol.drawing_no and drawing_rev(ol):
+            text += f" rev {drawing_rev(ol)}"
         unit = "" if ol.unit == "pcs" else f" {ol.unit}"
         rows.append(
             [

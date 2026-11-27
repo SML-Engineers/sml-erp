@@ -619,6 +619,8 @@ class ProformaLine(models.Model):
     )
     description = models.TextField()
     drawing_no = models.CharField(max_length=50, blank=True)
+    # Testing T14 (20 Nov 2026): for machined parts the revision decides what is made.
+    drawing_rev = models.CharField(max_length=20, blank=True)
     quantity = models.DecimalField(max_digits=18, decimal_places=3)
     unit = models.CharField(max_length=20, default="pcs")
     unit_price = models.DecimalField(max_digits=18, decimal_places=2)
@@ -759,6 +761,8 @@ class SalesOrderLine(models.Model):
     )
     description = models.TextField()
     drawing_no = models.CharField(max_length=50, blank=True)
+    # Testing T14 (20 Nov 2026): for machined parts the revision decides what is made.
+    drawing_rev = models.CharField(max_length=20, blank=True)
     quantity = models.DecimalField(max_digits=18, decimal_places=3)
     unit = models.CharField(max_length=20, default="pcs")
     unit_price = models.DecimalField(max_digits=18, decimal_places=2)

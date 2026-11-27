@@ -9,7 +9,7 @@ quotations and orders (the same rules as the lists, services.visible and orders.
 
 from collections import OrderedDict
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import Q, QuerySet
 from django.utils import timezone
@@ -31,6 +31,18 @@ QUOTE = "quotation"  # workflow.DOC
 
 def _money(value) -> str:
     return f"{(value or ZERO):.2f}"
+
+
+def net_lkr(doc) -> Decimal:
+    """A quotation's or order's value before tax (after discount), in LKR: sales are compared
+    before tax (testing T13, 20 Nov 2026: a quotation with VAT and SSCL was counted with them,
+    next to others without tax)."""
+    if not doc.total_amount:
+        rate = getattr(doc, "exchange_rate", None) or Decimal("1")
+        return (doc.subtotal * rate).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    return (doc.subtotal * doc.total_lkr / doc.total_amount).quantize(
+        Decimal("0.01"), ROUND_HALF_UP
+    )
 
 
 def _in_period(rows: QuerySet, field: str, start: date | None, end: date | None) -> QuerySet:
@@ -69,8 +81,8 @@ REGISTER_COLUMNS = [
     Column("salesperson", "Salesperson", width=1.2),
     Column("status", "Status", width=1.1),
     Column("reason", "Won / lost because", width=1.4),
-    Column("total", "Total", width=1.2),
-    Column("total_lkr", "Total (LKR)", "money"),
+    Column("total", "Total with tax", width=1.2),
+    Column("value_lkr", "Value before tax (LKR)", "money"),
 ]
 
 
@@ -114,6 +126,7 @@ def register(
             "total": f"{q.currency.code} {q.total_amount:,.2f}",
             "total_amount": _money(q.total_amount),
             "total_lkr": _money(q.total_lkr),
+            "value_lkr": _money(net_lkr(q)),
         }
         for q in rows[:5000]
     ]
@@ -128,7 +141,7 @@ def register_summary(rows: list[dict]) -> list[dict]:
                 "status_code": code,
                 "status": STATUS_WORDS.get(code, name),
                 "count": 0,
-                "total_lkr": ZERO,
+                "value_lkr": ZERO,
             },
         )
         for code, name in Quotation.Status.choices
@@ -136,9 +149,9 @@ def register_summary(rows: list[dict]) -> list[dict]:
     for row in rows:
         entry = summary[row["status_code"]]
         entry["count"] += 1
-        entry["total_lkr"] += Decimal(row["total_lkr"])
+        entry["value_lkr"] += Decimal(row["value_lkr"])
     return [
-        {**entry, "total_lkr": _money(entry["total_lkr"])}
+        {**entry, "value_lkr": _money(entry["value_lkr"])}
         for entry in summary.values()
         if entry["count"]
     ]
@@ -166,7 +179,7 @@ WIN_LOSS_COLUMNS = [
     Column("outcome", "Outcome", width=0.7),
     Column("reason", "Reason", width=1.6),
     Column("note", "Note", width=2),
-    Column("total_lkr", "Total (LKR)", "money"),
+    Column("value_lkr", "Value before tax (LKR)", "money"),
 ]
 
 
@@ -199,6 +212,7 @@ def win_loss(
                 "reason": q.get_outcome_reason_display() if q.outcome_reason else "",
                 "note": q.outcome_note,
                 "total_lkr": _money(q.total_lkr),
+                "value_lkr": _money(net_lkr(q)),
             }
         )
     return result
@@ -217,7 +231,7 @@ def win_loss_summary(rows: list[dict]) -> dict:
     def add(entry, row):
         side = "won" if row["won"] else "lost"
         entry[side] += 1
-        entry[f"{side}_lkr"] += Decimal(row["total_lkr"])
+        entry[f"{side}_lkr"] += Decimal(row["value_lkr"])
 
     def out(entry):
         return {
@@ -260,7 +274,7 @@ ATTENTION_COLUMNS = [
     Column("division", "Division", width=0.6),
     Column("customer", "Customer", width=2),
     Column("salesperson", "Salesperson", width=1.2),
-    Column("total_lkr", "Total (LKR)", "money"),
+    Column("value_lkr", "Value before tax (LKR)", "money"),
 ]
 
 
@@ -299,6 +313,7 @@ def attention(user: User, *, division: str = "") -> list[dict]:
                 "customer": q.customer.name,
                 "salesperson": q.created_by.full_name,
                 "total_lkr": _money(q.total_lkr),
+                "value_lkr": _money(net_lkr(q)),
             }
         )
     result.sort(key=lambda r: (r["date"], r["label"]))
@@ -319,6 +334,7 @@ def attention(user: User, *, division: str = "") -> list[dict]:
                 "customer": q.customer.name,
                 "salesperson": q.created_by.full_name,
                 "total_lkr": _money(q.total_lkr),
+                "value_lkr": _money(net_lkr(q)),
             }
         )
     return result
@@ -479,8 +495,8 @@ def dashboard(user: User, division: str = "") -> dict:
     order_waiting_ids = [s.document_id for s in approvals.waiting_for(user, orders.DOC)]
     advances = advances_open(user, division=division)
 
-    def total(rows, field="total_lkr"):
-        return _money(sum((getattr(r, field) for r in rows), ZERO))
+    def total(rows):
+        return _money(sum((net_lkr(r) for r in rows), ZERO))
 
     return {
         "division": division,

@@ -149,7 +149,7 @@ function Register(props: { division: string; status: string }) {
         <ul className="chips" aria-label={t("salesReports.byStatus")}>
           {data.summary.map((s) => (
             <li key={s.status_code}>
-              {t(`quotations.statuses.${s.status_code}`)}: <strong>{s.count}</strong> · LKR {formatDecimal(s.total_lkr)}
+              {t(`quotations.statuses.${s.status_code}`)}: <strong>{s.count}</strong> · LKR {formatDecimal(s.value_lkr)}
             </li>
           ))}
         </ul>
@@ -169,8 +169,8 @@ function Register(props: { division: string; status: string }) {
             { id: "salesperson", header: t("salesReports.salesperson"), value: (r) => r.salesperson },
             { id: "status", header: t("vouchers.status"), value: (r) => t(`quotations.statuses.${r.status_code}`) },
             { id: "reason", header: t("salesReports.reason"), value: (r) => r.reason },
-            { id: "total", header: t("vouchers.total"), value: (r) => r.total },
-            { id: "lkr", header: t("salesReports.totalLkr"), value: (r) => r.total_lkr, money: true },
+            { id: "total", header: t("salesReports.totalWithTax"), value: (r) => r.total },
+            { id: "lkr", header: t("salesReports.valueBeforeTax"), value: (r) => r.value_lkr, money: true },
           ]}
         />
       )}
@@ -276,7 +276,7 @@ function WinLoss({ division }: { division: string }) {
             { id: "outcome", header: t("salesReports.outcome"), value: (r) => (r.won ? t("salesReports.won") : t("salesReports.lost")) },
             { id: "reason", header: t("salesReports.reason"), value: (r) => r.reason },
             { id: "note", header: t("salesReports.note"), value: (r) => r.note },
-            { id: "lkr", header: t("salesReports.totalLkr"), value: (r) => r.total_lkr, money: true },
+            { id: "lkr", header: t("salesReports.valueBeforeTax"), value: (r) => r.value_lkr, money: true },
           ]}
         />
       )}
@@ -312,7 +312,7 @@ function Attention({ division }: { division: string }) {
             },
             { id: "customer", header: t("quotations.customer"), value: (r) => r.customer },
             { id: "salesperson", header: t("salesReports.salesperson"), value: (r) => r.salesperson },
-            { id: "lkr", header: t("salesReports.totalLkr"), value: (r) => r.total_lkr, money: true },
+            { id: "lkr", header: t("salesReports.valueBeforeTax"), value: (r) => r.value_lkr, money: true },
           ]}
         />
       )}

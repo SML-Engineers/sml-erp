@@ -197,18 +197,54 @@ def _approval(q: Quotation) -> dict | None:
     return {
         "status": state.status,
         "waiting_with": waiting_with,
-        "history": [
-            {
-                "action": row.action,
-                "action_label": row.get_action_display(),
-                "level": row.level,
-                "by": row.user.full_name,
-                "at": row.acted_at,
-                "reason": row.reason,
-            }
-            for row in approvals.history(workflow.DOC, q.pk)
-        ],
+        "history": sorted(
+            [
+                {
+                    "action": row.action,
+                    "action_label": row.get_action_display(),
+                    "level": row.level,
+                    "by": row.user.full_name,
+                    "at": row.acted_at,
+                    "reason": row.reason,
+                }
+                for row in approvals.history(workflow.DOC, q.pk)
+            ]
+            + _after_approval(q),
+            key=lambda h: h["at"],
+        ),
     }
+
+
+def _after_approval(q: Quotation) -> list[dict]:
+    """Marked as sent and the outcome, with who and when (testing T16, 20 Nov 2026: the
+    history showed only "Submitted" and "Approved")."""
+    rows = []
+    if q.sent_at:
+        rows.append(
+            {
+                "action": "sent",
+                "action_label": "Marked as sent to the customer",
+                "level": None,
+                "by": q.sent_by.full_name if q.sent_by_id else "",
+                "at": q.sent_at,
+                "reason": "",
+            }
+        )
+    if q.outcome_at and q.status in (Quotation.Status.ACCEPTED, Quotation.Status.LOST):
+        why = q.get_outcome_reason_display() if q.outcome_reason else ""
+        rows.append(
+            {
+                "action": "outcome",
+                "action_label": "Customer accepted"
+                if q.status == Quotation.Status.ACCEPTED
+                else "Customer did not accept",
+                "level": None,
+                "by": q.outcome_by.full_name if q.outcome_by_id else "",
+                "at": q.outcome_at,
+                "reason": " · ".join(x for x in (why, q.outcome_note) if x),
+            }
+        )
+    return rows
 
 
 # --- Input ------------------------------------------------------------------------------

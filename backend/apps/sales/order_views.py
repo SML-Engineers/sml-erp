@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 
 from apps.accounting.models import TaxCode
 from apps.core import approvals
-from apps.core.models import Division
+from apps.core.models import AuditEvent, Division
 from apps.core.permissions import AreaAccess
 from apps.masters.models import Customer, CustomerContact
 
@@ -60,6 +60,55 @@ def _summary(o: SalesOrder, people=None) -> dict:
         # Who it waits for and who last acted (owner, 16 Nov 2026: clear statuses).
         row["people"] = people.get(o.pk)
     return row
+
+
+def _approval(o: SalesOrder, state) -> dict | None:
+    """The approval history, with the order's completion and cancellation, who and when
+    (testing T16, 20 Nov 2026: a cancellation showed in the box but not in the history)."""
+    history = []
+    if state is not None:
+        history = [
+            {
+                "action": row.action,
+                "action_label": row.get_action_display(),
+                "by": row.user.full_name,
+                "at": row.acted_at,
+                "reason": row.reason,
+            }
+            for row in approvals.history(orders.DOC, o.pk)
+        ]
+    done = (
+        AuditEvent.objects.filter(
+            event="sales_order_completed", object_type="sales.salesorder", object_id=str(o.pk)
+        )
+        .select_related("actor")
+        .order_by("occurred_at")
+        .last()
+    )
+    if done is not None:
+        history.append(
+            {
+                "action": "completed",
+                "action_label": "Marked completed",
+                "by": done.actor.full_name if done.actor_id else "",
+                "at": done.occurred_at,
+                "reason": done.reason,
+            }
+        )
+    if o.cancelled_at:
+        history.append(
+            {
+                "action": "cancelled",
+                "action_label": "Cancelled",
+                "by": o.cancelled_by.full_name if o.cancelled_by_id else "",
+                "at": o.cancelled_at,
+                "reason": o.cancel_reason,
+            }
+        )
+    if state is None and not history:
+        return None
+    history.sort(key=lambda h: h["at"])
+    return {"status": state.status if state else None, "history": history}
 
 
 def _detail(o: SalesOrder, user) -> dict:
@@ -154,21 +203,7 @@ def _detail(o: SalesOrder, user) -> dict:
         "can_approve": orders.can_approve(user, o),
         "can_complete": orders.can_complete(user, o),
         "can_cancel": orders.can_cancel(user, o),
-        "approval": None
-        if state is None
-        else {
-            "status": state.status,
-            "history": [
-                {
-                    "action": row.action,
-                    "action_label": row.get_action_display(),
-                    "by": row.user.full_name,
-                    "at": row.acted_at,
-                    "reason": row.reason,
-                }
-                for row in approvals.history(orders.DOC, o.pk)
-            ],
-        },
+        "approval": _approval(o, state),
         "advances": [
             {"id": a.id, "number": a.number, "status": a.status, "amount": str(a.amount)}
             for a in o.advances.all()

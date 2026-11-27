@@ -458,6 +458,9 @@ Status: `[ ]` to do · `[x]` done
   - Testing T53, 23 Nov 2026: IM261122001 was in fact rejected by the Director at 05:14 with
     the right reason; the approval page then showed stale and wrong vouchers. "Open to approve"
     now opens the one asked for or says it is no longer waiting. Done: PR #282.
+  - Testing T52, 22 Nov 2026: the voucher list's links to the other voucher pages (reports,
+    amendments, cancellations, deleted) are on their own line above the filters, so the filter
+    row is the same for everyone.
 
 - [x] **P1-04 Director approval page** (spec 4.4; replaces the current page)
   Type tabs with pending counts; table with Approve and Reject columns, reason box, bulk

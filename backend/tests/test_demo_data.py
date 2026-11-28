@@ -50,6 +50,7 @@ def test_demo_data_covers_every_stage(settings, monkeypatch):
 
     people = User.objects.filter(email__endswith="@demo.sml.lk")
     assert sorted(people.values_list("email", flat=True)) == [
+        "accountant2@demo.sml.lk",
         "accountant@demo.sml.lk",
         "cashier@demo.sml.lk",
         "clerk@demo.sml.lk",
@@ -59,6 +60,7 @@ def test_demo_data_covers_every_stage(settings, monkeypatch):
         "productionmanager@demo.sml.lk",
         "purchasing@demo.sml.lk",
         "qc@demo.sml.lk",
+        "sales2@demo.sml.lk",
         "sales@demo.sml.lk",
         "salesmanager@demo.sml.lk",
         "stores@demo.sml.lk",
@@ -89,10 +91,14 @@ def test_demo_data_covers_every_stage(settings, monkeypatch):
         "accepted",
         "accepted",  # the machining one (P3-22 preparation)
         "awaiting_approval",
+        "awaiting_approval",  # the second Sales Executive's (retest)
         "draft",
         "lost",
         "sent",
     ]
+    # Testing T9: the demo quotations of the sales part carry VAT and SSCL, not "No tax".
+    for q in Quotation.objects.exclude(lines__description__startswith="Drive shaft SH-600"):
+        assert all(line.tax_code and line.tax_code.code == "VAT-SSCL" for line in q.lines.all())
     order = SalesOrder.objects.get(customer_po="UL/PO/7781")
     assert (order.status, order.customer_po) == ("open", "UL/PO/7781")
     assert order.lines.get().schedule.count() == 3
@@ -205,7 +211,7 @@ def test_a_pc_with_the_earlier_demo_gets_only_the_missing_part(settings, monkeyp
     call_command("load_demo_data", stdout=out)
     assert (
         "Demo data loaded: purchasing, production, machining, workshop_operators, "
-        "workshop_inspection." in out.getvalue()
+        "workshop_inspection, retest." in out.getvalue()
     )
     assert Voucher.objects.count() == vouchers
     assert Customer.objects.count() == 3
@@ -238,7 +244,7 @@ def test_a_pc_with_the_earlier_demo_gets_the_workshop_operators(settings, monkey
     monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
     out = io.StringIO()
     call_command("load_demo_data", stdout=out)
-    assert "Demo data loaded: workshop_operators, workshop_inspection." in out.getvalue()
+    assert "Demo data loaded: workshop_operators, workshop_inspection, retest." in out.getvalue()
     # Owner's testing (W10): the drive shaft's check is there for QC.
     check = InspectionPlan.objects.get(item__code="SH-600").parameters.get()
     assert (check.name, check.minimum, check.maximum, check.unit) == (
@@ -247,7 +253,7 @@ def test_a_pc_with_the_earlier_demo_gets_the_workshop_operators(settings, monkey
         Decimal("45.05"),
         "mm",
     )
-    assert User.objects.count() == people
+    assert User.objects.count() == people + 2  # the operators are no users; the retest adds two
     workshop = {
         (e.number, e.section.code)
         for e in Employee.objects.filter(division__code="WS").select_related("section")
@@ -260,3 +266,31 @@ def test_a_pc_with_the_earlier_demo_gets_the_workshop_operators(settings, monkey
     }
     with pytest.raises(CommandError, match="already loaded"):
         call_command("load_demo_data", stdout=io.StringIO())
+
+
+def test_a_pc_with_the_earlier_demo_gets_the_retest_people(settings, monkeypatch):
+    """Owner's retest (test scripts 6.1, 6.2, 7.8; testing T9): a PC loaded before gets a
+    second Sales Executive with a taxed quotation waiting for the Director, and a second
+    Accountant, on the next run, with the same password and authenticator entry."""
+    settings.DEBUG = True
+    monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
+    monkeypatch.setattr(load_demo_data, "PARTS", load_demo_data.PARTS[:-1])
+    call_command("load_demo_data", stdout=io.StringIO())
+    assert not User.objects.filter(email="sales2@demo.sml.lk").exists()
+
+    monkeypatch.undo()
+    settings.DEBUG = True
+    monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
+    out = io.StringIO()
+    call_command("load_demo_data", stdout=out)
+    assert "Demo data loaded: retest." in out.getvalue()
+    kamani = User.objects.get(email="sales2@demo.sml.lk")
+    assert kamani.check_password("Demo-SML-2026!")
+    assert (
+        User.objects.get(email="accountant2@demo.sml.lk")
+        .role_assignments.filter(role__code="accountant")
+        .exists()
+    )
+    theirs = Quotation.objects.get(created_by=kamani)
+    assert theirs.status == "awaiting_approval"
+    assert theirs.tax_total > 0 and theirs.lines.get().tax_code.code == "VAT-SSCL"

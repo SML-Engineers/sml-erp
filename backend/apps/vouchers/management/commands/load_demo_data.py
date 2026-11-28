@@ -54,7 +54,7 @@ from apps.inventory.models import IncomingInspection
 from apps.inventory.packages import PackageInput
 from apps.masters import banking, costing_rates, customers, suppliers
 from apps.masters import services as masters
-from apps.masters.models import CompanyAccount, Section, Supplier
+from apps.masters.models import CompanyAccount, Customer, Section, Supplier
 from apps.payments import services as payments
 from apps.purchasing import invoices
 from apps.purchasing import orders as purchase_orders
@@ -89,6 +89,10 @@ PEOPLE = [
     ("supervisor", "Lasith Kumara", "production_supervisor", "production"),
     ("productionmanager", "Thilini Abeysekara", "production_manager", "production"),
     ("wssupervisor", "Nuwan Silva", "production_supervisor", "machining"),
+    # For the owner's retest (test scripts 6.1, 6.2 and 7.8): a second Sales Executive, and a
+    # second Accountant so a voucher the Accountant makes herself can still be approved.
+    ("sales2", "Kamani Jayawardena", "sales_executive", "retest"),
+    ("accountant2", "Shirani Fonseka", "accountant", "retest"),
 ]
 # Each part is there once its first person is (or, for a part without people, its first record).
 PARTS = (
@@ -99,6 +103,7 @@ PARTS = (
     "machining",
     "workshop_operators",
     "workshop_inspection",
+    "retest",
 )
 # Owner's answer to Q3 (12 Nov 2026): made-up workshop operators, so the Operator list of a
 # workshop shift report is not empty. (number, name, section)
@@ -164,6 +169,8 @@ class Command(BaseCommand):
                     self.workshop_operators(people)
                 if "workshop_inspection" in missing:
                     self.workshop_inspection(people)
+                if "retest" in missing:
+                    self.retest(people)
         except CommandError:
             raise
         except Exception as error:  # a clash with data already typed in on this PC
@@ -476,7 +483,13 @@ class Command(BaseCommand):
         rhino = customer("Rhino Roofing Products Ltd", "Wattala", "Sunil Gamage", days=45)
         tea = customer("Lanka Tea Machinery (Pvt) Ltd", "Kandy Road, Kadawatha", "Ajith Kumara")
 
+        # Testing T9 (20 Nov 2026): local sales carry VAT and SSCL, not "No tax".
+        vat_sscl = TaxCode.objects.get(code="VAT-SSCL")
+
         def quote(customer, division, lines, **values):
+            for row in lines:
+                if row.tax_code is None:
+                    row.tax_code = vat_sscl
             return quotations.save(
                 executive,
                 None,
@@ -1163,6 +1176,28 @@ class Command(BaseCommand):
         )
 
     # --- The instructions ----------------------------------------------------------------------
+
+    def retest(self, p: dict) -> None:
+        """For the owner's retest (testing 6.1, 6.2, 7.8 and T9): the second Sales Executive's
+        own quotation, with VAT and SSCL, waiting for the Director."""
+        unilever = Customer.objects.filter(name="Unilever Sri Lanka Ltd").first()
+        if unilever is None:
+            return
+        q = quotations.save(
+            p["sales2"],
+            None,
+            customer=unilever,
+            division=Division.objects.get(code="IM"),
+            lines=[
+                QuoteLine(
+                    description="Closure 24 mm, PP, blue",
+                    quantity="30000",
+                    unit_price="1.95",
+                    tax_code=TaxCode.objects.get(code="VAT-SSCL"),
+                )
+            ],
+        )
+        workflow.submit(p["sales2"], q, "New colour for the same customer")
 
     def report(self, secret: str, parts: list[str]) -> None:
         uri = pyotp.TOTP(secret).provisioning_uri(

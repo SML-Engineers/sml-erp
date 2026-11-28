@@ -165,6 +165,9 @@ Status: `[ ]` to do · `[x]` done
   - Owner, 16 Nov 2026: **clear statuses.** "Draft of Dilini", "Issued to the customer",
     "Issued, order made" (a sales order that is not cancelled was made from it) and
     "Cancelled by Dilini".
+  - Testing T14, 20 Nov 2026: proforma and sales order lines keep the quotation line's
+    drawing revision (migration sales 0022); the proforma and the delivery note print
+    "Drawing dwg123456 rev 01"; older documents take the revision from their quotation line.
 
 - [x] **P15-09 Customer advances** (spec 5.2)
   An advance received against a proforma (or a sales order) is recorded by the Cashier with

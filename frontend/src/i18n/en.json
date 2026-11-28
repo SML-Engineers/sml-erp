@@ -2108,7 +2108,8 @@
     "partOf": "Part from stock, line {{n}}",
     "stockValue": "Stock value",
     "signedBy": "Signed by {{person}}",
-    "invoiced": "{{status}}, invoiced"
+    "invoiced": "{{status}}, invoiced",
+    "drawingRev": "{{no}} rev {{rev}}"
   },
   "ti": {
     "title": "Tax invoices",

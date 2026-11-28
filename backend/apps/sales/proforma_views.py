@@ -94,6 +94,7 @@ def _detail(p: ProformaInvoice, user) -> dict:
                 "quotation_line": line.quotation_line_id,
                 "description": line.description,
                 "drawing_no": line.drawing_no,
+                "drawing_rev": line.drawing_rev,
                 "quantity": str(line.quantity),
                 "unit": line.unit,
                 "unit_price": str(line.unit_price),

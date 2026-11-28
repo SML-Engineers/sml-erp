@@ -46,6 +46,7 @@ export interface DNOrderLine {
   line_no: number;
   description: string;
   drawing_no: string;
+  drawing_rev?: string;
   unit: string;
   ordered: string;
   delivered_before: string;

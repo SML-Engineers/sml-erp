@@ -71,6 +71,7 @@ class LineInput:
     unit_price: object = None
     unit: str = "pcs"
     drawing_no: str = ""
+    drawing_rev: str = ""
     tax_code: TaxCode | None = None
     schedule: list[Delivery] = field(default_factory=list)
 
@@ -317,6 +318,7 @@ def _check_line(n: int, line: LineInput, order: SalesOrder) -> dict:
             "quotation_line": None,
             "description": description,
             "drawing_no": (line.drawing_no or "").strip()[:50],
+            "drawing_rev": (line.drawing_rev or "").strip()[:20],
             "unit": (line.unit or "pcs").strip()[:20] or "pcs",
             "unit_price": price,
             "is_tooling": False,
@@ -330,6 +332,7 @@ def _check_line(n: int, line: LineInput, order: SalesOrder) -> dict:
             "quotation_line": source,
             "description": source.description,
             "drawing_no": source.drawing_no,
+            "drawing_rev": source.drawing_rev,
             "unit": source.unit,
             "unit_price": price_for(source, quantity),
             "is_tooling": source.is_tooling,

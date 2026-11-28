@@ -50,6 +50,7 @@ export interface ProformaLine extends Record<PackingField, string | null> {
   quotation_line: number;
   description: string;
   drawing_no: string;
+  drawing_rev?: string;
   quantity: string;
   unit: string;
   unit_price: string;

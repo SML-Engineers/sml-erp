@@ -39,6 +39,7 @@ export interface SalesOrderLine {
   quotation_line: number | null;
   description: string;
   drawing_no: string;
+  drawing_rev?: string;
   quantity: string;
   unit: string;
   unit_price: string;
@@ -99,6 +100,7 @@ export interface SalesOrderLineInput {
   unit_price?: string;
   unit?: string;
   drawing_no?: string;
+  drawing_rev?: string;
   tax_code?: string | null;
   schedule: Delivery[];
 }

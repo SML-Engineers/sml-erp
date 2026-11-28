@@ -134,6 +134,7 @@ def _check_line(n: int, line: LineInput, quotation: Quotation) -> dict:
         "quotation_line": source,
         "description": source.description,
         "drawing_no": source.drawing_no,
+        "drawing_rev": source.drawing_rev,
         "quantity": quantity,
         "unit": source.unit,
         "unit_price": price_for(source, quantity),

@@ -99,6 +99,7 @@ def _detail(o: SalesOrder, user) -> dict:
                 "quotation_line": line.quotation_line_id,
                 "description": line.description,
                 "drawing_no": line.drawing_no,
+                "drawing_rev": line.drawing_rev,
                 "quantity": str(line.quantity),
                 "unit": line.unit,
                 "unit_price": str(line.unit_price),
@@ -188,6 +189,7 @@ class OrderLineInput(serializers.Serializer):
     unit_price = serializers.CharField(max_length=30, required=False, allow_blank=True)
     unit = serializers.CharField(max_length=20, required=False, allow_blank=True)
     drawing_no = serializers.CharField(max_length=50, required=False, allow_blank=True)
+    drawing_rev = serializers.CharField(max_length=20, required=False, allow_blank=True)
     tax_code = serializers.CharField(
         max_length=20, required=False, allow_blank=True, allow_null=True
     )
@@ -232,6 +234,7 @@ def _lines(rows) -> list[orders.LineInput]:
                 unit_price=row.get("unit_price"),
                 unit=row.get("unit") or "pcs",
                 drawing_no=row.get("drawing_no", ""),
+                drawing_rev=row.get("drawing_rev", ""),
                 tax_code=tax_code,
                 schedule=[orders.Delivery(d["due_date"], d["quantity"]) for d in row["schedule"]],
             )

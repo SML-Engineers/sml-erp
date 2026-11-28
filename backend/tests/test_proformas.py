@@ -494,3 +494,49 @@ def test_the_list_says_when_an_order_was_made_and_who_cancelled(draft, executive
     assert row()["ordered"] is False  # a cancelled order does not count
     proformas.cancel(executive, issued, "Replaced by a new proforma")
     assert row()["cancelled_by"] == executive.full_name
+
+
+def test_the_drawing_revision_is_copied_and_printed(executive, director, rhino, vat_sscl):
+    """Testing T14 (20 Nov 2026): the proforma printed "Drawing dwg123456" without the
+    revision the quotation had ("rev 01"); for machined parts it decides what is made."""
+    won = accepted(
+        executive,
+        director,
+        rhino,
+        QuoteLine(
+            description="shaft",
+            quantity="50",
+            unit_price="6763.26",
+            tax_code=vat_sscl,
+            drawing_no="dwg123456",
+            drawing_rev="01",
+        ),
+    )
+    proforma = proformas.create(executive, won)
+    line = proforma.lines.get()
+    assert (line.drawing_no, line.drawing_rev) == ("dwg123456", "01")
+    assert b"Drawing dwg123456 rev 01" in text(proforma)
+    # A proforma made before the revision was copied takes it from its quotation line.
+    ProformaLine.objects.filter(pk=line.pk).update(drawing_rev="")
+    assert b"Drawing dwg123456 rev 01" in text(proforma)
+
+
+def test_the_revision_helper_used_by_the_delivery_note():
+    """The delivery note prints the order line's revision, or its quotation line's when the
+    order was made before revisions were copied, but never another drawing's."""
+    from types import SimpleNamespace
+
+    from apps.sales.document_pdf import drawing_rev
+
+    quoted = SimpleNamespace(drawing_no="dwg1", drawing_rev="02")
+    assert drawing_rev(SimpleNamespace(drawing_no="dwg1", drawing_rev="03")) == "03"
+    assert (
+        drawing_rev(SimpleNamespace(drawing_no="dwg1", drawing_rev="", quotation_line=quoted))
+        == "02"
+    )
+    assert (
+        drawing_rev(SimpleNamespace(drawing_no="dwg9", drawing_rev="", quotation_line=quoted)) == ""
+    )
+    assert (
+        drawing_rev(SimpleNamespace(drawing_no="dwg1", drawing_rev="", quotation_line=None)) == ""
+    )

@@ -1203,7 +1203,9 @@
     "oldDateNoteLine": "Line {{n}}: the invoice is dated {{date}}, more than 2 months old when it was entered. The Clerk confirmed the date is right.",
     "scansOnInvoices": "The scans are on the matched supplier invoices (open each invoice below).",
     "noFilesAttached": "No files attached.",
-    "noFilesAdvance": "No files yet. Attach the supplier's proforma invoice or written advance request before submitting."
+    "noFilesAdvance": "No files yet. Attach the supplier's proforma invoice or written advance request before submitting.",
+    "otherPages": "Other voucher pages",
+    "filters": "Filter the vouchers"
   },
   "voucherReview": {
     "title": "Waiting for my approval",

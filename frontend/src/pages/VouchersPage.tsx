@@ -42,7 +42,15 @@ export default function VouchersPage({ me }: { me: CurrentUser }) {
   return (
     <main className="page">
       <h1>{t("vouchers.title")}</h1>
-      <div className="toolbar">
+      {/* The other voucher pages on a line of their own, so the filters below stay in the same
+          place for everyone (testing T52, 22 Nov 2026). */}
+      <nav className="page-links" aria-label={t("vouchers.otherPages")}>
+        <Link to="/vouchers/reports">{t("voucherReports.title")}</Link>
+        <Link to="/vouchers/amendments">{t("amendments.title")}</Link>
+        <Link to="/vouchers/cancellations">{t("cancellations.title")}</Link>
+        <Link to="/vouchers/deleted">{t("deletedVouchers.title")}</Link>
+      </nav>
+      <div className="toolbar" role="search" aria-label={t("vouchers.filters")}>
         {canEnter && (
           <Link className="button-link" to="/vouchers/new">
             {t("vouchers.new")}
@@ -71,10 +79,6 @@ export default function VouchersPage({ me }: { me: CurrentUser }) {
             ))}
           </select>
         </label>
-        <Link to="/vouchers/reports">{t("voucherReports.title")}</Link>
-        <Link to="/vouchers/amendments">{t("amendments.title")}</Link>
-        <Link to="/vouchers/cancellations">{t("cancellations.title")}</Link>
-        <Link to="/vouchers/deleted">{t("deletedVouchers.title")}</Link>
         <label>
           {t("vouchers.search")}
           <input value={q} onChange={(e) => setQ(e.target.value)} />

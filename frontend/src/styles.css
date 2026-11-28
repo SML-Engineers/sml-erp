@@ -684,6 +684,14 @@ textarea:disabled {
   margin: 16px 0;
 }
 
+/* Links to related pages, on their own line above a page's filters (testing T52). */
+.page-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+}
+
 /* "a." so these beat ".page a" (link colour), which made the label invisible. */
 a.button-link {
   display: inline-flex;

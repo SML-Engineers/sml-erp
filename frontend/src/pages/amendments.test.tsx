@@ -176,3 +176,19 @@ test("the amendments list shows the original and the change in amount", async ()
   expect(within(table).getByText("150.00")).toBeInTheDocument();
   expect(within(table).getByText("1,150.00")).toBeInTheDocument();
 });
+
+// Testing T52 (22 Nov 2026): the search box sat on the second row for Nimal and at the top
+// right for Ruwan, after the report links.
+test("the other voucher pages are on their own line, apart from the filters", async () => {
+  mockApi({ "GET /api/v1/vouchers/": { body: [summary] }, "GET /api/v1/voucher-types/": { body: [] } });
+  renderAt("/vouchers", <VouchersPage me={clerk} />);
+  const pages = await screen.findByRole("navigation", { name: "Other voucher pages" });
+  expect(
+    within(pages)
+      .getAllByRole("link")
+      .map((a) => a.textContent),
+  ).toHaveLength(4);
+  const filters = screen.getByRole("search", { name: "Filter the vouchers" });
+  expect(within(filters).queryByRole("link", { name: /report|amend|cancel|deleted/i })).not.toBeInTheDocument();
+  expect(within(filters).getByLabelText("Number, payee or invoice no.")).toBeInTheDocument();
+});

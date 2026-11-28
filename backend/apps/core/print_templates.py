@@ -38,8 +38,8 @@ class DocumentKind:
 
 
 def _documents() -> dict[str, DocumentKind]:
-    from apps.sales import delivery_layout, delivery_printing
-    from apps.sales.models import DeliveryNote
+    from apps.sales import delivery_layout, delivery_printing, invoice_layout, invoice_printing
+    from apps.sales.models import DeliveryNote, TaxInvoice
 
     return {
         PrintTemplate.Document.DELIVERY_NOTE: DocumentKind(
@@ -52,7 +52,18 @@ def _documents() -> dict[str, DocumentKind]:
                 or DeliveryNote.objects.order_by("-pk").first()
             ),
             print_with=delivery_printing.render_with_layout,
-        )
+        ),
+        PrintTemplate.Document.TAX_INVOICE: DocumentKind(
+            label="Tax invoice",
+            blocks=invoice_layout.BLOCKS,
+            standard=invoice_layout.STANDARD,
+            table="lines",
+            sample=lambda: (
+                TaxInvoice.objects.exclude(number="").order_by("-pk").first()
+                or TaxInvoice.objects.order_by("-pk").first()
+            ),
+            print_with=invoice_printing.render_with_layout,
+        ),
     }
 
 

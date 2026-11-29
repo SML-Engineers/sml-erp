@@ -876,3 +876,8 @@ boxes; preview, reset and history; the Admin and the Director edit. About 15 PRs
     invoice it corrects, supplier and purchaser with their TINs, the reason, the lines with
     each tax and the total, the amount in words); the letterhead and the signature lines may
     be hidden. A note not yet approved keeps its "DRAFT – NOT APPROVED" mark.
+  - Done (quotation, 29 Nov 2026): `apps/sales/document_layout.py` (core migration 0038),
+    the blocks of the shared sales document, so the proforma can follow with the same
+    blocks. The customer, the title, Our Ref and date, the lines with taxes and total, and
+    the terms stay; the letterhead, notes, closing lines with the signature and the slogan
+    may be hidden. A quotation not approved keeps its mark (NOT APPROVED – DRAFT, EXPIRED …).

@@ -43,10 +43,12 @@ def _documents() -> dict[str, DocumentKind]:
         credit_note_printing,
         delivery_layout,
         delivery_printing,
+        document_layout,
         invoice_layout,
         invoice_printing,
+        printing,
     )
-    from apps.sales.models import CreditNote, DeliveryNote, TaxInvoice
+    from apps.sales.models import CreditNote, DeliveryNote, Quotation, TaxInvoice
 
     return {
         PrintTemplate.Document.DELIVERY_NOTE: DocumentKind(
@@ -81,6 +83,17 @@ def _documents() -> dict[str, DocumentKind]:
                 or CreditNote.objects.order_by("-pk").first()
             ),
             print_with=credit_note_printing.render_with_layout,
+        ),
+        PrintTemplate.Document.QUOTATION: DocumentKind(
+            label="Quotation",
+            blocks=document_layout.BLOCKS,
+            standard=document_layout.STANDARD,
+            table="lines",
+            sample=lambda: (
+                Quotation.objects.exclude(number="").order_by("-pk").first()
+                or Quotation.objects.order_by("-pk").first()
+            ),
+            print_with=printing.render_with_layout,
         ),
     }
 

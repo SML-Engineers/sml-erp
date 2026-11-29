@@ -16,6 +16,7 @@ from apps.accounting.models import (
     RecurringJournal,
     RecurringJournalLine,
 )
+from apps.accounting.recurring import first_on_or_after
 from apps.core.models import Division
 
 from .test_access import as_user, person
@@ -77,11 +78,13 @@ def test_a_what_if_changes_the_projection_and_is_never_posted(accountant, cash):
 
 
 def test_recurring_payments_from_the_bank_are_projected(accountant, cash):
+    # A recurring day is 1-28 or 31 (the month's last day): on the 29th and 30th the test
+    # used a day the database refuses, so it failed on those two days of every month.
     rent = RecurringJournal.objects.create(
         name="Factory rent",
         narration="Rent",
         frequency="monthly",
-        day_of_month=TODAY.day,
+        day_of_month=TODAY.day if TODAY.day <= 28 else 31,
         start_date=TODAY,
         next_date=TODAY,
         created_by=accountant,
@@ -97,7 +100,8 @@ def test_recurring_payments_from_the_bank_are_projected(accountant, cash):
         recurring=rent, line_no=2, account=acc("1010"), credit="20000.00"
     )
     flows = [f for f in planner.projection(accountant)["flows"] if f.kind == "recurring"]
-    assert flows[0].day == TODAY and flows[0].amount == D("-20000.00")
+    assert flows[0].day == first_on_or_after(rent, TODAY) and flows[0].amount == D("-20000.00")
+    assert flows[0].day - TODAY < timedelta(days=3)
     assert len(flows) in (3, 4)  # each month within the 13 weeks
     assert all(f.label == "Factory rent" for f in flows)
 

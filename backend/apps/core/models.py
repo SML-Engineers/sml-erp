@@ -1026,6 +1026,7 @@ class PrintTemplate(models.Model):
     class Document(models.TextChoices):
         DELIVERY_NOTE = "delivery_note", "Delivery note"
         TAX_INVOICE = "tax_invoice", "Tax invoice"
+        CREDIT_NOTE = "credit_note", "Credit note"
 
     document = models.CharField(max_length=30, choices=Document.choices)
     version = models.PositiveIntegerField()

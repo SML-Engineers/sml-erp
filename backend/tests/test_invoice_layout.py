@@ -145,4 +145,4 @@ def test_the_page_lists_the_tax_invoice_with_its_blocks(admin):
     hidable = {b["key"]: b["may_hide"] for b in page["blocks"]}
     assert all(not hidable[k] for k in REQUIRED) and all(hidable[k] for k in OPTIONAL)
     documents = as_user(admin).get("/api/v1/print-templates/").json()["documents"]
-    assert [d["document"] for d in documents] == ["delivery_note", DOC]
+    assert [d["document"] for d in documents] == ["delivery_note", DOC, "credit_note"]

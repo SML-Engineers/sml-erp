@@ -22,7 +22,56 @@ def _day(value) -> str:
     return f"{value:%m/%d/%Y}" if value else ""
 
 
+DRAFT_MARK = "DRAFT – NOT APPROVED"
+
+
+def total_rows(note: CreditNote) -> list[tuple]:
+    """The rows under the lines: (label, amount, strong), with the taxes as on the invoice:
+    subtotal, each tax on the net amount, subtotal, each tax on net plus tax, total credited."""
+    out = [("Subtotal", money(note.subtotal), True)]
+    taxes = list(note.taxes.all())
+    before = [t for t in taxes if not t.on_tax]
+    for t in before:
+        out.append((f"{t.label} {t.rate.normalize():f}%", money(t.amount), False))
+    if before:
+        with_levy = note.subtotal + sum((t.amount for t in before), Decimal("0"))
+        out.append(("Subtotal", money(with_levy), True))
+    for t in taxes:
+        if t.on_tax:
+            out.append((f"{t.label} {t.rate.normalize():f}%", money(t.amount), False))
+    out.append(("Total credited", money(note.total_amount), True))
+    return out
+
+
 def render(note: CreditNote, *, compress: bool = True) -> bytes:
+    """The printed note: in the layout saved in the template designer, if there is one."""
+    from apps.core import print_templates
+
+    layout = print_templates.layout_for("credit_note")
+    if layout is not None:
+        return render_with_layout(note, layout, compress=compress)
+    return _standard(note, compress=compress)
+
+
+def render_with_layout(note: CreditNote, layout: dict, *, compress: bool = True) -> bytes:
+    """The note printed from a layout of the template designer (TD-04)."""
+    from apps.core import print_layout
+
+    from . import credit_note_layout
+
+    widths = {b["key"]: b["w"] for b in layout["blocks"]}
+    return print_layout.render(
+        layout,
+        credit_note_layout.contents(note, widths),
+        table="lines",
+        mark="" if note.status == CreditNote.Status.APPROVED else DRAFT_MARK,
+        title=f"Credit note {note.number or 'draft'}",
+        author=note.invoice.supplier_name,
+        compress=compress,
+    )
+
+
+def _standard(note: CreditNote, *, compress: bool = True) -> bytes:
     s = Styles()
     p = s.p
     invoice = note.invoice
@@ -109,23 +158,8 @@ def render(note: CreditNote, *, compress: bool = True) -> bytes:
             p(value, s.right_bold if strong else s.right),
         ]
 
-    rows.append(total("Subtotal", money(note.subtotal), True))
-    taxes = list(note.taxes.all())
-    before = [t for t in taxes if not t.on_tax]
-    for t in before:
-        rows.append(total(f"{t.label} {t.rate.normalize():f}%", money(t.amount)))
-    if before:
-        rows.append(
-            total(
-                "Subtotal",
-                money(note.subtotal + sum((t.amount for t in before), Decimal("0"))),
-                True,
-            )
-        )
-    for t in taxes:
-        if t.on_tax:
-            rows.append(total(f"{t.label} {t.rate.normalize():f}%", money(t.amount)))
-    rows.append(total("Total credited", money(note.total_amount), True))
+    for label, value, strong in total_rows(note):
+        rows.append(total(label, value, strong))
     story.append(
         Table(
             rows,
@@ -167,7 +201,7 @@ def render(note: CreditNote, *, compress: bool = True) -> bytes:
         canvas.setFillColor(MARK_COLOUR)
         canvas.translate(A4[0] / 2, A4[1] / 2)
         canvas.rotate(40)
-        canvas.drawCentredString(0, 0, "DRAFT – NOT APPROVED")
+        canvas.drawCentredString(0, 0, DRAFT_MARK)
         canvas.restoreState()
 
     buffer = BytesIO()

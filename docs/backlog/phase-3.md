@@ -871,3 +871,8 @@ boxes; preview, reset and history; the Admin and the Director edit. About 15 PRs
     information and the signature lines may be hidden. A draft keeps its "DRAFT – NOT A TAX
     INVOICE" mark. Also fixed: rupee invoices no longer print an "Exchange rate: 1 = LKR 1"
     line (only export invoices show the rate). Next: the quotation, proforma, credit note …
+  - Done (credit note, 29 Nov 2026): `apps/sales/credit_note_layout.py` (core migration
+    0037). As a tax document it keeps its required boxes (title, number and date with the
+    invoice it corrects, supplier and purchaser with their TINs, the reason, the lines with
+    each tax and the total, the amount in words); the letterhead and the signature lines may
+    be hidden. A note not yet approved keeps its "DRAFT – NOT APPROVED" mark.

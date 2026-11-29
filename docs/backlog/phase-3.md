@@ -864,3 +864,10 @@ boxes; preview, reset and history; the Admin and the Director edit. About 15 PRs
 - [ ] **TD-03 onwards**: the other printed documents, one per PR (quotation, proforma,
   tax invoice with its required boxes, credit note, purchase order, supplier return, payment
   voucher, payslip, …).
+  - Done (tax invoice, 28 Nov 2026): `apps/sales/invoice_layout.py` (core migration 0036).
+    The boxes the Inland Revenue requires (title, date and number, supplier and purchaser
+    with their TINs, date and place of supply, the lines with each tax and the total, the
+    amount in words) can be moved and resized but never hidden; the letterhead, additional
+    information and the signature lines may be hidden. A draft keeps its "DRAFT – NOT A TAX
+    INVOICE" mark. Also fixed: rupee invoices no longer print an "Exchange rate: 1 = LKR 1"
+    line (only export invoices show the rate). Next: the quotation, proforma, credit note …

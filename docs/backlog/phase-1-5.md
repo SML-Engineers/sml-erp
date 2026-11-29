@@ -260,6 +260,11 @@ Status: `[ ]` to do · `[x]` done
     bucket; no separate test server for now. Before real data goes in, the live server is
     checked for what a PC cannot show (HTTPS, real emails, phones, a backup and a full
     restore) and then wiped. The test scripts and go-live checklist are a shared document.
+  - For the owner's retest (testing 6.1, 6.2, 7.8 and T9, 22 Nov 2026): the demo data adds a
+    second Sales Executive (sales2@demo.sml.lk, Kamani Jayawardena) with her own quotation
+    waiting for the Director, and a second Accountant (accountant2@demo.sml.lk, Shirani
+    Fonseka); a PC loaded before gets just these on the next run ("retest" part). The demo
+    quotations carry VAT and SSCL (tax code VAT-SSCL) instead of "No tax".
 
 ---
 

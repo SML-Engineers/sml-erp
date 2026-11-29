@@ -98,5 +98,18 @@ def document(quotation: Quotation) -> Document:
 
 
 def render(quotation: Quotation, *, compress: bool = True) -> bytes:
-    """The PDF. Tests read it uncompressed to check what text it holds."""
+    """The PDF: in the layout saved in the template designer, if there is one. Tests read it
+    uncompressed to check what text it holds."""
+    from apps.core import print_templates
+
+    layout = print_templates.layout_for("quotation")
+    if layout is not None:
+        return render_with_layout(quotation, layout, compress=compress)
     return build(document(quotation), compress=compress)
+
+
+def render_with_layout(quotation: Quotation, layout: dict, *, compress: bool = True) -> bytes:
+    """The quotation printed from a layout of the template designer (TD-05)."""
+    from . import document_layout
+
+    return document_layout.render(document(quotation), layout, compress=compress)

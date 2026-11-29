@@ -2246,8 +2246,8 @@
     "attention": "Needing attention",
     "orders": "Open orders and deliveries",
     "advances": "Advances not set off",
-    "registerHelp": "Every quotation by date, with its status and, once decided, why it was won or lost. Totals in LKR at each quotation's exchange rate.",
-    "winLossHelp": "Quotations won or lost in the period (by the day the outcome was recorded), with the reasons. The win rate is by number and by value.",
+    "registerHelp": "Every quotation by date, with its status and, once decided, why it was won or lost. Values are before tax (after any discount), in LKR at each quotation's exchange rate.",
+    "winLossHelp": "Quotations won or lost in the period (by the day the outcome was recorded), with the reasons. The win rate is by number and by value before tax.",
     "attentionHelp": "Quotations waiting for the Director's approval, oldest first, then approved or sent quotations that expire within 7 days without an answer.",
     "ordersHelp": "Every delivery still to make on open sales orders, by due date. Overdue deliveries are in red. The value is the delivery's share of its line, before tax.",
     "advancesHelp": "Customer advances approved and not yet set off against a tax invoice.",
@@ -2263,8 +2263,8 @@
     "bySalesperson": "By salesperson",
     "won": "Won",
     "lost": "Lost",
-    "wonLkr": "Won (LKR)",
-    "lostLkr": "Lost (LKR)",
+    "wonLkr": "Won (LKR, before tax)",
+    "lostLkr": "Lost (LKR, before tax)",
     "winRate": "Win rate",
     "decided": "Decided",
     "outcome": "Outcome",
@@ -2287,7 +2287,9 @@
     "setOff": "Set off (LKR)",
     "balance": "Balance (LKR)",
     "noneAdvances": "No advances waiting to be set off.",
-    "allDivisions": "All divisions"
+    "allDivisions": "All divisions",
+    "valueBeforeTax": "Value before tax (LKR)",
+    "totalWithTax": "Total with tax"
   },
   "resets": {
     "title": "Password reset",

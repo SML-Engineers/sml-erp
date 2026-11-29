@@ -243,6 +243,10 @@ Status: `[ ]` to do · `[x]` done
     ("Customer accepted", not "Accepted"); report headings give the period in words ("all
     dates", "from 01/11/2026", "01/11/2026 to 30/11/2026", not "start to today"; also on the
     purchasing reports) and name the status filter used.
+  - Testing T13, 20 Nov 2026: the sales reports and tiles compare values before tax (after
+    any discount): the register and its totals, won and lost with the win rate by value,
+    quotations needing attention, and the home page tiles; the total with tax stays in the
+    register as "Total with tax".
 
 - [ ] **P15-12 User acceptance testing and go-live**
   Sales staff and the Director run test scripts for each role on the test server; the owner

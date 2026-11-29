@@ -25,9 +25,10 @@ const register: RegisterReport = {
       total: "LKR 23,500.00",
       total_amount: "23500.00",
       total_lkr: "23500.00",
+      value_lkr: "23500.00",
     },
   ],
-  summary: [{ status_code: "lost", status: "Lost", count: 1, total_lkr: "23500.00" }],
+  summary: [{ status_code: "lost", status: "Lost", count: 1, value_lkr: "23500.00" }],
   salespeople: [
     { id: 3, name: "Nimal" },
     { id: 5, name: "Kamani" },

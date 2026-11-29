@@ -26,11 +26,13 @@ export interface RegisterRow {
   total_amount: string;
   /** Decimals as text, e.g. "23500.00". */
   total_lkr: string;
+  /** Before tax, after discount, in LKR (testing T13). */
+  value_lkr: string;
 }
 
 export interface RegisterReport {
   rows: RegisterRow[];
-  summary: { status_code: QuotationStatus; status: string; count: number; total_lkr: string }[];
+  summary: { status_code: QuotationStatus; status: string; count: number; value_lkr: string }[];
   salespeople: { id: number; name: string }[];
 }
 
@@ -47,6 +49,8 @@ export interface WinLossRow {
   reason: string;
   note: string;
   total_lkr: string;
+  /** Before tax, after discount, in LKR (testing T13). */
+  value_lkr: string;
 }
 
 export interface WinLossFigures {
@@ -79,6 +83,8 @@ export interface AttentionRow {
   customer: string;
   salesperson: string;
   total_lkr: string;
+  /** Before tax, after discount, in LKR (testing T13). */
+  value_lkr: string;
 }
 
 export interface OpenOrderRow {

@@ -83,8 +83,8 @@ def test_the_register_shows_each_person_their_own_and_the_manager_all(
     ]
     assert reports.register(manager, end=TODAY - timedelta(1)) == []
     summary = {s["status_code"]: s for s in reports.register_summary(everything)}
-    assert (summary["draft"]["count"], summary["draft"]["total_lkr"]) == (2, "33500.00")
-    assert summary["approved"]["total_lkr"] == "30000.00"
+    assert (summary["draft"]["count"], summary["draft"]["value_lkr"]) == (2, "33500.00")
+    assert summary["approved"]["value_lkr"] == "30000.00"
     assert {p["name"] for p in reports.salespeople(manager)} == {
         executive.full_name,
         colleague.full_name,
@@ -309,8 +309,8 @@ def test_the_register_downloads_one_salespersons_quotations(
     url = f"/api/v1/sales/reports/register/?salesperson={colleague.pk}&status=draft"
     body = client.get(url).json()
     assert [r["salesperson"] for r in body["rows"]] == [colleague.full_name]
-    assert [(s["count"], s["total_lkr"]) for s in body["summary"]] == [
-        (1, body["rows"][0]["total_lkr"])
+    assert [(s["count"], s["value_lkr"]) for s in body["summary"]] == [
+        (1, body["rows"][0]["value_lkr"])
     ]
     xlsx = client.get(f"{url}&export=xlsx")
     sheet = openpyxl.load_workbook(io.BytesIO(xlsx.content)).active
@@ -352,6 +352,49 @@ def test_the_register_download_uses_the_screens_words_and_names_its_filters(
         if c
     ]
     assert any(f"Quotations: from {TODAY:%d/%m/%Y}" in c for c in cells)
+
+
+def test_sales_reports_compare_values_before_tax(executive, director, manager, unilever):
+    """Testing T13 (20 Nov 2026): QL26111901 was counted with its VAT and SSCL (472,997.78)
+    next to quotations without tax; sales are compared before tax (392,504.85)."""
+    from apps.accounting import taxes
+    from apps.accounting.models import TaxCode, TaxComponent
+
+    accountant = person("accountant@sml.lk", "accountant", all_divisions=True)
+    for code, rate in (("VAT", "18"), ("SSCL", "2.5")):
+        taxes.add_rate(
+            accountant,
+            TaxComponent.objects.get(code=code),
+            effective_from=TODAY - timedelta(days=30),
+            rate=rate,
+        )
+    taxed = services.save(
+        executive,
+        None,
+        customer=unilever,
+        division=Division.objects.get(code=IM),
+        lines=[
+            LineInput(
+                description="Cap, PP, white",
+                quantity="10000",
+                unit_price="2.35",
+                tax_code=TaxCode.objects.get(code="VAT-SSCL"),
+            )
+        ],
+    )
+    assert taxed.total_lkr > taxed.subtotal  # the tax is on the quotation
+    rows = reports.register(manager)
+    assert [(r["value_lkr"], r["total_lkr"]) for r in rows] == [
+        ("23500.00", f"{taxed.total_lkr:.2f}")
+    ]
+    summary = {s["status_code"]: s for s in reports.register_summary(rows)}
+    assert summary["draft"]["value_lkr"] == "23500.00"
+    workflow.submit(executive, taxed)
+    workflow.approve(director, taxed)
+    workflow.mark_sent(executive, taxed)
+    workflow.record_outcome(executive, taxed, accepted=True, reason="price")
+    won = reports.win_loss_summary(reports.win_loss(manager))["total"]
+    assert won["won_lkr"] == "23500.00"
 
 
 def test_no_sales_access_no_reports():

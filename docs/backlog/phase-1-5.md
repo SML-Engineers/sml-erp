@@ -129,6 +129,9 @@ Status: `[ ]` to do · `[x]` done
   - Testing T5 (21 Nov 2026): a costing with no cost at all (no material, operations,
     setup, extras or tooling) is refused, and one saved empty before counts as no costing.
     When some lines have no costing, the Director's margin is labelled "costed lines only".
+  - Testing T16, 20 Nov 2026: a quotation's history also lists "Marked as sent to the
+    customer" and the outcome ("Customer accepted · Price · note"), each with who and when;
+    a sales order's history lists its completion and its cancellation with the reason.
 
 - [x] **P15-07 Printed quotation and email** (spec 5.1, 3B)
   PDF in the layout of the owner's current quotation, improved: letterhead, QUOTATION, Our

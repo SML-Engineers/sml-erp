@@ -524,3 +524,29 @@ def test_the_api_asks_before_a_second_order(executive, won):
     assert made.status_code == 201
     asked = client.post("/api/v1/proformas/", {"quotation": won.pk}, format="json")
     assert asked.status_code == 400 and "Make another proforma?" in asked.json()["detail"]
+
+
+def test_the_history_shows_the_cancellation_and_the_completion(from_quote, executive):
+    """Testing T16 (20 Nov 2026): SO26111601's cancellation showed in the box but not in the
+    history list."""
+    orders.save(executive, from_quote, lines=call_offs(from_quote, (14, "10000")), customer_po="P1")
+    order = orders.confirm(executive, from_quote)
+    orders.cancel(executive, order, "Wrong quantity")
+    history = (
+        as_user(executive).get(f"/api/v1/sales-orders/{order.pk}/").json()["approval"]["history"]
+    )
+    assert (history[-1]["action_label"], history[-1]["by"], history[-1]["reason"]) == (
+        "Cancelled",
+        executive.full_name,
+        "Wrong quantity",
+    )
+
+
+def test_the_history_shows_the_completion(from_quote, executive):
+    orders.save(executive, from_quote, lines=call_offs(from_quote, (14, "10000")), customer_po="P2")
+    order = orders.confirm(executive, from_quote)
+    client = as_user(executive)
+    assert client.post(f"/api/v1/sales-orders/{order.pk}/complete/").status_code == 200
+    history = client.get(f"/api/v1/sales-orders/{order.pk}/").json()["approval"]["history"]
+    assert history[-1]["action_label"] == "Marked completed"
+    assert history[-1]["by"] == executive.full_name

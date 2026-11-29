@@ -290,6 +290,23 @@ def test_a_won_quotation_is_accepted(approved, manager):
     assert won.status == S.ACCEPTED and workflow.is_final(won)
 
 
+def test_the_history_shows_sent_and_the_outcome_with_when(approved, executive, manager):
+    """Testing T16 (20 Nov 2026): after Mark as sent and Record the outcome the history still
+    showed only "Submitted" and "Approved", and the outcome had no date."""
+    approved = workflow.mark_sent(manager, approved)
+    workflow.record_outcome(executive, approved, accepted=True, reason="price", note="Best offer")
+    history = (
+        as_user(executive).get(f"/api/v1/quotations/{approved.pk}/").json()["approval"]["history"]
+    )
+    assert [h["action_label"] for h in history][-2:] == [
+        "Marked as sent to the customer",
+        "Customer accepted",
+    ]
+    sent, outcome = history[-2], history[-1]
+    assert (sent["by"], outcome["by"]) == (manager.full_name, executive.full_name)
+    assert outcome["at"] and outcome["reason"] == "Price · Best offer"
+
+
 def test_quotations_expire_after_their_validity(approved, executive, unilever):
     still_draft = draft(executive, unilever)
     assert workflow.expire_due(approved.valid_until) == 0  # still valid on its last day

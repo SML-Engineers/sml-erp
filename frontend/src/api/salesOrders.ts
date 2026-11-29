@@ -80,8 +80,9 @@ export interface SalesOrderDetail extends SalesOrderSummary {
   can_approve: boolean;
   can_complete: boolean;
   can_cancel: boolean;
+  /** The approval history, with the completion and the cancellation (testing T16). */
   approval: {
-    status: string;
+    status: string | null;
     history: { action: string; action_label: string; by: string; at: string; reason: string }[];
   } | null;
   advances: { id: number; number: string; status: string; amount: string }[];

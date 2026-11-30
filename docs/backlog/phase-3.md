@@ -889,3 +889,6 @@ boxes; preview, reset and history; the Admin and the Director edit. About 15 PRs
     0040). The title, supplier, PO number with date and pay terms, delivery, lines, our
     instructions (PO number on every invoice; payment only up to the PO) and the totals
     stay; the letterhead, notes, "Yours Faithfully" and the signature lines may be hidden.
+  - Done (goods return note, 30 Nov 2026): `apps/purchasing/return_layout.py` (core
+    migration 0041). It goes with the goods and is signed by whoever takes them, so only the
+    letterhead may be hidden; "Our PO" as fixed in testing T35.

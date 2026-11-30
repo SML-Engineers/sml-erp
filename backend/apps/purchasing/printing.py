@@ -69,6 +69,35 @@ def _taxes(order: PurchaseOrder) -> OrderedDict:
 
 
 def render(order: PurchaseOrder, *, compress: bool = True) -> bytes:
+    """The printed PO: in the layout saved in the template designer, if there is one."""
+    from apps.core import print_templates
+
+    layout = print_templates.layout_for("purchase_order")
+    if layout is not None:
+        return render_with_layout(order, layout, compress=compress)
+    return _standard(order, compress=compress)
+
+
+def render_with_layout(order: PurchaseOrder, layout: dict, *, compress: bool = True) -> bytes:
+    """The PO printed from a layout of the template designer (TD-07)."""
+    from apps.core import print_layout
+
+    from . import order_layout
+
+    company = Company.objects.filter(pk=1).first()
+    widths = {b["key"]: b["w"] for b in layout["blocks"]}
+    return print_layout.render(
+        layout,
+        order_layout.contents(order, widths),
+        table="lines",
+        mark=MARKS.get(order.status, ""),
+        title=f"Purchase order {order.label}",
+        author=company.name if company else "",
+        compress=compress,
+    )
+
+
+def _standard(order: PurchaseOrder, *, compress: bool = True) -> bytes:
     s = Styles()
     p = s.p
     currency = order.currency.code

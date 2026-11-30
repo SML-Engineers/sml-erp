@@ -885,3 +885,7 @@ boxes; preview, reset and history; the Admin and the Director edit. About 15 PRs
     details, ports and references (core migration 0039); the packing list still prints on
     its own page (`print_layout.render(extra_pages=…)`). The quotation's standard notes box
     is taller too (20 mm), so a few lines of notes are not cut off.
+  - Done (purchase order, 30 Nov 2026): `apps/purchasing/order_layout.py` (core migration
+    0040). The title, supplier, PO number with date and pay terms, delivery, lines, our
+    instructions (PO number on every invoice; payment only up to the PO) and the totals
+    stay; the letterhead, notes, "Yours Faithfully" and the signature lines may be hidden.

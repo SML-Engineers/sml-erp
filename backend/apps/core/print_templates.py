@@ -38,6 +38,9 @@ class DocumentKind:
 
 
 def _documents() -> dict[str, DocumentKind]:
+    from apps.purchasing import order_layout
+    from apps.purchasing import printing as po_printing
+    from apps.purchasing.models import PurchaseOrder
     from apps.sales import (
         credit_note_layout,
         credit_note_printing,
@@ -106,6 +109,17 @@ def _documents() -> dict[str, DocumentKind]:
                 or ProformaInvoice.objects.order_by("-pk").first()
             ),
             print_with=proforma_printing.render_with_layout,
+        ),
+        PrintTemplate.Document.PURCHASE_ORDER: DocumentKind(
+            label="Purchase order",
+            blocks=order_layout.BLOCKS,
+            standard=order_layout.STANDARD,
+            table="lines",
+            sample=lambda: (
+                PurchaseOrder.objects.exclude(number="").order_by("-pk").first()
+                or PurchaseOrder.objects.order_by("-pk").first()
+            ),
+            print_with=po_printing.render_with_layout,
         ),
     }
 

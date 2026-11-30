@@ -47,3 +47,11 @@ test("the supplier return pages are in Sinhala", () => {
     .filter((key) => /^rtn\./.test(key) && !sinhala.has(key));
   expect(missing).toEqual([]);
 });
+
+test("the supplier invoice pages are in Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter((key) => /^si\./.test(key) && !sinhala.has(key));
+  expect(missing).toEqual([]);
+});

@@ -688,6 +688,10 @@ Status: `[ ]` to do · `[x]` done
     Next, supplier returns (1 Dec 2026, about 50 texts): the returns list and the return page,
     with the debit notes and the supplier's credit note. Terms: ආපසු යැවීම (return), හර සටහන
     (debit note), බැර සටහන (credit note), ලොට් (lot). Supplier invoices follow.
+    Next, supplier invoices (1 Dec 2026, about 60 texts): the supplier invoice list and page,
+    with the three-way match, exceptions for the Director and advances set off. Terms: ත්‍රිත්ව
+    ගැළපීම (three-way match), ව්‍යතිරේකය (exception), හිලව් කිරීම (set off), පොත්වලට ඇතුළත්
+    කිරීම (posting). Payments and receipts follow.
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

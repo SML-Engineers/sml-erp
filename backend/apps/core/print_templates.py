@@ -38,9 +38,9 @@ class DocumentKind:
 
 
 def _documents() -> dict[str, DocumentKind]:
-    from apps.purchasing import order_layout
+    from apps.purchasing import order_layout, return_layout, return_printing
     from apps.purchasing import printing as po_printing
-    from apps.purchasing.models import PurchaseOrder
+    from apps.purchasing.models import PurchaseOrder, SupplierReturn
     from apps.sales import (
         credit_note_layout,
         credit_note_printing,
@@ -120,6 +120,14 @@ def _documents() -> dict[str, DocumentKind]:
                 or PurchaseOrder.objects.order_by("-pk").first()
             ),
             print_with=po_printing.render_with_layout,
+        ),
+        PrintTemplate.Document.SUPPLIER_RETURN: DocumentKind(
+            label="Goods return note",
+            blocks=return_layout.BLOCKS,
+            standard=return_layout.STANDARD,
+            table="lines",
+            sample=lambda: SupplierReturn.objects.order_by("-pk").first(),
+            print_with=return_printing.render_with_layout,
         ),
     }
 

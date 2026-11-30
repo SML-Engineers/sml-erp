@@ -14,7 +14,38 @@ from apps.vouchers.printing import Table
 from .models import SupplierReturn
 
 
+def mark_for(ret: SupplierReturn) -> str:
+    return "" if ret.status == SupplierReturn.Status.CONFIRMED else "NOT YET APPROVED"
+
+
 def render(ret: SupplierReturn, *, compress: bool = True) -> bytes:
+    """The printed note: in the layout saved in the template designer, if there is one."""
+    from apps.core import print_templates
+
+    layout = print_templates.layout_for("supplier_return")
+    if layout is not None:
+        return render_with_layout(ret, layout, compress=compress)
+    return _standard(ret, compress=compress)
+
+
+def render_with_layout(ret: SupplierReturn, layout: dict, *, compress: bool = True) -> bytes:
+    """The note printed from a layout of the template designer (TD-08)."""
+    from apps.core import print_layout
+
+    from . import return_layout
+
+    widths = {b["key"]: b["w"] for b in layout["blocks"]}
+    return print_layout.render(
+        layout,
+        return_layout.contents(ret, widths),
+        table="lines",
+        mark=mark_for(ret),
+        title=f"Goods return note {ret.number}",
+        compress=compress,
+    )
+
+
+def _standard(ret: SupplierReturn, *, compress: bool = True) -> bytes:
     s = Styles()
     p = s.p
     supplier = ret.supplier
@@ -100,7 +131,7 @@ def render(ret: SupplierReturn, *, compress: bool = True) -> bytes:
         Spacer(1, 18 * mm),
         signatures,
     ]
-    mark = "" if ret.status == SupplierReturn.Status.CONFIRMED else "NOT YET APPROVED"
+    mark = mark_for(ret)
 
     def on_page(canvas, document):
         if not mark:

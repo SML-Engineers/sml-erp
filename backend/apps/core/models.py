@@ -1030,6 +1030,7 @@ class PrintTemplate(models.Model):
         QUOTATION = "quotation", "Quotation"
         PROFORMA = "proforma", "Proforma invoice"
         PURCHASE_ORDER = "purchase_order", "Purchase order"
+        SUPPLIER_RETURN = "supplier_return", "Goods return note"
 
     document = models.CharField(max_length=30, choices=Document.choices)
     version = models.PositiveIntegerField()

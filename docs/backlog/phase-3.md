@@ -692,6 +692,11 @@ Status: `[ ]` to do · `[x]` done
     with the three-way match, exceptions for the Director and advances set off. Terms: ත්‍රිත්ව
     ගැළපීම (three-way match), ව්‍යතිරේකය (exception), හිලව් කිරීම (set off), පොත්වලට ඇතුළත්
     කිරීම (posting). Payments and receipts follow.
+    Next, payments and receipts (1 Dec 2026, about 150 texts): supplier payments (paying a
+    voucher, cancelling a payment, withholding tax), customer receipts for invoices and customer
+    advances, with the download buttons they use. Terms: ගෙවීම (payment), ලදුපත (receipt),
+    අත්තිකාරම (advance), චෙක්පත (cheque), රඳවා ගැනීමේ බද්ද (withholding tax), තැන්පත් නොකළ
+    මුදල් (undeposited funds). Sales follows.
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

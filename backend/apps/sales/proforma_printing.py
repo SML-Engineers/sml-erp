@@ -191,5 +191,18 @@ def document(proforma: ProformaInvoice) -> Document:
 
 
 def render(proforma: ProformaInvoice, *, compress: bool = True) -> bytes:
-    """The PDF, with the packing list as its own page when packing is entered."""
+    """The PDF, with the packing list as its own page when packing is entered: in the layout
+    saved in the template designer, if there is one."""
+    from apps.core import print_templates
+
+    layout = print_templates.layout_for("proforma")
+    if layout is not None:
+        return render_with_layout(proforma, layout, compress=compress)
     return build(document(proforma), compress=compress)
+
+
+def render_with_layout(proforma: ProformaInvoice, layout: dict, *, compress: bool = True) -> bytes:
+    """The proforma printed from a layout of the template designer (TD-06)."""
+    from . import document_layout
+
+    return document_layout.render(document(proforma), layout, compress=compress)

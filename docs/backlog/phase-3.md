@@ -881,3 +881,7 @@ boxes; preview, reset and history; the Admin and the Director edit. About 15 PRs
     blocks. The customer, the title, Our Ref and date, the lines with taxes and total, and
     the terms stay; the letterhead, notes, closing lines with the signature and the slogan
     may be hidden. A quotation not approved keeps its mark (NOT APPROVED – DRAFT, EXPIRED …).
+  - Done (proforma, 30 Nov 2026): the quotation's blocks with taller boxes for the bank
+    details, ports and references (core migration 0039); the packing list still prints on
+    its own page (`print_layout.render(extra_pages=…)`). The quotation's standard notes box
+    is taller too (20 mm), so a few lines of notes are not cut off.

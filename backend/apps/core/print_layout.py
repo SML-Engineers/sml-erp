@@ -92,7 +92,10 @@ def render(
     title: str = "",
     author: str = "",
     compress: bool = True,
+    extra_pages: list | None = None,
 ) -> bytes:
+    """`extra_pages`: lists of flowables, each starting on a new page after the layout and
+    running over whole pages (e.g. the proforma's packing list)."""
     blocks = [b for b in layout["blocks"] if not b.get("hidden")]
     items = next(b for b in blocks if b["key"] == table)
     before = [b for b in blocks if b is not items and b["y"] < items["y"]]
@@ -147,6 +150,14 @@ def render(
             _frame(block["x"], top + block["y"] - first, block["w"], block["h"]).addFromList(
                 _flowables(block, contents), canvas
             )
+    for flows in extra_pages or []:
+        flows = list(flows)
+        while flows:
+            finish_page()
+            stuck = flows[0]
+            _fill(_frame(0, 0, PAGE_W_MM, PAGE_H_MM), flows, canvas)
+            if flows and flows[0] is stuck:  # too big for a whole page: leave it out
+                flows.pop(0)
     finish_page()
     canvas.save()
     return buffer.getvalue()

@@ -42,9 +42,25 @@ STANDARD = {
         {"key": "refs", "x": 110, "y": 38, "w": 72, "h": 21, "size": 9, "align": "right"},
         {"key": "lines", "x": 0, "y": 62, "w": 182, "h": 100, "size": 9, "align": "left"},
         {"key": "terms", "x": 0, "y": 166, "w": 182, "h": 24, "size": 9, "align": "left"},
-        {"key": "notes", "x": 0, "y": 193, "w": 182, "h": 12, "size": 9, "align": "left"},
-        {"key": "closing", "x": 0, "y": 208, "w": 182, "h": 34, "size": 9, "align": "left"},
-        {"key": "slogan", "x": 0, "y": 245, "w": 182, "h": 8, "size": 11, "align": "center"},
+        {"key": "notes", "x": 0, "y": 193, "w": 182, "h": 20, "size": 9, "align": "left"},
+        {"key": "closing", "x": 0, "y": 216, "w": 182, "h": 34, "size": 9, "align": "left"},
+        {"key": "slogan", "x": 0, "y": 253, "w": 182, "h": 8, "size": 11, "align": "center"},
+    ]
+}
+
+# The proforma has more references (your PO, the quotation), more terms (ports) and the
+# bank details for the advance, so its boxes are taller and its table starts lower.
+PROFORMA_STANDARD = {
+    "blocks": [
+        {"key": "letterhead", "x": 0, "y": 0, "w": 182, "h": 24, "size": 9, "align": "center"},
+        {"key": "customer", "x": 0, "y": 27, "w": 109, "h": 35, "size": 9, "align": "left"},
+        {"key": "title", "x": 110, "y": 27, "w": 72, "h": 10, "size": 18, "align": "right"},
+        {"key": "refs", "x": 110, "y": 38, "w": 72, "h": 24, "size": 9, "align": "right"},
+        {"key": "lines", "x": 0, "y": 65, "w": 182, "h": 80, "size": 9, "align": "left"},
+        {"key": "terms", "x": 0, "y": 148, "w": 182, "h": 52, "size": 9, "align": "left"},
+        {"key": "notes", "x": 0, "y": 203, "w": 182, "h": 18, "size": 9, "align": "left"},
+        {"key": "closing", "x": 0, "y": 223, "w": 182, "h": 34, "size": 9, "align": "left"},
+        {"key": "slogan", "x": 0, "y": 259, "w": 182, "h": 8, "size": 11, "align": "center"},
     ]
 }
 
@@ -263,7 +279,10 @@ def render(doc: Document, layout: dict, *, compress: bool = True) -> bytes:
     """A sales document printed from a layout of the template designer."""
     from apps.core import print_layout
 
+    from .document_pdf import Styles, letterhead
+
     widths = {b["key"]: b["w"] for b in layout["blocks"]}
+    s = Styles()
     return print_layout.render(
         layout,
         contents(doc, widths),
@@ -272,6 +291,8 @@ def render(doc: Document, layout: dict, *, compress: bool = True) -> bytes:
         title=doc.pdf_title or f"{doc.title.title()} {doc.reference}",
         author=company_name(),
         compress=compress,
+        # Pages that follow the document (the proforma's packing list), as printed today.
+        extra_pages=[letterhead(s) + page(s) for page in doc.extra_pages],
     )
 
 

@@ -66,6 +66,7 @@ def test_the_admin_and_the_director_save_versions_and_others_only_look(admin, di
         {"document": "tax_invoice", "label": "Tax invoice", "version": None},
         {"document": "credit_note", "label": "Credit note", "version": None},
         {"document": "quotation", "label": "Quotation", "version": None},
+        {"document": "proforma", "label": "Proforma invoice", "version": None},
     ]
 
 

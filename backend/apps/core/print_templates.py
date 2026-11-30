@@ -47,8 +47,9 @@ def _documents() -> dict[str, DocumentKind]:
         invoice_layout,
         invoice_printing,
         printing,
+        proforma_printing,
     )
-    from apps.sales.models import CreditNote, DeliveryNote, Quotation, TaxInvoice
+    from apps.sales.models import CreditNote, DeliveryNote, ProformaInvoice, Quotation, TaxInvoice
 
     return {
         PrintTemplate.Document.DELIVERY_NOTE: DocumentKind(
@@ -94,6 +95,17 @@ def _documents() -> dict[str, DocumentKind]:
                 or Quotation.objects.order_by("-pk").first()
             ),
             print_with=printing.render_with_layout,
+        ),
+        PrintTemplate.Document.PROFORMA: DocumentKind(
+            label="Proforma invoice",
+            blocks=document_layout.BLOCKS,
+            standard=document_layout.PROFORMA_STANDARD,
+            table="lines",
+            sample=lambda: (
+                ProformaInvoice.objects.exclude(number="").order_by("-pk").first()
+                or ProformaInvoice.objects.order_by("-pk").first()
+            ),
+            print_with=proforma_printing.render_with_layout,
         ),
     }
 

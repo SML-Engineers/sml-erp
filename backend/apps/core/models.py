@@ -1028,6 +1028,7 @@ class PrintTemplate(models.Model):
         TAX_INVOICE = "tax_invoice", "Tax invoice"
         CREDIT_NOTE = "credit_note", "Credit note"
         QUOTATION = "quotation", "Quotation"
+        PROFORMA = "proforma", "Proforma invoice"
 
     document = models.CharField(max_length=30, choices=Document.choices)
     version = models.PositiveIntegerField()

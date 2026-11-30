@@ -861,7 +861,7 @@ boxes; preview, reset and history; the Admin and the Director edit. About 15 PRs
   - Done: `frontend/src/pages/settings/PrintTemplatesPage.tsx`, `api/printTemplates.ts`. Blocks
     move and resize with the mouse or a finger (pointer events, no library) and with the arrow
     keys; sizes snap to whole millimetres; the page works on a phone.
-- [ ] **TD-03 onwards**: the other printed documents, one per PR (quotation, proforma,
+- [x] **TD-03 onwards**: the other printed documents, one per PR (quotation, proforma,
   tax invoice with its required boxes, credit note, purchase order, supplier return, payment
   voucher, payslip, …).
   - Done (tax invoice, 28 Nov 2026): `apps/sales/invoice_layout.py` (core migration 0036).
@@ -898,3 +898,8 @@ boxes; preview, reset and history; the Admin and the Director edit. About 15 PRs
     CANCELLED …) and the "Printed by" line at the foot are always printed
     (`print_layout.render(footer=…)`); A5 keeps the standard layout; the preview is marked
     PREVIEW.
+  - Done (owner, 30 Nov 2026): the template designer is complete with nine documents
+    (delivery note, tax invoice, credit note, quotation, proforma, purchase order, goods
+    return note, payment voucher; #251–#320). The payslip keeps its fixed layout: it is A5,
+    one file holds a page per employee, and an emailed payslip is locked with the NIC
+    number, so the designer's A4 engine would need changing for a document only staff see.

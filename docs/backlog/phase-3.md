@@ -892,3 +892,9 @@ boxes; preview, reset and history; the Admin and the Director edit. About 15 PRs
   - Done (goods return note, 30 Nov 2026): `apps/purchasing/return_layout.py` (core
     migration 0041). It goes with the goods and is signed by whoever takes them, so only the
     letterhead may be hidden; "Our PO" as fixed in testing T35.
+  - Done (payment voucher, 30 Nov 2026): `apps/vouchers/voucher_layout.py` (core migration
+    0042); the voucher's parts are built by the same functions as the standard print
+    (`printing.*_part`). Only the letterhead may be hidden; the marks (NOT APPROVED, COPY,
+    CANCELLED …) and the "Printed by" line at the foot are always printed
+    (`print_layout.render(footer=…)`); A5 keeps the standard layout; the preview is marked
+    PREVIEW.

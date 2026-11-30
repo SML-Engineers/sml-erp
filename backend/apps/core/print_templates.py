@@ -53,6 +53,9 @@ def _documents() -> dict[str, DocumentKind]:
         proforma_printing,
     )
     from apps.sales.models import CreditNote, DeliveryNote, ProformaInvoice, Quotation, TaxInvoice
+    from apps.vouchers import printing as voucher_printing
+    from apps.vouchers import voucher_layout
+    from apps.vouchers.models import Voucher
 
     return {
         PrintTemplate.Document.DELIVERY_NOTE: DocumentKind(
@@ -128,6 +131,14 @@ def _documents() -> dict[str, DocumentKind]:
             table="lines",
             sample=lambda: SupplierReturn.objects.order_by("-pk").first(),
             print_with=return_printing.render_with_layout,
+        ),
+        PrintTemplate.Document.VOUCHER: DocumentKind(
+            label="Payment voucher",
+            blocks=voucher_layout.BLOCKS,
+            standard=voucher_layout.STANDARD,
+            table="lines",
+            sample=lambda: Voucher.objects.exclude(number="").order_by("-pk").first(),
+            print_with=voucher_printing.render_with_layout,
         ),
     }
 

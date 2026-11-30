@@ -93,9 +93,11 @@ def render(
     author: str = "",
     compress: bool = True,
     extra_pages: list | None = None,
+    footer: str = "",
 ) -> bytes:
     """`extra_pages`: lists of flowables, each starting on a new page after the layout and
-    running over whole pages (e.g. the proforma's packing list)."""
+    running over whole pages (e.g. the proforma's packing list). `footer`: a small line at
+    the foot of every page, with the page number (e.g. who printed a voucher, and "Copy")."""
     blocks = [b for b in layout["blocks"] if not b.get("hidden")]
     items = next(b for b in blocks if b["key"] == table)
     before = [b for b in blocks if b is not items and b["y"] < items["y"]]
@@ -107,7 +109,17 @@ def render(
     canvas.setTitle(title)
     canvas.setAuthor(author)
 
+    page_no = [1]
+
     def finish_page():
+        if footer:
+            canvas.saveState()
+            canvas.setFont("Helvetica", 7)
+            canvas.setFillColor(colors.HexColor("#555555"))
+            canvas.drawString(MARGIN_MM * mm, MARGIN_MM * mm / 2, footer)
+            canvas.drawRightString(A4[0] - MARGIN_MM * mm, MARGIN_MM * mm / 2, f"Page {page_no[0]}")
+            canvas.restoreState()
+            page_no[0] += 1
         if mark:
             canvas.saveState()
             canvas.setFont("Helvetica-Bold", 46)

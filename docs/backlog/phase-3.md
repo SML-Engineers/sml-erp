@@ -677,6 +677,14 @@ Status: `[ ]` to do · `[x]` done
     භාරදීමේ දිනය (delivery date), අයිතමය (item). The marks printed on documents (DRAFT,
     CANCELLED …) stay in English, as they print. A test keeps every Sinhala text tied to its
     English one with the same blanks. Goods receipts, QC, returns and supplier invoices follow.
+    Next, goods receipts and QC (1 Dec 2026, about 200 texts): the goods receipt list and page
+    with its packages and weight checks, the QC inspection list and page, inspection plans, and
+    the purchasing trail shown on a goods receipt. Terms: භාණ්ඩ ලැබීම (goods receipt),
+    ඇසුරුම (package), නිරෝධායන ගබඩාව (quarantine store), පරීක්ෂාව (inspection), පරීක්ෂණ
+    සැලැස්ම (inspection plan), අපගමනය (deviation), අතිරික්තය (excess), ආපසු හැරවීම
+    (reversal), සමත් / අසමත් (pass / fail). GRN, QC, PO, kg and mm stay as they are. A test
+    checks that every goods receipt, QC and inspection plan text has its Sinhala. Returns and
+    supplier invoices follow.
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

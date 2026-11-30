@@ -671,6 +671,12 @@ Status: `[ ]` to do · `[x]` done
     review and coding, the Director's approval page, the voucher reports, cancellations,
     amendments and deleted vouchers. Terms: ගණකාධිකාරී (Accountant), අධ්‍යක්ෂ (Director),
     ලිපිකරු (Clerk), ලාභියා (payee), කොට්ඨාසය (division), ගිණුම් කේතනය (coding).
+    Next, purchasing (30 Nov 2026, about 150 texts): purchase requests, purchase orders and
+    reorder levels, with the shared line and approval texts they use. Terms: සැපයුම්කරු
+    (supplier), මිලදී ගැනීමේ ඇණවුම (purchase order), මිලදී ගැනීමේ ඉල්ලීම (purchase request),
+    භාරදීමේ දිනය (delivery date), අයිතමය (item). The marks printed on documents (DRAFT,
+    CANCELLED …) stay in English, as they print. A test keeps every Sinhala text tied to its
+    English one with the same blanks. Goods receipts, QC, returns and supplier invoices follow.
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

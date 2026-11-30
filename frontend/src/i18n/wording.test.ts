@@ -14,3 +14,20 @@ test("no text on screen talks about the project's phases", () => {
   const found = [...texts(en), ...texts(si)].filter(([, text]) => /\bPhase \d/i.test(text));
   expect(found).toEqual([]);
 });
+
+// Office pages in Sinhala, one area at a time (owner, 15 Nov 2026): a Sinhala text must belong
+// to an English one and keep the same {{…}} blanks, or the screen shows a gap or "{{name}}".
+test("every Sinhala text has its English text and the same blanks", () => {
+  const english = new Map(texts(en));
+  const blanks = (text: string) => [...text.matchAll(/{{\s*(\w+)\s*}}/g)].map((m) => m[1]).sort();
+  const wrong = texts(si).filter(([key, text]) => !english.has(key) || blanks(text).join() !== blanks(english.get(key)!).join());
+  expect(wrong).toEqual([]);
+});
+
+test("the purchase request and purchase order pages are in Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter((key) => /^(po|prq|reorder)\./.test(key) && !sinhala.has(key));
+  expect(missing).toEqual([]);
+});

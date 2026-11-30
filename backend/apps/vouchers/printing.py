@@ -75,45 +75,44 @@ def _logo(company: Company, height: float):
         return None
 
 
-def render(voucher: Voucher, record: VoucherPrint) -> bytes:
-    small = record.paper == VoucherPrint.Paper.A5
-    page = A5 if small else A4
-    scale = 0.78 if small else 1.0
-    margin = (10 if small else 15) * mm
+class _Styles:
+    """The voucher's text styles at a scale (A5 prints at 0.78; a designer block at its own
+    text size divided by 9)."""
 
-    def style(name, size, bold=False, **extra):
-        return ParagraphStyle(
-            name,
-            fontName="Helvetica-Bold" if bold else "Helvetica",
-            fontSize=size * scale,
-            leading=size * scale * 1.25,
-            **extra,
-        )
+    def __init__(self, scale: float):
+        def style(name, size, bold=False, **extra):
+            return ParagraphStyle(
+                name,
+                fontName="Helvetica-Bold" if bold else "Helvetica",
+                fontSize=size * scale,
+                leading=size * scale * 1.25,
+                **extra,
+            )
 
-    body = style("body", 9)
-    muted = style("muted", 8, textColor=GREY)
-    head = style("head", 15, bold=True)
-    title = style("title", 13, bold=True)
-    right = style("right", 9, alignment=TA_RIGHT)
-    right_bold = style("right_bold", 9, bold=True, alignment=TA_RIGHT)
-    bold = style("bold", 9, bold=True)
+        self.scale = scale
+        self.body = style("body", 9)
+        self.muted = style("muted", 8, textColor=GREY)
+        self.head = style("head", 15, bold=True)
+        self.title = style("title", 13, bold=True)
+        self.right = style("right", 9, alignment=TA_RIGHT)
+        self.right_bold = style("right_bold", 9, bold=True, alignment=TA_RIGHT)
+        self.bold = style("bold", 9, bold=True)
 
-    def p(text, st=body):
-        return Paragraph(escape(str(text or "")).replace("\n", "<br/>"), st)
+    def p(self, text, st=None):
+        return Paragraph(escape(str(text or "")).replace("\n", "<br/>"), st or self.body)
 
+
+def letterhead_part(st: _Styles) -> list:
+    p, scale = st.p, st.scale
     company = Company.objects.filter(pk=1).first()
-    story = []
-    width = page[0] - 2 * margin
-
-    # Letterhead
     lines = []
     if company:
-        lines.append(p(company.name, head))
+        lines.append(p(company.name, st.head))
         if company.address:
-            lines.append(p(company.address, muted))
+            lines.append(p(company.address, st.muted))
         contact = " · ".join(x for x in (company.phone, company.email, company.website) if x)
         if contact:
-            lines.append(p(contact, muted))
+            lines.append(p(contact, st.muted))
         numbers = " · ".join(
             x
             for x in (
@@ -123,27 +122,28 @@ def render(voucher: Voucher, record: VoucherPrint) -> bytes:
             if x
         )
         if numbers:
-            lines.append(p(numbers, muted))
+            lines.append(p(numbers, st.muted))
     logo = _logo(company, 16 * mm * scale) if company else None
-    story.append(
+    return [
         Table(
             [[logo or "", lines]],
             colWidths=[(30 * mm * scale) if logo else 0.1, None],
             style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0)],
         )
-    )
-    story.append(Spacer(1, 4 * mm * scale))
+    ]
 
-    # Title block
+
+def title_part(voucher: Voucher, st: _Styles, width: float) -> list:
+    p = st.p
     vt = voucher.voucher_type
-    story.append(
+    return [
         Table(
             [
-                [p("PAYMENT VOUCHER", title), p(f"No. {voucher.number}", right_bold)],
-                [p(vt.name, bold), p(f"Date: {voucher.voucher_date:%d/%m/%Y}", right)],
+                [p("PAYMENT VOUCHER", st.title), p(f"No. {voucher.number}", st.right_bold)],
+                [p(vt.name, st.bold), p(f"Date: {voucher.voucher_date:%d/%m/%Y}", st.right)],
                 [
-                    p(f"Division: {voucher.division.code} {voucher.division.name}", body),
-                    p(f"Status: {voucher.get_status_display()}", right),
+                    p(f"Division: {voucher.division.code} {voucher.division.name}"),
+                    p(f"Status: {voucher.get_status_display()}", st.right),
                 ],
             ],
             colWidths=[width * 0.6, width * 0.4],
@@ -153,10 +153,11 @@ def render(voucher: Voucher, record: VoucherPrint) -> bytes:
                 ("RIGHTPADDING", (0, 0), (-1, -1), 0),
             ],
         )
-    )
-    story.append(Spacer(1, 3 * mm * scale))
+    ]
 
-    # Payee
+
+def payee_part(voucher: Voucher, st: _Styles) -> list:
+    p, bold = st.p, st.bold
     rows = []
     if voucher.payee:
         rows.append([p("Pay to", bold), p(f"{voucher.payee.code} {voucher.payee.name}")])
@@ -188,17 +189,19 @@ def render(voucher: Voucher, record: VoucherPrint) -> bytes:
                 ),
             ]
         )
-    if rows:
-        story.append(
-            Table(
-                rows,
-                colWidths=[28 * mm * scale, None],
-                style=[("LEFTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "TOP")],
-            )
+    if not rows:
+        return []
+    return [
+        Table(
+            rows,
+            colWidths=[28 * mm * st.scale, None],
+            style=[("LEFTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "TOP")],
         )
-        story.append(Spacer(1, 3 * mm * scale))
+    ]
 
-    # Lines
+
+def lines_part(voucher: Voucher, st: _Styles, width: float) -> list:
+    p, bold, right, right_bold = st.p, st.bold, st.right, st.right_bold
     header = ["#", "Invoice", "Account", "Division", "Amount", "Tax", "Total"]
     table = [[p(h, bold) if i < 4 else p(h, right_bold) for i, h in enumerate(header)]]
     lines_qs = voucher.lines.select_related("account", "division").prefetch_related(
@@ -242,7 +245,7 @@ def render(voucher: Voucher, record: VoucherPrint) -> bytes:
         ]
     )
     widths = [0.05, 0.21, 0.22, 0.16, 0.13, 0.10, 0.13]
-    story.append(
+    return [
         Table(
             table,
             colWidths=[width * w for w in widths],
@@ -256,22 +259,27 @@ def render(voucher: Voucher, record: VoucherPrint) -> bytes:
                 ("RIGHTPADDING", (0, 0), (-1, -1), 2),
             ],
         )
-    )
-    story.append(Spacer(1, 2 * mm * scale))
-    story.append(p(f"Amount in words: {amount_in_words(voucher.total_amount)}", bold))
+    ]
+
+
+def words_part(voucher: Voucher, st: _Styles) -> list:
+    out = [st.p(f"Amount in words: {amount_in_words(voucher.total_amount)}", st.bold)]
     if voucher.wht_total:
         # P2-12: the withholding tax kept and what the payee receives.
-        story.append(
-            p(
+        out.append(
+            st.p(
                 f"Withholding tax kept: LKR {_money(voucher.wht_total)} · Payable to the payee: "
                 f"LKR {_money(voucher.total_amount - voucher.wht_total)}",
-                bold,
+                st.bold,
             )
         )
-    story.append(Spacer(1, 4 * mm * scale))
+    return out
 
-    # Payment details: the payments made, or boxes to fill in by hand before payment.
-    story.append(p("Payment details", bold))
+
+def payment_part(voucher: Voucher, st: _Styles, width: float) -> list:
+    """The payments made, or boxes to fill in by hand before payment."""
+    p, bold = st.p, st.bold
+    story = [p("Payment details", bold)]
     payments = list(
         voucher.payments.filter(cancelled=False)
         .select_related("account")
@@ -280,7 +288,7 @@ def render(voucher: Voucher, record: VoucherPrint) -> bytes:
     if payments:
         rows = [
             [p(h, bold) for h in ("Payment", "Date", "Paid from", "Method", "Reference")]
-            + [p("Amount", right_bold)]
+            + [p("Amount", st.right_bold)]
         ]
         for pay in payments:
             reference = pay.reference
@@ -293,7 +301,7 @@ def render(voucher: Voucher, record: VoucherPrint) -> bytes:
                     p(f"{pay.account.code} {pay.account.name}"),
                     p(pay.get_method_display()),
                     p(reference + (f" · WHT {_money(pay.wht_amount)}" if pay.wht_amount else "")),
-                    p(_money(pay.amount), right),
+                    p(_money(pay.amount), st.right),
                 ]
             )
         widths = [0.16, 0.12, 0.26, 0.14, 0.18, 0.14]
@@ -319,7 +327,7 @@ def render(voucher: Voucher, record: VoucherPrint) -> bytes:
                     [p("Cheque / payment date"), p("Amount paid")],
                 ],
                 colWidths=[width / 2, width / 2],
-                rowHeights=[9 * mm * scale] * 2,
+                rowHeights=[9 * mm * st.scale] * 2,
                 style=[
                     ("GRID", (0, 0), (-1, -1), 0.4, LINE),
                     ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -327,9 +335,11 @@ def render(voucher: Voucher, record: VoucherPrint) -> bytes:
                 ],
             )
         )
-    story.append(Spacer(1, 5 * mm * scale))
+    return story
 
-    # Signatures
+
+def signatures_part(voucher: Voucher, st: _Styles, width: float) -> list:
+    p, bold, scale = st.p, st.bold, st.scale
     signed = signatures(voucher)
 
     def box(label, row):
@@ -338,10 +348,10 @@ def render(voucher: Voucher, record: VoucherPrint) -> bytes:
             p(label, bold),
             Spacer(1, 7 * mm * scale),
             p(who),
-            p(_when(row.acted_at) if row else "", muted),
+            p(_when(row.acted_at) if row else "", st.muted),
         ]
 
-    story.append(
+    return [
         Table(
             [
                 [
@@ -352,7 +362,7 @@ def render(voucher: Voucher, record: VoucherPrint) -> bytes:
                         p("Received by (payee)", bold),
                         Spacer(1, 7 * mm * scale),
                         p("Name:"),
-                        p("Date:", muted),
+                        p("Date:", st.muted),
                     ],
                 ]
             ],
@@ -363,8 +373,11 @@ def render(voucher: Voucher, record: VoucherPrint) -> bytes:
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
             ],
         )
-    )
+    ]
 
+
+def marks_for(voucher: Voucher, record: VoucherPrint) -> list[str]:
+    """What is written across the page so that no copy passes for a voucher to be paid."""
     marks = []
     if voucher.status == Voucher.Status.DELETED:
         marks.append("DELETED")
@@ -376,9 +389,72 @@ def render(voucher: Voucher, record: VoucherPrint) -> bytes:
         marks.append("NOT APPROVED")
     if record.is_copy:
         marks.append("COPY")
+    return marks
+
+
+def printed_line(record: VoucherPrint) -> str:
     printed = f"Printed by {record.printed_by.full_name} on {_when(record.printed_at)}"
-    if record.is_copy:
-        printed += " · Copy"
+    return printed + (" · Copy" if record.is_copy else "")
+
+
+def render(voucher: Voucher, record: VoucherPrint) -> bytes:
+    """The printed voucher. An A4 print uses the layout saved in the template designer, if
+    there is one (TD-09); A5 keeps the standard layout."""
+    if record.paper != VoucherPrint.Paper.A5:
+        from apps.core import print_templates
+
+        layout = print_templates.layout_for("voucher")
+        if layout is not None:
+            return render_with_layout(voucher, layout, record=record)
+    return _standard(voucher, record)
+
+
+def render_with_layout(
+    voucher: Voucher, layout: dict, *, record: VoucherPrint | None = None, compress: bool = True
+) -> bytes:
+    """The voucher printed from a layout of the template designer (TD-09). The preview has no
+    print record: it is marked PREVIEW as well, so it can never pass for a voucher to pay."""
+    from apps.core import print_layout
+
+    from . import voucher_layout
+
+    widths = {b["key"]: b["w"] for b in layout["blocks"]}
+    marks = marks_for(voucher, record) if record else ["PREVIEW"]
+    company = Company.objects.filter(pk=1).first()
+    return print_layout.render(
+        layout,
+        voucher_layout.contents(voucher, widths),
+        table="lines",
+        mark=" · ".join(marks),
+        title=f"Payment voucher {voucher.number}",
+        author=company.name if company else "",
+        compress=compress,
+        footer=printed_line(record) if record else "Preview of a layout, not a voucher",
+    )
+
+
+def _standard(voucher: Voucher, record: VoucherPrint) -> bytes:
+    small = record.paper == VoucherPrint.Paper.A5
+    page = A5 if small else A4
+    scale = 0.78 if small else 1.0
+    margin = (10 if small else 15) * mm
+    st = _Styles(scale)
+    company = Company.objects.filter(pk=1).first()
+    width = page[0] - 2 * margin
+    gap = 4 * mm * scale
+
+    story = letterhead_part(st) + [Spacer(1, gap)]
+    story += title_part(voucher, st, width) + [Spacer(1, 3 * mm * scale)]
+    payee = payee_part(voucher, st)
+    if payee:
+        story += payee + [Spacer(1, 3 * mm * scale)]
+    story += lines_part(voucher, st, width) + [Spacer(1, 2 * mm * scale)]
+    story += words_part(voucher, st) + [Spacer(1, gap)]
+    story += payment_part(voucher, st, width) + [Spacer(1, 5 * mm * scale)]
+    story += signatures_part(voucher, st, width)
+
+    marks = marks_for(voucher, record)
+    printed = printed_line(record)
 
     def decorate(canvas, doc):
         canvas.saveState()

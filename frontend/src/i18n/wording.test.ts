@@ -71,3 +71,11 @@ test("the customer and quotation pages are in Sinhala", () => {
     .filter((key) => /^(customers|quotations)\./.test(key) && !sinhala.has(key));
   expect(missing).toEqual([]);
 });
+
+test("the quotation costing and costing rate pages are in Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter((key) => /^(quoteCosting|costing)\./.test(key) && !sinhala.has(key));
+  expect(missing).toEqual([]);
+});

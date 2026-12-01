@@ -703,6 +703,10 @@ Status: `[ ]` to do · `[x]` done
     invoice), ණය සීමාව (credit limit), මෙවලම් (tooling). Incoterm codes (EXW, FOB …) and the
     marks printed on quotations stay in English. Costing, then proformas, sales orders and
     delivery notes, then tax invoices, credit notes and sales reports follow.
+    Next, sales part 2 (1 Dec 2026, about 150 texts): the quotation costing page (machining
+    and production costing, tooling, the price build-up) and the costing rates page. Terms:
+    පිරිවැය ගණනය (costing), පොදු කාර්ය වියදම (overhead), ලාභ අනුපාතය (margin), අච්චුව
+    (mould), යන්ත්‍රකරණය (machining), සකස් කිරීම (setup).
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

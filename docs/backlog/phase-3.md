@@ -685,6 +685,9 @@ Status: `[ ]` to do · `[x]` done
     (reversal), සමත් / අසමත් (pass / fail). GRN, QC, PO, kg and mm stay as they are. A test
     checks that every goods receipt, QC and inspection plan text has its Sinhala. Returns and
     supplier invoices follow.
+    Next, supplier returns (1 Dec 2026, about 50 texts): the returns list and the return page,
+    with the debit notes and the supplier's credit note. Terms: ආපසු යැවීම (return), හර සටහන
+    (debit note), බැර සටහන (credit note), ලොට් (lot). Supplier invoices follow.
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

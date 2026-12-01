@@ -696,7 +696,13 @@ Status: `[ ]` to do · `[x]` done
     voucher, cancelling a payment, withholding tax), customer receipts for invoices and customer
     advances, with the download buttons they use. Terms: ගෙවීම (payment), ලදුපත (receipt),
     අත්තිකාරම (advance), චෙක්පත (cheque), රඳවා ගැනීමේ බද්ද (withholding tax), තැන්පත් නොකළ
-    මුදල් (undeposited funds). Sales follows.
+    මුදල් (undeposited funds). Sales follows, in four parts (about 650 texts).
+    Next, sales part 1 (1 Dec 2026, about 200 texts): customers (contacts, credit terms, Excel
+    import) and quotations (lines, revisions, approval, email, outcome). Terms: පාරිභෝගිකයා
+    (customer), මිල ගණන් පත්‍රය (quotation), සංශෝධනය (revision), ප්‍රොෆෝමා ඉන්වොයිසිය (proforma
+    invoice), ණය සීමාව (credit limit), මෙවලම් (tooling). Incoterm codes (EXW, FOB …) and the
+    marks printed on quotations stay in English. Costing, then proformas, sales orders and
+    delivery notes, then tax invoices, credit notes and sales reports follow.
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

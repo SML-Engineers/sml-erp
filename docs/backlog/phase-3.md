@@ -707,6 +707,9 @@ Status: `[ ]` to do · `[x]` done
     and production costing, tooling, the price build-up) and the costing rates page. Terms:
     පිරිවැය ගණනය (costing), පොදු කාර්ය වියදම (overhead), ලාභ අනුපාතය (margin), අච්චුව
     (mould), යන්ත්‍රකරණය (machining), සකස් කිරීම (setup).
+    Next, sales part 3 (1 Dec 2026, about 145 texts): proforma invoices with the packing list,
+    sales orders with their delivery dates, and delivery notes. Terms: විකුණුම් ඇණවුම (sales
+    order), භාරදීමේ සටහන (delivery note), ඇසුරුම් ලැයිස්තුව (packing list), කාටනය (carton).
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

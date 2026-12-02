@@ -718,7 +718,11 @@ Status: `[ ]` to do · `[x]` done
     issues, returns, adjustments, write-offs and stock counts, opening stock and the purchasing
     reports with their dashboard tiles. Terms: තොගය (stock), ගබඩාව (store), නිකුත් කිරීම
     (issue), කපා හැරීම (write-off), තොග ගණන් කිරීම (stock count), ආරම්භක තොගය (opening
-    stock). Accounts follows.
+    stock). Accounts follows, in parts (about 820 texts).
+    Next, accounts part 1 (2 Dec 2026, about 210 texts): payees and their bank details, the
+    company's bank accounts and cheque books, cheques and deposit slips, bank statement import
+    and bank reconciliation. Terms: ලාභියා (payee), චෙක් පොත (cheque book), තැන්පතු පත්‍රිකාව
+    (deposit slip), නිෂ්කාශනය (cleared), බැංකු ප්‍රකාශය (bank statement), ගැළපීම (matching).
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

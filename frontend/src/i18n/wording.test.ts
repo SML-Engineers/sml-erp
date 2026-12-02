@@ -111,3 +111,11 @@ test("the payee, bank account, cheque, bank statement and reconciliation pages a
     .filter((key) => /^(payees|banking|cheques|bs|rec)\./.test(key) && !sinhala.has(key));
   expect(missing).toEqual([]);
 });
+
+test("the chart of accounts, tax, journal, period and month-end pages are in Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter((key) => /^(chart|taxes|mj|rj|journal|periods|close)\./.test(key) && !sinhala.has(key));
+  expect(missing).toEqual([]);
+});

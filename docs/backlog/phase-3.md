@@ -723,6 +723,11 @@ Status: `[ ]` to do · `[x]` done
     company's bank accounts and cheque books, cheques and deposit slips, bank statement import
     and bank reconciliation. Terms: ලාභියා (payee), චෙක් පොත (cheque book), තැන්පතු පත්‍රිකාව
     (deposit slip), නිෂ්කාශනය (cleared), බැංකු ප්‍රකාශය (bank statement), ගැළපීම (matching).
+    Next, accounts part 2 (2 Dec 2026, about 260 texts): the chart of accounts, taxes and tax
+    codes, manual and recurring journals, the journal, accounting periods and the month-end and
+    year-end close. Terms: ගිණුම් සටහන (chart of accounts), ජර්නලය (journal), හර / බැර
+    (debit / credit), ප්‍රතිලෝමය (reversal), උපචිතය (accrual), රඳවාගත් ඉපැයීම් (retained
+    earnings).
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

@@ -714,6 +714,11 @@ Status: `[ ]` to do · `[x]` done
     links), credit notes, the sales income accounts and the sales reports. Terms: බදු ඉන්වොයිසිය
     (tax invoice), බැර සටහන (credit note), ජය අනුපාතය (win rate). Sales is then fully in
     Sinhala; stores follows.
+    Next, stores (2 Dec 2026, about 230 texts): items, stock and its movements, the stores,
+    issues, returns, adjustments, write-offs and stock counts, opening stock and the purchasing
+    reports with their dashboard tiles. Terms: තොගය (stock), ගබඩාව (store), නිකුත් කිරීම
+    (issue), කපා හැරීම (write-off), තොග ගණන් කිරීම (stock count), ආරම්භක තොගය (opening
+    stock). Accounts follows.
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

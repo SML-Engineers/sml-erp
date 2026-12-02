@@ -710,6 +710,10 @@ Status: `[ ]` to do · `[x]` done
     Next, sales part 3 (1 Dec 2026, about 145 texts): proforma invoices with the packing list,
     sales orders with their delivery dates, and delivery notes. Terms: විකුණුම් ඇණවුම (sales
     order), භාරදීමේ සටහන (delivery note), ඇසුරුම් ලැයිස්තුව (packing list), කාටනය (carton).
+    Next, sales part 4 (2 Dec 2026, about 155 texts): tax invoices (with tracking and OnePay
+    links), credit notes, the sales income accounts and the sales reports. Terms: බදු ඉන්වොයිසිය
+    (tax invoice), බැර සටහන (credit note), ජය අනුපාතය (win rate). Sales is then fully in
+    Sinhala; stores follows.
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

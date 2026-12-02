@@ -119,3 +119,11 @@ test("the chart of accounts, tax, journal, period and month-end pages are in Sin
     .filter((key) => /^(chart|taxes|mj|rj|journal|periods|close)\./.test(key) && !sinhala.has(key));
   expect(missing).toEqual([]);
 });
+
+test("the fixed asset, revaluation and budget pages are in Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter((key) => /^(fa|reval|budget)\./.test(key) && !sinhala.has(key));
+  expect(missing).toEqual([]);
+});

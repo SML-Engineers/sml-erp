@@ -728,6 +728,10 @@ Status: `[ ]` to do · `[x]` done
     year-end close. Terms: ගිණුම් සටහන (chart of accounts), ජර්නලය (journal), හර / බැර
     (debit / credit), ප්‍රතිලෝමය (reversal), උපචිතය (accrual), රඳවාගත් ඉපැයීම් (retained
     earnings).
+    Next, accounts part 3 (3 Dec 2026, about 160 texts): fixed assets and depreciation,
+    month-end revaluation of foreign-currency items, and budgets. Terms: ස්ථාවර වත්කම (fixed
+    asset), ක්ෂය වීම (depreciation), සරල රේඛා / හීනවන ශේෂ ක්‍රමය (straight line / reducing
+    balance), නැවත තක්සේරුව (revaluation), අයවැය (budget).
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

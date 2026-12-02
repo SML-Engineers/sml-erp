@@ -103,3 +103,11 @@ test("the stores pages are in Sinhala", () => {
     .filter((key) => /^(items|stock|stores|sw|os|pr)\./.test(key) && !sinhala.has(key));
   expect(missing).toEqual([]);
 });
+
+test("the payee, bank account, cheque, bank statement and reconciliation pages are in Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter((key) => /^(payees|banking|cheques|bs|rec)\./.test(key) && !sinhala.has(key));
+  expect(missing).toEqual([]);
+});

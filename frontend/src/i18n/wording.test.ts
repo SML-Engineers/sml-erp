@@ -143,3 +143,11 @@ test("the financial report, tax report, cash planner, migration and parallel run
     .filter((key) => /^(fr|tax|planner|mig|par|wip)\./.test(key) && !sinhala.has(key));
   expect(missing).toEqual([]);
 });
+
+test("the employee, pay and pay component pages are in Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter((key) => /^(emp|pay|pc|pp)\./.test(key) && !sinhala.has(key));
+  expect(missing).toEqual([]);
+});

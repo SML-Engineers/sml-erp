@@ -135,3 +135,11 @@ test("the customer and supplier balance, credit hold and petty cash pages are in
     .filter((key) => /^(ar|ap|holds|petty)\./.test(key) && !sinhala.has(key));
   expect(missing).toEqual([]);
 });
+
+test("the financial report, tax report, cash planner, migration and parallel run pages are in Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter((key) => /^(fr|tax|planner|mig|par|wip)\./.test(key) && !sinhala.has(key));
+  expect(missing).toEqual([]);
+});

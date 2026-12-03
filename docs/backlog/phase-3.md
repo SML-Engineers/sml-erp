@@ -732,6 +732,10 @@ Status: `[ ]` to do · `[x]` done
     month-end revaluation of foreign-currency items, and budgets. Terms: ස්ථාවර වත්කම (fixed
     asset), ක්ෂය වීම (depreciation), සරල රේඛා / හීනවන ශේෂ ක්‍රමය (straight line / reducing
     balance), නැවත තක්සේරුව (revaluation), අයවැය (budget).
+    Next, accounts part 4 (3 Dec 2026, about 125 texts): customer balances and statements,
+    credit holds, supplier balances and statements, and petty cash. Terms: ණය ගැතියන් / ණය
+    හිමියන් (debtors / creditors), ණය සීමාව (credit limit), ප්‍රකාශය (statement), සුළු මුදල්
+    (petty cash), භාරකරු (custodian).
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

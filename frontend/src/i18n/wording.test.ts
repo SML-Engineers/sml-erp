@@ -127,3 +127,11 @@ test("the fixed asset, revaluation and budget pages are in Sinhala", () => {
     .filter((key) => /^(fa|reval|budget)\./.test(key) && !sinhala.has(key));
   expect(missing).toEqual([]);
 });
+
+test("the customer and supplier balance, credit hold and petty cash pages are in Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter((key) => /^(ar|ap|holds|petty)\./.test(key) && !sinhala.has(key));
+  expect(missing).toEqual([]);
+});

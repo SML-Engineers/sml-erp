@@ -4,4 +4,4 @@
 -c requirements.lock.txt
 pytest>=8.3,<9
 pytest-django>=4.9,<5
-ruff>=0.8,<1
+ruff>=0.17.6,<1

@@ -741,7 +741,11 @@ Status: `[ ]` to do · `[x]` done
     planner, the work in progress report, the QuickBooks migration and the parallel run. Terms:
     පරීක්ෂණ ශේෂය (trial balance), ලාභ අලාභ (profit and loss), ශේෂ පත්‍රය (balance sheet),
     මුදල් ප්‍රවාහය (cash flow), නිම නොවූ වැඩ (work in progress). With this part the accounts
-    pages are fully in Sinhala; payroll follows.
+    pages are fully in Sinhala; payroll follows, in three parts (about 565 texts).
+    Next, payroll part 1 (3 Dec 2026, about 170 texts): employees (details, salary bank account,
+    Excel import, leaving), each employee's pay and pay changes, pay components and the pay
+    period. Terms: සේවකයා (employee), වැටුප (pay), දීමනාව (allowance), අඩු කිරීම (deduction),
+    වැටුප් මාසය (pay month), වැටුප් මණ්ඩලය (Wages Board).
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

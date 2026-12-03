@@ -736,6 +736,12 @@ Status: `[ ]` to do · `[x]` done
     credit holds, supplier balances and statements, and petty cash. Terms: ණය ගැතියන් / ණය
     හිමියන් (debtors / creditors), ණය සීමාව (credit limit), ප්‍රකාශය (statement), සුළු මුදල්
     (petty cash), භාරකරු (custodian).
+    Next, accounts part 5 (3 Dec 2026, about 185 texts): the financial reports (trial balance,
+    profit and loss, balance sheet, cash flow, general ledger), the tax reports, the cash
+    planner, the work in progress report, the QuickBooks migration and the parallel run. Terms:
+    පරීක්ෂණ ශේෂය (trial balance), ලාභ අලාභ (profit and loss), ශේෂ පත්‍රය (balance sheet),
+    මුදල් ප්‍රවාහය (cash flow), නිම නොවූ වැඩ (work in progress). With this part the accounts
+    pages are fully in Sinhala; payroll follows.
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

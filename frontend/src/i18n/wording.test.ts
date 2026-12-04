@@ -151,3 +151,11 @@ test("the employee, pay and pay component pages are in Sinhala", () => {
     .filter((key) => /^(emp|pay|pc|pp)\./.test(key) && !sinhala.has(key));
   expect(missing).toEqual([]);
 });
+
+test("the attendance, overtime, work rule, leave, holiday and self-service pages are in Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter((key) => /^(att|ot|wr|leave|hol|punch|lt|my|clock)\./.test(key) && !sinhala.has(key));
+  expect(missing).toEqual([]);
+});

@@ -746,6 +746,10 @@ Status: `[ ]` to do · `[x]` done
     Excel import, leaving), each employee's pay and pay changes, pay components and the pay
     period. Terms: සේවකයා (employee), වැටුප (pay), දීමනාව (allowance), අඩු කිරීම (deduction),
     වැටුප් මාසය (pay month), වැටුප් මණ්ඩලය (Wages Board).
+    Next, payroll part 2 (4 Dec 2026, about 210 texts): attendance, phone clock-in and punch
+    sites, overtime and short time, work rules, leave and leave types, holidays, and the
+    employee's own page (My pay and leave). Terms: පැමිණීම (attendance), අතිකාලය (overtime),
+    කෙටි නිවාඩු (short leave), වැටුප් රහිත (no-pay), සහන කාලය (grace).
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

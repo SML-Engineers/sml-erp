@@ -167,3 +167,13 @@ test("the payroll, return, tax table, gratuity, advance and takeover pages are i
     .filter((key) => /^(payroll|takeover|returns|taxTables|gratuity|credits)\./.test(key) && !sinhala.has(key));
   expect(missing).toEqual([]);
 });
+
+test("the administration pages are in Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter(
+      (key) => /^(users|access|atc|review|audit|sentEmails|activity|security|resets|twoFactor|password)\./.test(key) && !sinhala.has(key),
+    );
+  expect(missing).toEqual([]);
+});

@@ -755,6 +755,11 @@ Status: `[ ]` to do · `[x]` done
     advances and loans. Terms: වැටුප් ලැයිස්තුව (payroll), වැටුප් පත්‍රිකාව (payslip),
     පාරිතෝෂිකය (gratuity), ප්‍රතිලාභය (return), වාරිකය (instalment). With this part the
     payroll pages are fully in Sinhala; administration follows.
+    Next, administration (4 Dec 2026, about 360 texts): users, user access, access to confirm,
+    the access review, the audit log with every event and field name, sent emails, views and
+    downloads, sign-in security, password resets, two-factor set-up and changing the password.
+    Terms: පරිශීලකයා (user), භූමිකාව (role), ප්‍රවේශය (access), විගණන ලොගය (audit log),
+    ද්වි-පියවර පිවිසීම (two-factor sign-in), සත්‍යාපකය (authenticator). Settings follows.
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

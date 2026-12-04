@@ -177,3 +177,15 @@ test("the administration pages are in Sinhala", () => {
     );
   expect(missing).toEqual([]);
 });
+
+test("the company, division, currency, limit, tax rate, numbering, voucher type, approval and email settings are in Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter(
+      (key) =>
+        /^(company|divisions|currencies|limits|taxRates|numbering|voucherTypes|matrix|reminders|documentEmail)\./.test(key) &&
+        !sinhala.has(key),
+    );
+  expect(missing).toEqual([]);
+});

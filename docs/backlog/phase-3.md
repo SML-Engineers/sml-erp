@@ -750,6 +750,11 @@ Status: `[ ]` to do · `[x]` done
     sites, overtime and short time, work rules, leave and leave types, holidays, and the
     employee's own page (My pay and leave). Terms: පැමිණීම (attendance), අතිකාලය (overtime),
     කෙටි නිවාඩු (short leave), වැටුප් රහිත (no-pay), සහන කාලය (grace).
+    Next, payroll part 3 (4 Dec 2026, about 185 texts): payroll runs and payslips, the payroll
+    takeover from the old payroll, statutory returns, APIT tax tables, gratuity, and salary
+    advances and loans. Terms: වැටුප් ලැයිස්තුව (payroll), වැටුප් පත්‍රිකාව (payslip),
+    පාරිතෝෂිකය (gratuity), ප්‍රතිලාභය (return), වාරිකය (instalment). With this part the
+    payroll pages are fully in Sinhala; administration follows.
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

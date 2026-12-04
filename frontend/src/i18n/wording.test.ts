@@ -159,3 +159,11 @@ test("the attendance, overtime, work rule, leave, holiday and self-service pages
     .filter((key) => /^(att|ot|wr|leave|hol|punch|lt|my|clock)\./.test(key) && !sinhala.has(key));
   expect(missing).toEqual([]);
 });
+
+test("the payroll, return, tax table, gratuity, advance and takeover pages are in Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter((key) => /^(payroll|takeover|returns|taxTables|gratuity|credits)\./.test(key) && !sinhala.has(key));
+  expect(missing).toEqual([]);
+});

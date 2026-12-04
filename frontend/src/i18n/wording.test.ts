@@ -189,3 +189,11 @@ test("the company, division, currency, limit, tax rate, numbering, voucher type,
     );
   expect(missing).toEqual([]);
 });
+
+test("the factory, shift, production setup and printed document settings are in Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter((key) => /^(factory|shifts|prodSetup|printTemplates)\./.test(key) && !sinhala.has(key));
+  expect(missing).toEqual([]);
+});

@@ -765,6 +765,12 @@ Status: `[ ]` to do · `[x]` done
     the approval matrix with its reminders, and document email. Terms: මූලික මුදල් ඒකකය (base
     currency), විනිමය අනුපාතය (exchange rate), අනුමැති නීතිය (approval rule), තැපැල් පෙට්ටිය
     (mailbox). Settings part 2 follows.
+    Next, settings part 2 (4 Dec 2026, about 170 texts): the factory structure (divisions,
+    sections, machines, machine rates), shifts, crews and rosters, production setup (limits and
+    reject and downtime reasons) and printed documents (the template designer). Terms: අංශය
+    (section), යන්ත්‍රය (machine), මුරය (shift), කණ්ඩායම (crew), මුර ලේඛනය (roster), ලිපි
+    ශීර්ෂය (letterhead). With this part the settings pages are fully in Sinhala; the production
+    office pages follow.
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

@@ -760,6 +760,11 @@ Status: `[ ]` to do · `[x]` done
     downloads, sign-in security, password resets, two-factor set-up and changing the password.
     Terms: පරිශීලකයා (user), භූමිකාව (role), ප්‍රවේශය (access), විගණන ලොගය (audit log),
     ද්වි-පියවර පිවිසීම (two-factor sign-in), සත්‍යාපකය (authenticator). Settings follows.
+    Next, settings part 1 (4 Dec 2026, about 235 texts): the company profile, divisions,
+    currencies and exchange rates, quotation limits, tax rates, number series, voucher types,
+    the approval matrix with its reminders, and document email. Terms: මූලික මුදල් ඒකකය (base
+    currency), විනිමය අනුපාතය (exchange rate), අනුමැති නීතිය (approval rule), තැපැල් පෙට්ටිය
+    (mailbox). Settings part 2 follows.
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

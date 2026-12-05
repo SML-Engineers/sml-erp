@@ -29,6 +29,7 @@ const draft: ProformaDetail = {
   bank_account: null,
   advance_pct: "0.00",
   advance_amount: "0.00",
+  advance_before_vat: true,
   notes: "",
   discount_pct: "3.00",
   discount_total: "16500.00",
@@ -110,6 +111,8 @@ test("the creator fills in the packing list, bank and advance, then issues", asy
     lines: [{ quotation_line: 31, quantity: "1.000", cartons: "1", net_weight_kg: "180", gross_weight_kg: "210" }],
   });
   expect(await screen.findByText(/Packing: 1 cartons/)).toBeInTheDocument();
+  // The Accountant's answer A4 (owner, 5 Dec 2026): the advance is of the amount before VAT.
+  expect(screen.getByText("Advance 50.00% of the amount before VAT: LKR 322,634.13")).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Issue the proforma" }));
   expect(await screen.findByRole("button", { name: "Cancel the proforma" })).toBeInTheDocument();

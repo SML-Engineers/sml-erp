@@ -222,8 +222,13 @@ def test_terms_bank_advance_and_packing(draft, executive, bank):
         bank_account=bank,
         advance_pct="50",
     )
-    half = (changed.total_amount * Decimal("0.5")).quantize(Decimal("0.01"), ROUND_HALF_UP)
-    assert changed.advance_amount == half
+    # The Accountant's answer A4 (owner, 5 Dec 2026): 50% of the amount before VAT, with SSCL.
+    # Clips 72,000 and mould 550,000, less 3% = 603,340.00; SSCL 1,746.00 + 13,337.50;
+    # VAT 12,885.48 + 98,430.75 = 111,316.23; before VAT 618,423.50; half 309,211.75.
+    assert changed.vat_amount == Decimal("111316.23")
+    assert changed.advance_base == changed.total_amount - changed.vat_amount
+    assert changed.advance_base == Decimal("618423.50")
+    assert changed.advance_amount == Decimal("309211.75")
     clip = changed.lines.get(line_no=1)
     assert (clip.cartons, clip.gross_weight_kg) == (3, Decimal("33.500"))
     assert proformas.volume_m3(clip) == Decimal("0.090")  # 3 × 40 × 30 × 25 cm
@@ -367,7 +372,7 @@ def test_the_printed_proforma_and_its_packing_list(draft, executive, bank):
         b"Rhino Roofing Products Ltd",
         b"Discount",
         b"-16,950.00",  # 3% of 565,000
-        b"Advance Payment (50%)",
+        b"Advance Payment (50% of the amount before VAT)",
         b"Balance Payment",
         b"Bank details for payment",
         b"1000234567",
@@ -540,3 +545,20 @@ def test_the_revision_helper_used_by_the_delivery_note():
     assert (
         drawing_rev(SimpleNamespace(drawing_no="dwg1", drawing_rev="", quotation_line=None)) == ""
     )
+
+
+def test_older_proformas_keep_the_advance_on_the_total(draft, executive):
+    """Proformas made before the owner's decision of 5 Dec 2026 keep the advance on the total
+    (rule 11); a proforma with no VAT asks for the same either way."""
+    changed = proformas.save(executive, draft, lines=lines_of(draft, {}), advance_pct="50")
+    before_vat = changed.advance_amount
+    ProformaInvoice.objects.filter(pk=changed.pk).update(advance_before_vat=False)
+    older = ProformaInvoice.objects.get(pk=changed.pk)
+    half = (older.total_amount * Decimal("0.5")).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    assert older.advance_amount == half > before_vat
+
+
+def test_the_printed_proforma_says_what_the_advance_is_of(draft, executive):
+    changed = proformas.save(executive, draft, lines=lines_of(draft, {}), advance_pct="30")
+    pdf = proforma_printing.render(changed, compress=False)
+    assert b"30% of the amount before VAT" in pdf

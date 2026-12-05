@@ -564,6 +564,9 @@ class ProformaInvoice(models.Model):
         "masters.CompanyAccount", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
     advance_pct = models.DecimalField("Advance %", max_digits=5, decimal_places=2, default=0)
+    # The Accountant's answer A4 (owner, 5 Dec 2026): the advance % is of the amount before VAT
+    # (SSCL and other taxes included). Proformas made before keep the advance on the total.
+    advance_before_vat = models.BooleanField("Advance on the amount before VAT", default=True)
     notes = models.TextField(blank=True)
     discount_pct = models.DecimalField("Discount %", max_digits=5, decimal_places=2, default=0)
     discount_total = models.DecimalField(max_digits=18, decimal_places=2, default=0)
@@ -601,9 +604,30 @@ class ProformaInvoice(models.Model):
         return self.number
 
     @property
+    def vat_amount(self) -> Decimal:
+        """The VAT on the proforma's lines, at the rates of its date (only VAT: SSCL is not)."""
+        from apps.accounting import taxes
+
+        total = Decimal("0")
+        for line in self.lines.select_related("tax_code"):
+            if line.tax_code is None:
+                continue
+            for part in taxes.calculate(line.tax_code, line.net, self.issue_date).lines:
+                if part.component.code == "VAT":
+                    total += part.amount
+        return total
+
+    @property
+    def advance_base(self) -> Decimal:
+        """What the advance % is of: the total less VAT, or the total for older proformas."""
+        if self.advance_before_vat:
+            return self.total_amount - self.vat_amount
+        return self.total_amount
+
+    @property
     def advance_amount(self):
         """The advance asked for, in the proforma's currency."""
-        return (self.total_amount * self.advance_pct / 100).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        return (self.advance_base * self.advance_pct / 100).quantize(Decimal("0.01"), ROUND_HALF_UP)
 
 
 class ProformaLine(models.Model):

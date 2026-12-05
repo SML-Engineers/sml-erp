@@ -21,6 +21,7 @@ import {
 } from "../api/proformas";
 import { orderFromProforma } from "../api/salesOrders";
 import OrderLinks from "../components/OrderLinks";
+import TaxTotals from "../components/TaxTotals";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { cancelledNote } from "../lib/cancelled";
@@ -260,18 +261,16 @@ function Totals({ proforma }: { proforma: ProformaDetail }) {
   const pack = proforma.packing_totals;
   return (
     <div className="wide">
-      {Number(proforma.discount_total) !== 0 && (
-        <p>
-          {t("quotations.discountLine", { pct: proforma.discount_pct })}: <strong>−{formatDecimal(proforma.discount_total)}</strong>
-        </p>
-      )}
-      <p>
-        {t("quotations.subtotal")}: <strong>{c} {formatDecimal(proforma.subtotal)}</strong> · {t("vouchers.tax")}:{" "}
-        <strong>{formatDecimal(proforma.tax_total)}</strong> · {t("vouchers.total")}:{" "}
-        <strong>
-          {c} {formatDecimal(proforma.total_amount)}
-        </strong>
-      </p>
+      <TaxTotals
+        currency={proforma.currency}
+        linesTotal={proforma.lines_total}
+        discountPct={proforma.discount_pct}
+        discountTotal={proforma.discount_total}
+        subtotal={proforma.subtotal}
+        taxes={proforma.taxes}
+        beforeVat={proforma.before_vat}
+        total={proforma.total_amount}
+      />
       {Number(proforma.advance_pct) !== 0 && (
         <p>{t("proformas.advanceLine", { pct: proforma.advance_pct, amount: `${c} ${formatDecimal(proforma.advance_amount)}` })}</p>
       )}
@@ -301,7 +300,7 @@ function ReadOnly({ proforma }: { proforma: ProformaDetail }) {
               <th>{t("quotations.description")}</th>
               <th className="num">{t("quotations.quantity")}</th>
               <th className="num">{t("quotations.unitPrice")}</th>
-              <th className="num">{t("vouchers.total")}</th>
+              <th className="num">{t("totals.lineAmount")}</th>
               <th className="num">{t("proformas.packing.cartons")}</th>
               <th className="num">{t("proformas.packing.gross_weight_kg")}</th>
             </tr>
@@ -315,7 +314,7 @@ function ReadOnly({ proforma }: { proforma: ProformaDetail }) {
                   {formatQuantity(l.quantity)} {l.unit}
                 </td>
                 <td className="num">{formatDecimal(l.unit_price)}</td>
-                <td className="num">{formatDecimal(l.total)}</td>
+                <td className="num">{formatDecimal(l.amount)}</td>
                 <td className="num">{l.cartons ?? ""}</td>
                 <td className="num">{l.gross_weight_kg ? formatQuantity(l.gross_weight_kg) : ""}</td>
               </tr>

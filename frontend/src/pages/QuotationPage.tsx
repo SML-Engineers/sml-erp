@@ -41,6 +41,7 @@ import { offeredTaxCodes } from "../lib/taxCodes";
 import AskAgain from "../components/AskAgain";
 import OrderLinks from "../components/OrderLinks";
 import SearchSelect from "../components/SearchSelect";
+import TaxTotals from "../components/TaxTotals";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { addDays, daysBetween, factoryToday, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
@@ -495,18 +496,16 @@ function Totals({ quotation }: { quotation: QuotationDetail }) {
   const { t } = useTranslation();
   return (
     <div className="wide">
-      {Number(quotation.discount_total) !== 0 && (
-        <p>
-          {t("quotations.discountLine", { pct: quotation.discount_pct })}: <strong>−{formatDecimal(quotation.discount_total)}</strong>
-        </p>
-      )}
-      <p>
-        {t("quotations.subtotal")}: <strong>{quotation.currency} {formatDecimal(quotation.subtotal)}</strong> · {t("vouchers.tax")}:{" "}
-        <strong>{formatDecimal(quotation.tax_total)}</strong> · {t("vouchers.total")}:{" "}
-        <strong>
-          {quotation.currency} {formatDecimal(quotation.total_amount)}
-        </strong>
-      </p>
+      <TaxTotals
+        currency={quotation.currency}
+        linesTotal={quotation.lines_total}
+        discountPct={quotation.discount_pct}
+        discountTotal={quotation.discount_total}
+        subtotal={quotation.subtotal}
+        taxes={quotation.taxes}
+        beforeVat={quotation.before_vat}
+        total={quotation.total_amount}
+      />
       {quotation.currency !== "LKR" && (
         <p className="muted">
           {t("quotations.rateUsed", {
@@ -544,8 +543,7 @@ function ReadOnly({ quotation }: { quotation: QuotationDetail }) {
               <th>{t("quotations.drawingNo")}</th>
               <th className="num">{t("quotations.quantity")}</th>
               <th className="num">{t("quotations.unitPrice")}</th>
-              <th className="num">{t("vouchers.tax")}</th>
-              <th className="num">{t("vouchers.total")}</th>
+              <th className="num">{t("totals.lineAmount")}</th>
             </tr>
           </thead>
           <tbody>
@@ -569,8 +567,7 @@ function ReadOnly({ quotation }: { quotation: QuotationDetail }) {
                   {formatQuantity(l.quantity)} {l.unit}
                 </td>
                 <td className="num">{formatDecimal(l.unit_price)}</td>
-                <td className="num">{formatDecimal(l.tax_amount)}</td>
-                <td className="num">{formatDecimal(l.total)}</td>
+                <td className="num">{formatDecimal(l.amount)}</td>
               </tr>
             ))}
           </tbody>

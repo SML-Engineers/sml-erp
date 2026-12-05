@@ -169,7 +169,9 @@ def contents(doc: Document, widths: dict[str, float]) -> dict:
         subtotal = doc.net_total + sum(doc.taxes_before.values(), Decimal("0"))
         for (code, tax_rate), amount in doc.taxes_before.items():
             rows.append([_p(code, body), "", _p(rate(tax_rate), right), _p(money(amount), right)])
-        rows.append([_p("Subtotal", bold), "", "", _p(money(subtotal), right_bold)])
+        # Testing T6: this line includes SSCL, so it is named for what VAT is charged on.
+        label = "Amount before VAT" if doc.taxes_after else "Subtotal"
+        rows.append([_p(label, bold), "", "", _p(money(subtotal), right_bold)])
         for (code, tax_rate), amount in doc.taxes_after.items():
             rows.append(
                 [

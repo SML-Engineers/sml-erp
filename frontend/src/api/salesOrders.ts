@@ -1,3 +1,4 @@
+import type { TaxRow } from "../components/TaxTotals";
 import type { TFunction } from "i18next";
 
 import { cancelledStatus } from "../lib/cancelled";
@@ -69,6 +70,9 @@ export interface SalesOrderDetail extends SalesOrderSummary {
   discount_total: string;
   subtotal: string;
   tax_total: string;
+  lines_total: string;
+  taxes: TaxRow[];
+  before_vat: string;
   cancel_reason: string;
   /** Who cancelled it and when (owner, 16 Nov 2026). */
   cancelled_by?: string | null;

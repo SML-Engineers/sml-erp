@@ -18,6 +18,7 @@ from apps.core.permissions import AreaAccess
 from apps.masters.models import Customer, CustomerContact, Machine, Material
 
 from . import costing, orders, printing, proformas, quotation_email, services, workflow
+from .document_pdf import before_vat, tax_rows
 from .models import Quotation, QuotationFile, QuotationImage
 from .services import BreakInput, LineInput, SalesError
 
@@ -78,6 +79,11 @@ def _detail(q: Quotation, user) -> dict:
         "discount_total": str(q.discount_total),
         "subtotal": str(q.subtotal),
         "tax_total": str(q.tax_total),
+        "lines_total": str(sum((line.amount for line in q.lines.all()), Decimal("0"))),
+        "taxes": tax_rows(q.lines.select_related("tax_code"), q.quote_date),
+        "before_vat": before_vat(
+            q.subtotal, tax_rows(q.lines.select_related("tax_code"), q.quote_date)
+        ),
         "created_by_id": q.created_by_id,
         "created_at": q.created_at,
         "lines": [

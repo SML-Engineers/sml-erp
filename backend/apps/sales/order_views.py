@@ -1,6 +1,8 @@
 """Sales orders API (P15-10). Rules live in orders.py; every endpoint checks Sales access and
 returns only orders the user may see."""
 
+from decimal import Decimal
+
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.response import Response
@@ -13,6 +15,7 @@ from apps.core.permissions import AreaAccess
 from apps.masters.models import Customer, CustomerContact
 
 from . import deliveries, invoices, orders, proformas
+from .document_pdf import before_vat, tax_rows
 from .models import QuotationLine, SalesOrder
 from .services import SalesError
 from .services import visible as visible_quotations
@@ -139,6 +142,11 @@ def _detail(o: SalesOrder, user) -> dict:
         "discount_total": str(o.discount_total),
         "subtotal": str(o.subtotal),
         "tax_total": str(o.tax_total),
+        "lines_total": str(sum((line.amount for line in o.lines.all()), Decimal("0"))),
+        "taxes": tax_rows(o.lines.select_related("tax_code"), o.order_date),
+        "before_vat": before_vat(
+            o.subtotal, tax_rows(o.lines.select_related("tax_code"), o.order_date)
+        ),
         "cancel_reason": o.cancel_reason,
         "cancelled_at": o.cancelled_at,
         "confirmed_at": o.confirmed_at,

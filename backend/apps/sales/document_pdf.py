@@ -71,6 +71,32 @@ def taxes_by_component(lines, on_date: date):
     return before, after
 
 
+def tax_rows(lines, on_date: date) -> list[dict]:
+    """The taxes for the screen (testing T3, owner 5 Dec 2026: customers see SSCL 2.125 % and
+    VAT 18 % as their own lines): each tax with its rate and amount, in the order they are
+    worked out; `on_tax` marks those charged on the amount plus the taxes before them (VAT)."""
+    before, after = taxes_by_component(lines, on_date)
+    rows = []
+    for group, on_tax in ((before, False), (after, True)):
+        for (name, rate), amount in group.items():
+            rows.append(
+                {
+                    "name": name,
+                    "rate": f"{rate.normalize():f}",
+                    "amount": str(amount),
+                    "on_tax": on_tax,
+                }
+            )
+    return rows
+
+
+def before_vat(subtotal: Decimal, rows: list[dict]) -> str:
+    """The subtotal plus the taxes charged before VAT (SSCL): the amount VAT is worked on."""
+    return str(
+        subtotal + sum((Decimal(r["amount"]) for r in rows if not r["on_tax"]), Decimal("0"))
+    )
+
+
 @dataclass
 class Line:
     text: str
@@ -219,7 +245,9 @@ def lines_table(doc: Document, s: Styles) -> list:
     subtotal = doc.net_total + sum(doc.taxes_before.values(), Decimal("0"))
     for (code, tax_rate), amount in doc.taxes_before.items():
         rows.append([p(code), "", p(rate(tax_rate), s.right), p(money(amount), s.right)])
-    rows.append([p("Subtotal", s.bold), "", "", p(money(subtotal), s.right_bold)])
+    # Testing T6: this line includes SSCL, so it is named for what VAT is charged on.
+    label = "Amount before VAT" if doc.taxes_after else "Subtotal"
+    rows.append([p(label, s.bold), "", "", p(money(subtotal), s.right_bold)])
     for (code, tax_rate), amount in doc.taxes_after.items():
         rows.append(
             [p(f"{code} ({rate(tax_rate)})"), "", "", p(f"{currency} {money(amount)}", s.right)]

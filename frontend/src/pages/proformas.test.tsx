@@ -34,6 +34,12 @@ const draft: ProformaDetail = {
   discount_total: "16500.00",
   subtotal: "533500.00",
   tax_total: "111768.25",
+  lines_total: "550000.00",
+  taxes: [
+    { name: "SSCL", rate: "2.125", amount: "11336.88", on_tax: false },
+    { name: "VAT", rate: "18", amount: "100431.37", on_tax: true },
+  ],
+  before_vat: "544836.88",
   cancel_reason: "",
   lines: [
     {
@@ -177,4 +183,23 @@ test("asks before cancelling a proforma; No leaves it as it is (testing T49)", a
   fireEvent.click(within(dialog).getByRole("button", { name: "No, go back" }));
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   expect(calls).not.toHaveBeenCalledWith("/api/v1/proformas/40/cancel/", expect.anything());
+});
+
+test("SSCL and VAT show as their own lines, in the usual order (testing T3, T6)", async () => {
+  const issued: ProformaDetail = { ...draft, status: "issued", can_edit: false };
+  mockApi({ "GET /api/v1/proformas/40/": { body: issued } });
+  renderAt("/proformas/40", <ProformaPage />, "/proformas/:id");
+  const totals = await screen.findByRole("table", { name: "Totals" });
+  const rows = within(totals)
+    .getAllByRole("row")
+    .map((row) => row.textContent);
+  expect(rows).toEqual([
+    "Lines total (before discount and tax)550,000.00",
+    "Discount 3.00%−16,500.00",
+    "Subtotal (before tax)533,500.00",
+    "SSCL 2.125%11,336.88",
+    "Amount before VAT544,836.88",
+    "VAT 18%100,431.37",
+    "TotalLKR 645,268.25",
+  ]);
 });

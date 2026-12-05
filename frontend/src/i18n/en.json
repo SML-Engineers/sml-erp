@@ -6144,5 +6144,14 @@
     "mergeAccount": "Merge {{name}} into {{into}}? Its history and sub-accounts move to {{into}}. A merge cannot be undone.",
     "importChart": "Import the chart of accounts from {{file}}?",
     "removeCreditNote": "Remove the supplier's credit note {{credit}} from debit note {{number}}? It can then be recorded again."
+  },
+  "totals": {
+    "title": "Totals",
+    "linesTotal": "Lines total (before discount and tax)",
+    "subtotal": "Subtotal (before tax)",
+    "beforeVat": "Amount before VAT",
+    "taxLine": "{{name}} {{rate}}%",
+    "total": "Total",
+    "lineAmount": "Amount (before discount and tax)"
   }
 }

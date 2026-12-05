@@ -20,6 +20,7 @@ import {
 } from "../api/salesOrders";
 import { getTaxes, taxesKey } from "../api/taxes";
 import { offeredTaxCodes } from "../lib/taxCodes";
+import TaxTotals from "../components/TaxTotals";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDate, formatDateTime } from "../lib/time";
 import { listQuotations } from "../api/quotations";
@@ -410,23 +411,17 @@ function OrderForm({ order }: { order: SalesOrderDetail }) {
 }
 
 function Totals({ order }: { order: SalesOrderDetail }) {
-  const { t } = useTranslation();
-  const c = order.currency;
   return (
-    <div className="wide">
-      {Number(order.discount_total) !== 0 && (
-        <p>
-          {t("quotations.discountLine", { pct: order.discount_pct })}: <strong>−{formatDecimal(order.discount_total)}</strong>
-        </p>
-      )}
-      <p>
-        {t("quotations.subtotal")}: <strong>{c} {formatDecimal(order.subtotal)}</strong> · {t("vouchers.tax")}:{" "}
-        <strong>{formatDecimal(order.tax_total)}</strong> · {t("vouchers.total")}:{" "}
-        <strong>
-          {c} {formatDecimal(order.total_amount)}
-        </strong>
-      </p>
-    </div>
+    <TaxTotals
+      currency={order.currency}
+      linesTotal={order.lines_total}
+      discountPct={order.discount_pct}
+      discountTotal={order.discount_total}
+      subtotal={order.subtotal}
+      taxes={order.taxes}
+      beforeVat={order.before_vat}
+      total={order.total_amount}
+    />
   );
 }
 
@@ -461,7 +456,7 @@ function ReadOnly({ order }: { order: SalesOrderDetail }) {
               <th>{t("quotations.description")}</th>
               <th className="num">{t("quotations.quantity")}</th>
               <th className="num">{t("quotations.unitPrice")}</th>
-              <th className="num">{t("vouchers.total")}</th>
+              <th className="num">{t("totals.lineAmount")}</th>
               <th>{t("salesOrders.deliveries")}</th>
               <th className="num">{t("dn.deliveredSoFar")}</th>
             </tr>
@@ -475,7 +470,7 @@ function ReadOnly({ order }: { order: SalesOrderDetail }) {
                   {formatQuantity(l.quantity)} {l.unit}
                 </td>
                 <td className="num">{formatDecimal(l.unit_price)}</td>
-                <td className="num">{formatDecimal(l.total)}</td>
+                <td className="num">{formatDecimal(l.amount)}</td>
                 <td>{l.schedule.map((d) => `${d.due_date}: ${formatQuantity(d.quantity)}`).join(" · ")}</td>
                 <td className="num">{l.delivered ? formatQuantity(l.delivered) : ""}</td>
               </tr>

@@ -147,7 +147,8 @@ def test_the_printed_quotation_shows_the_discount_line(executive, rhino, vat_ssc
     pdf = printing.render(Quotation.objects.get(pk=q.pk), compress=False)
     assert b"Discount" in pdf
     assert b"-16,500.00" in pdf
-    assert b"546,837.50" in pdf  # subtotal: 533,500 + SSCL 13,337.50
+    assert b"546,837.50" in pdf  # 533,500 + SSCL 13,337.50
+    assert b"Amount before VAT" in pdf and b"Subtotal" not in pdf  # testing T6
     assert b"645,268.25" in pdf
 
 
@@ -183,3 +184,24 @@ def test_the_api_takes_and_shows_the_discount(executive, rhino):
         "533500.00",
     )
     assert body["lines"][0]["discount"] == "16500.00"
+
+
+def test_the_screen_gets_each_tax_on_its_own_line(executive, rhino, vat_sscl):
+    """Testing T3/T6 (owner, 5 Dec 2026: customers see SSCL and VAT): the quotation's API
+    gives the lines total, each tax with its rate in the order worked out, and the amount VAT
+    is charged on; the taxes add up to the quotation's tax total."""
+    q = mould(executive, rhino, vat_sscl, discount_pct="3")
+    body = as_user(executive).get(f"/api/v1/quotations/{q.pk}/").json()
+    assert body["lines_total"] == "550000.00"
+    assert body["taxes"] == [
+        {"name": "SSCL", "rate": "2.5", "amount": "13337.50", "on_tax": False},
+        {"name": "VAT", "rate": "18", "amount": "98430.75", "on_tax": True},
+    ]
+    assert body["before_vat"] == "546837.50"
+    assert sum(Decimal(t["amount"]) for t in body["taxes"]) == Decimal(body["tax_total"])
+
+
+def test_no_tax_code_means_no_tax_lines(executive, rhino):
+    q = mould(executive, rhino)
+    body = as_user(executive).get(f"/api/v1/quotations/{q.pk}/").json()
+    assert body["taxes"] == [] and body["before_vat"] == body["subtotal"] == "550000.00"

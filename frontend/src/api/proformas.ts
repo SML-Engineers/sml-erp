@@ -1,3 +1,4 @@
+import type { TaxRow } from "../components/TaxTotals";
 import type { TFunction } from "i18next";
 
 import { cancelledStatus } from "../lib/cancelled";
@@ -80,6 +81,9 @@ export interface ProformaDetail extends ProformaSummary {
   discount_total: string;
   subtotal: string;
   tax_total: string;
+  lines_total: string;
+  taxes: TaxRow[];
+  before_vat: string;
   cancel_reason: string;
   /** When it was cancelled (owner, 16 Nov 2026); who is on the summary. */
   cancelled_at?: string | null;

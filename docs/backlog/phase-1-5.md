@@ -149,6 +149,12 @@ Status: `[ ]` to do · `[x]` done
   line on the printed quotation; the costing margin uses the price after the discount;
   revisions keep it; the database refuses changing it once out of draft. Proformas carry it
   over (P15-08).
+  - Testing T3/T6, owner 5 Dec 2026 (Accountant's answer A3: customers see "SSCL 2.125 %"):
+    the quotation, proforma and sales order pages show the totals in the usual order: lines
+    total and discount (when there is one), subtotal before tax, each tax with its rate on its
+    own line (SSCL, then the amount before VAT, then VAT), total. The line tables show the
+    amount before discount and tax. On the printed quotation and proforma the line that
+    includes SSCL is named "Amount before VAT" instead of "Subtotal".
 
 ## C. Proforma invoices, advances and sales orders
 

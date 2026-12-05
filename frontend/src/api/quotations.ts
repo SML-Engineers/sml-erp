@@ -1,3 +1,4 @@
+import type { TaxRow } from "../components/TaxTotals";
 import type { TFunction } from "i18next";
 
 import type { StatusPeople } from "../lib/docStatus";
@@ -82,6 +83,9 @@ export interface QuotationDetail extends QuotationSummary {
   discount_total: string;
   subtotal: string;
   tax_total: string;
+  lines_total: string;
+  taxes: TaxRow[];
+  before_vat: string;
   created_by_id: number;
   created_at: string;
   lines: QuotationLine[];

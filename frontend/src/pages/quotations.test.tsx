@@ -66,6 +66,9 @@ const saved: QuotationDetail = {
   discount_total: "0.00",
   subtotal: "235.00",
   tax_total: "0.00",
+  lines_total: "235.00",
+  taxes: [],
+  before_vat: "235.00",
   created_by_id: 1,
   created_at: "",
   lines: [

@@ -35,6 +35,9 @@ const draft: SalesOrderDetail = {
   discount_total: "0.00",
   subtotal: "23500.00",
   tax_total: "0.00",
+  lines_total: "23500.00",
+  taxes: [],
+  before_vat: "23500.00",
   cancel_reason: "",
   confirmed_at: null,
   lines: [

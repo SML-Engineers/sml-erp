@@ -1,6 +1,8 @@
 """Proforma invoices API (P15-08). Rules live in proformas.py; every endpoint checks Sales
 access and returns only proformas the user may see."""
 
+from decimal import Decimal
+
 from django.db.models import Exists, OuterRef
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -12,6 +14,7 @@ from apps.core.permissions import AreaAccess
 from apps.masters.models import CompanyAccount
 
 from . import orders, proforma_email, proforma_printing, proformas, services
+from .document_pdf import before_vat, tax_rows
 from .models import ProformaInvoice, QuotationLine, SalesOrder
 from .services import SalesError
 from .services import visible as visible_quotations
@@ -85,6 +88,11 @@ def _detail(p: ProformaInvoice, user) -> dict:
         "discount_total": str(p.discount_total),
         "subtotal": str(p.subtotal),
         "tax_total": str(p.tax_total),
+        "lines_total": str(sum((line.amount for line in p.lines.all()), Decimal("0"))),
+        "taxes": tax_rows(p.lines.select_related("tax_code"), p.issue_date),
+        "before_vat": before_vat(
+            p.subtotal, tax_rows(p.lines.select_related("tax_code"), p.issue_date)
+        ),
         "cancel_reason": p.cancel_reason,
         "cancelled_by": p.cancelled_by.full_name if p.cancelled_by_id else None,
         "cancelled_at": p.cancelled_at,

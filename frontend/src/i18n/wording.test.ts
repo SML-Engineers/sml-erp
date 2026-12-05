@@ -213,3 +213,12 @@ test("the BOM, routing, mould and mould maintenance pages are in Sinhala", () =>
     .filter((key) => /^(bom|routing|mould|mouldMaint)\./.test(key) && !sinhala.has(key));
   expect(missing).toEqual([]);
 });
+
+// Office pages in Sinhala: with the production reports done, every screen text has its Sinhala.
+test("every screen text has its Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter((key) => !sinhala.has(key));
+  expect(missing).toEqual([]);
+});

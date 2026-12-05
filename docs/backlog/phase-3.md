@@ -779,6 +779,13 @@ Status: `[ ]` to do · `[x]` done
     Next, production part 2 (5 Dec 2026, about 240 texts): bills of materials, routings, moulds
     and mould maintenance. Terms: ද්‍රව්‍ය ලැයිස්තුව (BOM), මාර්ගය (routing), සංශෝධනය
     (revision), අච්චුව (mould), කුහර (cavities), වැළැක්වීමේ නඩත්තුව (preventive maintenance).
+    Last, production part 3 (5 Dec 2026, about 310 texts): production cost rates, order
+    profitability, closed orders and actuals for quoting, OEE, the production reports, the
+    report builder, the Production Manager's tiles and the voucher, sales and finance dashboard
+    tiles. Terms: ලාභදායීත්වය (profitability), ක්‍රමක්ෂය (amortisation), අක්‍රීය කාලය
+    (downtime). Done: every screen text (5,536) now has its Sinhala, and a test keeps it so: a
+    new English text needs its Sinhala in the same PR. Printed documents and emails to
+    customers and suppliers stay in English.
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

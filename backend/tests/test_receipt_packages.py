@@ -282,3 +282,47 @@ def test_items_keep_the_receiving_checks(buyer, resin):
         items.update_item(buyer, resin, {"weight_tolerance_pct": "150"})
     with pytest.raises(ItemError, match="usual tare cannot be negative"):
         items.update_item(buyer, resin, {"package_tare": "-1"})
+
+
+def test_labels_keep_long_names_whole(grn, stores):
+    """Testing T31: the company name and the item name were cut off on the 100 x 50 mm label;
+    they now shrink to fit or wrap onto a second line, and only text too long for two lines at
+    the smallest size is shortened."""
+    from io import BytesIO
+
+    from pypdf import PdfReader
+
+    from apps.core.models import Company
+
+    Company.objects.filter(pk=1).update(name="SML Engineers and Manufacturers (Pvt) Ltd")
+    line = grn.lines.get(line_no=1)
+    line.item.name = "PP homopolymer, natural (25 kg bags), injection grade"
+    line.item.save(update_fields=["name"])
+    receipts.set_packages(stores, grn, 1, [bag("25.1")])
+    text = PdfReader(BytesIO(labels.render(grn))).pages[0].extract_text()
+    flat = " ".join(text.split())
+    assert "SML ENGINEERS AND MANUFACTURERS (PVT) LTD" in flat
+    assert "PP homopolymer, natural (25 kg bags), injection grade" in flat
+    assert "…" not in flat
+
+
+def test_label_text_fits_its_width():
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+
+    size = labels._size_for("SML ENGINEERS AND MANUFACTURERS (PVT) LTD", "Helvetica", 6.5)
+    assert labels.SMALLEST <= size < 6.5
+    assert (
+        stringWidth("SML ENGINEERS AND MANUFACTURERS (PVT) LTD", "Helvetica", size)
+        <= labels.TEXT_WIDTH
+    )
+    lines, size = labels._wrap(
+        "PP homopolymer, natural (25 kg bags), injection grade", "Helvetica", 7
+    )
+    assert (
+        len(lines) == 2
+        and size == 7
+        and " ".join(lines) == "PP homopolymer, natural (25 kg bags), injection grade"
+    )
+    lines, size = labels._wrap("word " * 80, "Helvetica", 7)
+    assert len(lines) == 2 and size == labels.SMALLEST and lines[-1].endswith("…")
+    assert all(stringWidth(x, "Helvetica", size) <= labels.TEXT_WIDTH for x in lines)

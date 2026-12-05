@@ -165,6 +165,10 @@ Status: `[ ]` to do · `[x]` done
     1 Nov 2026), marked QUARANTINE. Packages never change once the GRN is confirmed
     (database guard). The variance against the invoiced weight comes with supplier invoices
     (P16-10); reading a connected scale directly can be added later.
+  - Testing T31, 5 Dec 2026: long texts were cut off on the label ("... (PVT) L", "(25 kg
+    ba…"). They now shrink to fit the label's width or, for the item name, wrap onto a
+    second line; only text too long for two lines at the smallest size is shortened. The
+    mould labels use the same rule.
 
 - [x] **P16-08 QC inspection and acceptance** (spec 6A.3, 6A.4)
   Inspection plans per item or category; the QC Inspector records results and accepts,

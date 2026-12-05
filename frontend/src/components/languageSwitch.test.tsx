@@ -33,7 +33,10 @@ test("a supervisor switches the screens to Sinhala, kept on the device", async (
   expect(screen.getByRole("heading", { name: "Work shift report" })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Language"), { target: { value: "si" } });
   expect(await screen.findByRole("heading", { name: "වැඩ මුර වාර්තාව" })).toBeInTheDocument();
-  expect(screen.getByText("Estimate, actual and forecast")).toBeInTheDocument(); // not translated: English
+  expect(screen.getByText("ඇස්තමේන්තුව, සත්‍ය සහ පුරෝකථනය")).toBeInTheDocument();
+  // A text with no Sinhala yet still shows in English, never as a blank or a key.
+  i18n.addResource("en", "translation", "testOnly.englishOnly", "Only in English");
+  expect(i18n.t("testOnly.englishOnly")).toBe("Only in English");
   expect(window.localStorage.getItem("sml-language")).toBe("si");
   expect(document.documentElement.lang).toBe("si");
   expect(screen.getByLabelText("භාෂාව")).toHaveValue("si");

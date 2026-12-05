@@ -770,7 +770,12 @@ Status: `[ ]` to do · `[x]` done
     reject and downtime reasons) and printed documents (the template designer). Terms: අංශය
     (section), යන්ත්‍රය (machine), මුරය (shift), කණ්ඩායම (crew), මුර ලේඛනය (roster), ලිපි
     ශීර්ෂය (letterhead). With this part the settings pages are fully in Sinhala; the production
-    office pages follow.
+    office pages follow, in three parts (about 860 texts with the dashboard tiles).
+    Next, production part 1 (5 Dec 2026, about 315 texts): job orders (materials, issues and
+    returns, inspections, subcontract, transfer of moulds and repairs) and production orders,
+    with the order costs, profitability and final report panels. Terms: ජොබ් (job), නිෂ්පාදන
+    ඇණවුම (production order), නිකුත් කිරීම (release / issue), අපගමනය (deviation), උප කොන්ත්‍රාත්
+    (subcontract).
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

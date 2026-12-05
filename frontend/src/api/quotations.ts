@@ -368,7 +368,9 @@ export const returnQuotation = (id: number, reason: string) =>
 export const markQuotationSent = (id: number) => apiSend<QuotationDetail>("POST", `/quotations/${id}/sent/`, {});
 export const recordOutcome = (id: number, outcome: "accepted" | "lost", reason: string, note: string) =>
   apiSend<QuotationDetail>("POST", `/quotations/${id}/outcome/`, { outcome, reason, note });
-export const reviseQuotation = (id: number) => apiSend<QuotationDetail>("POST", `/quotations/${id}/revise/`, {});
+/** A revision; by default with a fresh validity period (owner, 5 Dec 2026). */
+export const reviseQuotation = (id: number, freshValidity = true) =>
+  apiSend<QuotationDetail>("POST", `/quotations/${id}/revise/`, { fresh_validity: freshValidity });
 export const duplicateQuotation = (id: number) => apiSend<QuotationDetail>("POST", `/quotations/${id}/duplicate/`, {});
 
 // --- Printed quotation and email (P15-07) ------------------------------------------------

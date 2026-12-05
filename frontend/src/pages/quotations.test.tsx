@@ -730,7 +730,7 @@ test("a revision opens as a new draft with the same number", async () => {
       { id: 13, revision: 1, status: "draft", quote_date: "2026-10-31" },
     ],
   };
-  mockApi(
+  const calls = mockApi(
     formApi({
       "GET /api/v1/quotations/12/": { body: approvedOne },
       "POST /api/v1/quotations/12/revise/": { status: 201, body: rev1 },
@@ -738,9 +738,38 @@ test("a revision opens as a new draft with the same number", async () => {
     }),
   );
   renderAt("/quotations/12", <QuotationPage />, "/quotations/:id");
-  fireEvent.click(await screen.findByRole("button", { name: "Make a revision" }));
+  // The Accountant's answer A5 (owner, 5 Dec 2026): a fresh validity period unless unticked.
+  expect(await screen.findByRole("checkbox", { name: "Give the revision a fresh validity period" })).toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "Make a revision" }));
   expect(await screen.findByRole("heading", { name: "Quotation QL26103101 Rev 1" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Rev 0" })).toHaveAttribute("href", "/quotations/12");
+  const [, init] = calls.mock.calls.find(([url]) => url === "/api/v1/quotations/12/revise/")!;
+  expect(JSON.parse(String(init!.body))).toEqual({ fresh_validity: true });
+});
+
+test("unticked, the revision keeps the old validity date", async () => {
+  const approvedOne: QuotationDetail = {
+    ...saved,
+    status: "approved",
+    can_edit: false,
+    can_submit: false,
+    is_final: true,
+    can_revise: true,
+  };
+  const calls = mockApi(
+    formApi({
+      "GET /api/v1/quotations/12/": { body: approvedOne },
+      "POST /api/v1/quotations/12/revise/": { status: 201, body: { ...saved, id: 13, revision: 1 } },
+      "GET /api/v1/quotations/13/": { body: { ...saved, id: 13, revision: 1 } },
+    }),
+  );
+  renderAt("/quotations/12", <QuotationPage />, "/quotations/:id");
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Give the revision a fresh validity period" }));
+  expect(screen.getByText(/still valid until/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Make a revision" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/quotations/12/revise/", expect.objectContaining({ method: "POST" })));
+  const [, init] = calls.mock.calls.find(([url]) => url === "/api/v1/quotations/12/revise/")!;
+  expect(JSON.parse(String(init!.body))).toEqual({ fresh_validity: false });
 });
 
 // Owner, 20 Nov 2026: any quotation can be duplicated into a new one with the next number.

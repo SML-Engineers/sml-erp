@@ -132,6 +132,10 @@ Status: `[ ]` to do · `[x]` done
   - Testing T16, 20 Nov 2026: a quotation's history also lists "Marked as sent to the
     customer" and the outcome ("Customer accepted · Price · note"), each with who and when;
     a sales order's history lists its completion and its cancellation with the reason.
+  - Owner, 5 Dec 2026 (Accountant's answer A5): **"Give the revision a fresh validity
+    period"**, ticked by default, when revising. Ticked, the revision is valid for the usual
+    number of days from today; unticked, it keeps the old validity date, which is refused if
+    that date has already passed.
 
 - [x] **P15-07 Printed quotation and email** (spec 5.1, 3B)
   PDF in the layout of the owner's current quotation, improved: letterhead, QUOTATION, Our

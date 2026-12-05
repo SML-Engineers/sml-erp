@@ -723,6 +723,7 @@ function Workflow({ quotation }: { quotation: QuotationDetail }) {
   const [reason, setReason] = useState("");
   const [outcome, setOutcome] = useState<"accepted" | "lost">("accepted");
   const [outcomeReason, setOutcomeReason] = useState("");
+  const [freshValidity, setFreshValidity] = useState(true);
   const [note, setNote] = useState("");
   const done = (latest: QuotationDetail) => {
     queryClient.setQueryData([...quotationsKey, "one", String(latest.id)], latest);
@@ -854,10 +855,19 @@ function Workflow({ quotation }: { quotation: QuotationDetail }) {
 
       {quotation.can_revise && (
         <p>
-          <button type="button" className="secondary" disabled={act.isPending} onClick={() => void sure(t("confirm.reviseQuotation", about), t("quotations.revise"), () => act.mutate(() => reviseQuotation(id)))}>
+          <label className="check">
+            <input type="checkbox" checked={freshValidity} onChange={(e) => setFreshValidity(e.target.checked)} />
+            {t("quotations.freshValidity")}
+          </label>{" "}
+          <button
+            type="button"
+            className="secondary"
+            disabled={act.isPending}
+            onClick={() => void sure(t("confirm.reviseQuotation", about), t("quotations.revise"), () => act.mutate(() => reviseQuotation(id, freshValidity)))}
+          >
             {t("quotations.revise")}
           </button>{" "}
-          <span className="muted">{t("quotations.reviseHelp")}</span>
+          <span className="muted">{t(freshValidity ? "quotations.reviseHelp" : "quotations.reviseKeepValidity", { date: quotation.valid_until })}</span>
         </p>
       )}
       {quotation.can_duplicate && (

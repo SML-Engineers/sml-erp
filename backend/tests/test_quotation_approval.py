@@ -350,6 +350,33 @@ def test_a_revision_keeps_the_number_and_the_history(approved, executive):
         workflow.revise(executive, approved)  # already replaced
 
 
+def test_a_revision_gets_a_fresh_validity_period_by_default(approved, executive, monkeypatch):
+    """The Accountant's answer A5 (owner, 5 Dec 2026): a revision made later is valid for as
+    long as the old one, from the day it is made."""
+    later = TODAY + timedelta(days=3)
+    monkeypatch.setattr(workflow.timezone, "localdate", lambda: later)
+    new = workflow.revise(executive, approved)
+    assert new.quote_date == later
+    assert new.valid_until == later + (approved.valid_until - approved.quote_date)
+
+
+def test_a_revision_can_keep_the_old_validity_date(approved, executive, monkeypatch):
+    later = TODAY + timedelta(days=3)
+    monkeypatch.setattr(workflow.timezone, "localdate", lambda: later)
+    new = workflow.revise(executive, approved, fresh_validity=False)
+    assert (new.quote_date, new.valid_until) == (later, approved.valid_until)
+
+
+def test_an_old_validity_date_already_past_is_refused(approved, executive, monkeypatch):
+    later = approved.valid_until + timedelta(days=1)
+    monkeypatch.setattr(workflow.timezone, "localdate", lambda: later)
+    with pytest.raises(SalesError, match="has passed: give the revision a fresh validity"):
+        workflow.revise(executive, approved, fresh_validity=False)
+    approved.refresh_from_db()
+    assert approved.status != S.REVISED  # nothing changed
+    assert workflow.revise(executive, approved).valid_until > later
+
+
 def test_drawings_are_copied_to_the_revision(executive, director, unilever, lathe):
     q = draft(executive, unilever)
     services.add_file(executive, q, SimpleUploadedFile("shaft.pdf", b"%PDF-1 shaft"), 1)
@@ -409,8 +436,10 @@ def test_the_api_returns_and_revises(executive, director, unilever, lathe):
     assert returned.json()["status"] == "draft"
     sales.post(f"{base}submit/", {}, format="json")
     boss.post(f"{base}approve/", {}, format="json")
-    revised = sales.post(f"{base}revise/", {}, format="json")
+    revised = sales.post(f"{base}revise/", {"fresh_validity": False}, format="json")
     assert revised.status_code == 201
+    q.refresh_from_db()
+    assert revised.json()["valid_until"] == str(q.valid_until)  # kept, when unticked
     body = revised.json()
     assert (body["revision"], body["status"]) == (1, "draft")
     assert [(r["revision"], r["status"]) for r in body["revisions"]] == [

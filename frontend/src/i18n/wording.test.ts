@@ -205,3 +205,11 @@ test("the job order and production order pages are in Sinhala", () => {
     .filter((key) => /^(job|prodOrder|closeReport)\./.test(key) && !sinhala.has(key));
   expect(missing).toEqual([]);
 });
+
+test("the BOM, routing, mould and mould maintenance pages are in Sinhala", () => {
+  const sinhala = new Map(texts(si));
+  const missing = texts(en)
+    .map(([key]) => key)
+    .filter((key) => /^(bom|routing|mould|mouldMaint)\./.test(key) && !sinhala.has(key));
+  expect(missing).toEqual([]);
+});

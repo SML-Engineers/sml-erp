@@ -776,6 +776,9 @@ Status: `[ ]` to do · `[x]` done
     with the order costs, profitability and final report panels. Terms: ජොබ් (job), නිෂ්පාදන
     ඇණවුම (production order), නිකුත් කිරීම (release / issue), අපගමනය (deviation), උප කොන්ත්‍රාත්
     (subcontract).
+    Next, production part 2 (5 Dec 2026, about 240 texts): bills of materials, routings, moulds
+    and mould maintenance. Terms: ද්‍රව්‍ය ලැයිස්තුව (BOM), මාර්ගය (routing), සංශෝධනය
+    (revision), අච්චුව (mould), කුහර (cavities), වැළැක්වීමේ නඩත්තුව (preventive maintenance).
 
 - [ ] **P3-23 Overhead and machine-hour rates from past data**
   Asked for by the owner (7 Nov 2026): the overhead rate and the rate per machine hour

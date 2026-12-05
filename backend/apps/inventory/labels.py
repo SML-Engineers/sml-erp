@@ -10,6 +10,7 @@ from reportlab.graphics import renderPDF
 from reportlab.graphics.barcode.qr import QrCodeWidget
 from reportlab.graphics.shapes import Drawing
 from reportlab.lib.units import mm
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 
 from apps.core.models import Company
@@ -18,6 +19,11 @@ from .models import GoodsReceipt, ReceiptPackage
 
 WIDTH, HEIGHT = 100 * mm, 50 * mm
 QR_SIZE = 40 * mm
+TEXT_X = 46 * mm
+# Text right of the QR code ends 2 mm before the label's edge (testing T31: long company and
+# item names were cut off by a fixed number of characters).
+TEXT_WIDTH = WIDTH - TEXT_X - 2 * mm
+SMALLEST = 5.0
 
 
 def _qr(text: str) -> Drawing:
@@ -46,7 +52,68 @@ def _amount(package: ReceiptPackage, unit: str) -> str:
 
 
 def _fit(text: str, limit: int) -> str:
+    """A cut by characters, still used by job cards and subcontract notes (wider pages)."""
     return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _fits(text: str, font: str, size: float, width: float = TEXT_WIDTH) -> bool:
+    return stringWidth(text, font, size) <= width
+
+
+def _clip(text: str, font: str, size: float, width: float = TEXT_WIDTH) -> str:
+    """The last resort: as much of the text as fits, ending in "…"."""
+    if _fits(text, font, size, width):
+        return text
+    while text and not _fits(text + "…", font, size, width):
+        text = text[:-1]
+    return text.rstrip() + "…"
+
+
+def _size_for(text: str, font: str, size: float, width: float = TEXT_WIDTH) -> float:
+    """The font size, at most `size` and at least SMALLEST, at which the text fits one line."""
+    while size > SMALLEST and not _fits(text, font, size, width):
+        size = round(size - 0.25, 2)
+    return size
+
+
+def _wrap(text: str, font: str, size: float, max_lines: int = 2, width: float = TEXT_WIDTH):
+    """Lines of the text that fit the width, made smaller if needed, never more than max_lines.
+    Returns (lines, size); only text too long even at SMALLEST is shortened with "…"."""
+
+    def lines_at(at: float) -> list[str]:
+        lines: list[str] = []
+        for word in text.split():
+            if lines and _fits(f"{lines[-1]} {word}", font, at, width):
+                lines[-1] = f"{lines[-1]} {word}"
+            else:
+                lines.append(word)
+        return lines or [""]
+
+    while True:
+        lines = lines_at(size)
+        if len(lines) <= max_lines and all(_fits(line, font, size, width) for line in lines):
+            return lines, size
+        if size <= SMALLEST:
+            kept = lines[:max_lines]
+            kept[-1] = _clip(" ".join([kept[-1], *lines[max_lines:]]), font, size, width)
+            return [_clip(line, font, size, width) for line in kept], size
+        size = round(size - 0.25, 2)
+
+
+def draw_fitted(pdf, x: float, y: float, text: str, font: str, size: float) -> None:
+    """One line, made smaller until it fits."""
+    fitted = _size_for(text, font, size)
+    pdf.setFont(font, fitted)
+    pdf.drawString(x, y, _clip(text, font, fitted))
+
+
+def draw_wrapped(pdf, x: float, y: float, text: str, font: str, size: float, step: float) -> float:
+    """Up to two lines; returns how far down the text went (for the next line)."""
+    lines, fitted = _wrap(text, font, size)
+    pdf.setFont(font, fitted)
+    for n, line in enumerate(lines):
+        pdf.drawString(x, y - n * step, line)
+    return (len(lines) - 1) * step
 
 
 def render(grn: GoodsReceipt, line_no: int | None = None) -> bytes:
@@ -61,30 +128,24 @@ def render(grn: GoodsReceipt, line_no: int | None = None) -> bytes:
     for package in rows.order_by("line__line_no", "package_no"):
         item = package.line.item
         renderPDF.draw(_qr(package.lot_no), pdf, 3 * mm, 5 * mm)
-        x = 46 * mm
+        x = TEXT_X
         y = HEIGHT - 6 * mm
-        pdf.setFont("Helvetica", 6.5)
-        pdf.drawString(x, y, _fit(name, 40))
+        draw_fitted(pdf, x, y, name, "Helvetica", 6.5)
         y -= 5 * mm
-        pdf.setFont("Helvetica-Bold", 9)
-        pdf.drawString(x, y, package.lot_no)
+        draw_fitted(pdf, x, y, package.lot_no, "Helvetica-Bold", 9)
         y -= 5 * mm
-        pdf.setFont("Helvetica-Bold", 8)
-        pdf.drawString(x, y, _fit(item.code, 26))
+        draw_fitted(pdf, x, y, item.code, "Helvetica-Bold", 8)
         y -= 3.8 * mm
-        pdf.setFont("Helvetica", 7)
-        pdf.drawString(x, y, _fit(item.name, 34))
+        y -= draw_wrapped(pdf, x, y, item.name, "Helvetica", 7, 3 * mm)
         y -= 4.5 * mm
         if package.supplier_lot:
-            pdf.drawString(x, y, _fit(f"Lot/heat: {package.supplier_lot}", 34))
+            draw_fitted(pdf, x, y, f"Lot/heat: {package.supplier_lot}", "Helvetica", 7)
             y -= 3.8 * mm
-        pdf.setFont("Helvetica-Bold", 8)
-        pdf.drawString(x, y, _fit(_amount(package, item.unit), 32))
+        draw_fitted(pdf, x, y, _amount(package, item.unit), "Helvetica-Bold", 8)
         y -= 3.8 * mm
-        pdf.setFont("Helvetica", 6.5)
-        pdf.drawString(x, y, _fit(f"{grn.number} · {grn.receipt_date:%d-%b-%Y}", 40))
+        draw_fitted(pdf, x, y, f"{grn.number} · {grn.receipt_date:%d-%b-%Y}", "Helvetica", 6.5)
         y -= 3.4 * mm
-        pdf.drawString(x, y, _fit(grn.supplier.name, 40))
+        draw_fitted(pdf, x, y, grn.supplier.name, "Helvetica", 6.5)
         pdf.setFont("Helvetica-Bold", 9)
         pdf.drawString(x, 3 * mm, "DAMAGED – QUARANTINE" if package.damaged else "QUARANTINE")
         pdf.showPage()

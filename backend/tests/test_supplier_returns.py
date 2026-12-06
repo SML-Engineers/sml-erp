@@ -9,6 +9,8 @@ from django.db import transaction
 from django.db.utils import DatabaseError
 from django.utils import timezone
 
+from apps.accounting import taxes
+from apps.accounting.models import TaxCode, TaxComponent
 from apps.core.models import Division
 from apps.inventory import inspections, items, receipts, stock
 from apps.inventory.models import IncomingInspection, Store
@@ -83,6 +85,34 @@ def line(buyer, director, stores):
     return receipts.confirm(stores, receipts.create(stores, order)).lines.get()
 
 
+@pytest.fixture
+def vat_line(buyer, director, stores):
+    """As `line`, but the PO and invoice carry VAT 18%."""
+    taxes.add_rate(
+        person("accountant@sml.lk", "accountant", all_divisions=True),
+        TaxComponent.objects.get(code="VAT"),
+        effective_from=TODAY - timedelta(days=400),
+        rate="18",
+    )
+    vat = TaxCode.objects.get(code="VAT")
+    supplier = Supplier.objects.create(
+        code="S0002", name="Taxed Inserts", currency=Currency.objects.get(code="LKR")
+    )
+    item = items.create_item(
+        buyer, {"code": "M10-INSERT", "name": "Insert", "category": "bought_out", "unit": "pcs"}
+    )
+    order = orders.create(
+        buyer,
+        supplier=supplier,
+        division=Division.objects.get(code="IM"),
+        delivery_date=TODAY + timedelta(days=7),
+        lines=[POLine(item, "100", "100", vat)],
+    )
+    orders.submit(buyer, order)
+    orders.approve(director, order)
+    return receipts.confirm(stores, receipts.create(stores, order)).lines.get(), vat
+
+
 def lot(line):
     return f"{line.receipt.number}-1"
 
@@ -94,25 +124,33 @@ def inspect(qc, line, accepted="100"):
     return inspections.decide(qc, inspection, decision, "Faulty threads")
 
 
-def invoice(clerk, line, qty, no="INV-1"):
+def invoice(clerk, line, qty, no="INV-1", tax=None):
     made = invoices.create(
         clerk,
         supplier=line.receipt.supplier,
         division=line.receipt.division,
         invoice_no=no,
         invoice_date=TODAY,
-        lines=[InvoiceLine(line.pk, qty, "100")],
+        lines=[InvoiceLine(line.pk, qty, "100", tax)],
     )
     made = invoices.save(
-        clerk, made, stated_total=str(made.total_amount), lines=[InvoiceLine(line.pk, qty, "100")]
+        clerk,
+        made,
+        stated_total=str(made.total_amount),
+        lines=[InvoiceLine(line.pk, qty, "100", tax)],
     )
     invoices.add_attachment(clerk, made, SimpleUploadedFile("inv.pdf", PDF))
     return invoices.match(clerk, made)
 
 
-def give_back(stores, line, kind, qty, reason="Threads stripped"):
+def give_back(stores, line, kind, qty, reason="Threads stripped", **values):
     return returns.create(
-        stores, line.receipt, kind=kind, reason=reason, lines=[LineInput(line.pk, lot(line), qty)]
+        stores,
+        line.receipt,
+        kind=kind,
+        reason=reason,
+        lines=[LineInput(line.pk, lot(line), qty)],
+        **values,
     )
 
 
@@ -201,6 +239,63 @@ def test_invoiced_goods_go_back_with_a_debit_note(stores, qc, clerk, director, l
     assert invoices.unpaid(posted) == Decimal("9000.00")
 
 
+# Owner, 5 Dec 2026 (Accountant's answer A1): the debit note includes the input VAT by
+# default; the stores person can untick it when making the return.
+
+
+def test_a_debit_note_includes_the_input_vat_by_default(stores, qc, clerk, director, vat_line):
+    line, vat = vat_line
+    inspect(qc, line)
+    posted = invoice(clerk, line, "100", tax=vat)
+    assert posted.total_amount == Decimal("11800.00")
+    made = give_back(stores, line, "accepted", "10")
+    assert made.debit_note_vat is True
+    ret = returns.approve(director, returns.confirm(stores, made))
+    note = DebitNote.objects.get()
+    assert (note.amount, note.tax_amount, note.total_lkr) == (
+        Decimal("1000.00"),
+        Decimal("180.00"),
+        Decimal("1180.00"),
+    )
+    assert entry_lines(ret.journal_entry) == {
+        ("accounts_payable", Decimal("1180.00"), Decimal("0")),
+        ("vat_receivable", Decimal("0"), Decimal("180.00")),
+        ("1215", Decimal("0"), Decimal("1000.00")),
+    }
+    assert invoices.unpaid(posted) == Decimal("10620.00")
+
+
+def test_the_input_vat_can_be_left_off_a_debit_note(stores, qc, clerk, director, vat_line):
+    line, vat = vat_line
+    inspect(qc, line)
+    posted = invoice(clerk, line, "100", tax=vat)
+    made = give_back(stores, line, "accepted", "10", debit_note_vat=False)
+    ret = returns.approve(director, returns.confirm(stores, made))
+    note = DebitNote.objects.get()
+    assert (note.amount, note.tax_amount, note.total_lkr) == (
+        Decimal("1000.00"),
+        Decimal("0"),
+        Decimal("1000.00"),
+    )
+    # The input VAT claimed on the invoice stays claimed.
+    assert entry_lines(ret.journal_entry) == {
+        ("accounts_payable", Decimal("1000.00"), Decimal("0")),
+        ("1215", Decimal("0"), Decimal("1000.00")),
+    }
+    assert invoices.unpaid(posted) == Decimal("10800.00")
+
+
+def test_the_draft_return_keeps_the_vat_choice(stores, qc, line):
+    inspect(qc, line)
+    made = give_back(stores, line, "accepted", "10", debit_note_vat=False)
+    kept = returns.save(stores, made, lines=[LineInput(line.pk, lot(line), "10")], reason="Bent")
+    assert kept.debit_note_vat is False
+    again = returns.save(
+        stores, kept, lines=[LineInput(line.pk, lot(line), "10")], debit_note_vat=True
+    )
+    assert again.debit_note_vat is True
+
+
 def test_a_return_split_between_invoiced_and_not(stores, qc, clerk, director, line):
     inspect(qc, line)
     posted = invoice(clerk, line, "60")
@@ -260,6 +355,27 @@ def test_the_api_lists_lots_and_returns_goods(stores, qc, line):
     assert made.status_code == 201, made.json()
     done = client.post(f"/api/v1/supplier-returns/{made.json()['id']}/confirm/", {}, format="json")
     assert done.json()["status"] == "confirmed"
+
+
+def test_the_api_takes_the_debit_note_vat_choice(stores, qc, line):
+    inspect(qc, line)
+    client = as_user(stores)
+    body = {
+        "grn": line.receipt_id,
+        "kind": "accepted",
+        "reason": "Threads stripped",
+        "lines": [{"grn_line": line.pk, "lot_no": lot(line), "quantity": "5"}],
+    }
+    made = client.post("/api/v1/supplier-returns/", body, format="json")
+    assert made.status_code == 201, made.json()
+    assert made.json()["debit_note_vat"] is True
+    changed = client.put(
+        f"/api/v1/supplier-returns/{made.json()['id']}/",
+        body | {"debit_note_vat": False},
+        format="json",
+    )
+    assert changed.status_code == 200, changed.json()
+    assert changed.json()["debit_note_vat"] is False
 
 
 # --- Clear statuses (owner, 16 Nov 2026) -------------------------------------------------------

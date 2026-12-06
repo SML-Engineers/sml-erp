@@ -331,6 +331,10 @@ Status: `[ ]` to do · `[x]` done
     recognises the supplier's credit note number (`apps/purchasing/credit_notes.py`). The
     debit note keeps reversing the input VAT, as built in P16-12 (the Accountant to confirm,
     A1).
+  - Owner, 5 Dec 2026 (Accountant's answer A1): **"Debit note includes the input VAT"**,
+    ticked by default when returning goods QC had accepted. Ticked, the debit note reverses
+    the input VAT as before; unticked, it leaves the VAT off (other taxes stay) and the input
+    VAT claimed on the invoice stays claimed (migration purchasing 0014).
 
 ## G. Reports and go-live
 

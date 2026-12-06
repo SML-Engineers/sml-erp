@@ -1992,7 +1992,9 @@
       "draft": "කෙටුම්පත"
     },
     "toReturn": "ආපසු යැවිය යුතු",
-    "toReturnOf": "ආපසු යැවිය යුතු, ලොට් {{lot}}"
+    "toReturnOf": "ආපසු යැවිය යුතු, ලොට් {{lot}}",
+    "debitNoteVat": "හර සටහනට ආදාන VAT ඇතුළත් වේ",
+    "noDebitNoteVat": "ආදාන VAT නොමැති හර සටහන"
   },
   "items": {
     "title": "අයිතම",

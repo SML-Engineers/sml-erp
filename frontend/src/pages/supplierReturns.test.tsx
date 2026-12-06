@@ -20,6 +20,7 @@ const made: ReturnDetail = {
   reason: "Threads stripped",
   created_by: "Stores",
   vehicle_no: "",
+  debit_note_vat: true,
   confirmed_at: null,
   journal: null,
   lines: [
@@ -90,6 +91,65 @@ test("the stores person returns a rejected lot", async () => {
     reason: "Rejected by QC",
     lines: [{ grn_line: 40, lot_no: "GRN26110101-1", quantity: "20" }],
   });
+});
+
+// Owner, 5 Dec 2026 (Accountant's answer A1): the debit note includes the input VAT unless unticked.
+test("a return of accepted goods can leave the input VAT off its debit note", async () => {
+  const calls = mockApi({
+    "GET /api/v1/supplier-returns/": { body: [] },
+    "GET /api/v1/goods-receipts/?status=confirmed": {
+      body: [
+        {
+          id: 4,
+          number: "GRN26110101",
+          receipt_date: "2026-11-01",
+          status: "confirmed",
+          division: "IM",
+          store: "IM-MAIN",
+          purchase_order: { id: 9, label: "PO26110101" },
+          supplier: { id: 1, code: "S0001", name: "Inserts Lanka" },
+          delivery_note_no: "",
+          created_by: "Stores",
+        },
+      ],
+    },
+    "GET /api/v1/supplier-returns/lots/?grn=4&kind=rejected": { body: [] },
+    "GET /api/v1/supplier-returns/lots/?grn=4&kind=accepted": {
+      body: [
+        {
+          grn_line: 40,
+          lot_no: "GRN26110101-1",
+          item: { code: "M8-INSERT", name: "Insert", unit: "pcs" },
+          quantity: "100.000",
+          value: "10000.00",
+        },
+      ],
+    },
+    "POST /api/v1/supplier-returns/": { status: 201, body: { ...made, status: "draft", debit_note_vat: false } },
+  });
+  renderAt("/supplier-returns", <SupplierReturnsPage me={stores} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Return goods to a supplier" }));
+  const form = screen.getByRole("form", { name: "Return goods" });
+  expect(within(form).queryByLabelText("Debit note includes the input VAT")).not.toBeInTheDocument();
+  const grn = within(form).getByLabelText("GRN number");
+  await within(grn).findByRole("option", { name: "GRN26110101 · Inserts Lanka" });
+  fireEvent.change(grn, { target: { value: "4" } });
+  fireEvent.change(within(form).getByLabelText("What is returned"), { target: { value: "accepted" } });
+  const vat = within(form).getByLabelText("Debit note includes the input VAT");
+  expect(vat).toBeChecked();
+  fireEvent.click(vat);
+  fireEvent.change(await within(form).findByLabelText("To return, lot GRN26110101-1"), { target: { value: "10" } });
+  fireEvent.change(within(form).getByLabelText("Why the goods are returned"), { target: { value: "Threads stripped" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Make the return" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/supplier-returns/", expect.objectContaining({ method: "POST" })));
+  const [, init] = calls.mock.calls.find(([url, i]) => url === "/api/v1/supplier-returns/" && i?.method === "POST")!;
+  expect(JSON.parse(String(init!.body))).toMatchObject({ kind: "accepted", debit_note_vat: false });
+});
+
+test("the return shows when its debit note leaves the input VAT off", async () => {
+  mockApi({ "GET /api/v1/supplier-returns/2/": { body: { ...made, debit_note_vat: false } } });
+  renderAt("/supplier-returns/2", <SupplierReturnPage />, "/supplier-returns/:id");
+  expect(await screen.findByText(/Debit note without the input VAT/)).toBeInTheDocument();
 });
 
 test("the Director approves a return of accepted goods and sees the debit note", async () => {

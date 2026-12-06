@@ -2817,7 +2817,9 @@
     "creditNoteScan": "Scan (PDF, JPG or PNG)",
     "recordCreditNoteButton": "Record credit note",
     "removeCreditNote": "Remove credit note {{number}}",
-    "removeCreditNoteButton": "Remove credit note"
+    "removeCreditNoteButton": "Remove credit note",
+    "debitNoteVat": "Debit note includes the input VAT",
+    "noDebitNoteVat": "Debit note without the input VAT"
   },
   "pr": {
     "title": "Purchasing reports",

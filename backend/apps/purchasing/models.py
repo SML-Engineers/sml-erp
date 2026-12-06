@@ -309,6 +309,9 @@ class SupplierReturn(models.Model):
     return_date = models.DateField()
     reason = models.TextField()
     vehicle_no = models.CharField(max_length=30, blank=True)
+    # Owner, 5 Dec 2026 (Accountant's answer A1): a debit note includes the input VAT unless
+    # the stores person unticks this when making the return.
+    debit_note_vat = models.BooleanField("Debit note includes the input VAT", default=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"

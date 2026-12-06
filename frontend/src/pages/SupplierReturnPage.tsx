@@ -56,6 +56,7 @@ export default function SupplierReturnPage() {
             {supplierReturnStatus(t, data)} · {t(`rtn.kinds.${data.kind}`)} · {data.return_date} · {data.supplier.name} ·{" "}
             <Link to={`/goods-receipts/${data.grn.id}`}>{data.grn.number}</Link>
             {data.vehicle_no && ` · ${data.vehicle_no}`}
+            {data.kind === "accepted" && !data.debit_note_vat && ` · ${t("rtn.noDebitNoteVat")}`}
             {data.journal && (
               <>
                 {" · "}

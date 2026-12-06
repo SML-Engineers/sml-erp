@@ -75,6 +75,8 @@ function NewReturn() {
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
   const [vehicle, setVehicle] = useState("");
+  // Owner, 5 Dec 2026 (Accountant's answer A1): ticked by default.
+  const [withVat, setWithVat] = useState(true);
   const make = useMutation({
     mutationFn: () =>
       createReturn({
@@ -82,6 +84,7 @@ function NewReturn() {
         kind,
         reason,
         vehicle_no: vehicle,
+        debit_note_vat: kind === "accepted" ? withVat : true,
         lines: (lots.data ?? [])
           .filter((l) => Number(quantities[`${l.grn_line}|${l.lot_no}`] || 0) > 0)
           .map((l) => ({ grn_line: l.grn_line, lot_no: l.lot_no, quantity: quantities[`${l.grn_line}|${l.lot_no}`] })),
@@ -116,6 +119,12 @@ function NewReturn() {
         </select>
       </label>
       {kind === "accepted" && <p className="wide notice">{t("rtn.acceptedHelp")}</p>}
+      {kind === "accepted" && (
+        <label className="check wide">
+          <input type="checkbox" checked={withVat} onChange={(e) => setWithVat(e.target.checked)} />
+          {t("rtn.debitNoteVat")}
+        </label>
+      )}
       {lots.data && lots.data.length === 0 && <p className="wide muted">{t("rtn.noLots")}</p>}
       {lots.data && lots.data.length > 0 && (
         <div className="wide table-wrap">

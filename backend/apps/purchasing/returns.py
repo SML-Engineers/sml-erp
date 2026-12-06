@@ -7,7 +7,9 @@
     approved by the Director. Their stock value leaves the inventory account:
       - the part not yet invoiced: Dr Goods received not invoiced;
       - the part already invoiced: a **debit note** for each invoice, Dr Accounts payable
-        (the supplier) at the invoice price and tax, Cr the recoverable tax;
+        (the supplier) at the invoice price and tax, Cr the recoverable tax; the input VAT
+        is left off when the return's "Debit note includes the input VAT" is unticked
+        (owner, 5 Dec 2026, Accountant's answer A1);
       - any difference between the stock value and these: Purchase price variance.
     The goods returned can no longer be invoiced, and a debit note reduces what is still
     to pay on its invoice.
@@ -184,6 +186,8 @@ def _header(ret: SupplierReturn, values: dict) -> None:
         raise ReturnError("Give the reason for returning the goods.")
     if "vehicle_no" in values:
         ret.vehicle_no = (values["vehicle_no"] or "").strip()[:30]
+    if "debit_note_vat" in values:
+        ret.debit_note_vat = bool(values["debit_note_vat"])
     if "return_date" in values:
         when = values["return_date"]
         if not isinstance(when, date) or when > timezone.localdate():
@@ -468,9 +472,13 @@ def _debit(line: SupplierReturnLine, post, pending: list[DebitNote]) -> list[Deb
         recoverable = Decimal("0")
         if inv_line.tax_code is not None:
             result = taxes.calculate(inv_line.tax_code, net, inv_line.invoice.invoice_date)
-            tax = result.tax
             for part in result.lines:
                 component = part.component
+                if component.code == "VAT" and not line.supplier_return.debit_note_vat:
+                    # Owner, 5 Dec 2026 (A1): VAT left off this debit note; the input VAT
+                    # claimed on the invoice stays claimed.
+                    continue
+                tax += part.amount
                 if (
                     part.amount
                     and component.purchase_account_id

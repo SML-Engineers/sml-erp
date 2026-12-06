@@ -68,6 +68,7 @@ def _lots(grn, kind) -> list[dict]:
 def _detail(r: SupplierReturn, user) -> dict:
     return _summary(r, approvals.people_for(returns.DOC, [r.pk])) | {
         "vehicle_no": r.vehicle_no,
+        "debit_note_vat": r.debit_note_vat,
         "confirmed_at": r.confirmed_at,
         "journal": None if r.journal_entry_id is None else r.journal_entry.number,
         "lines": [
@@ -129,6 +130,7 @@ class LineIn(serializers.Serializer):
 class ReturnIn(serializers.Serializer):
     reason = serializers.CharField(max_length=2000, allow_blank=True)
     vehicle_no = serializers.CharField(max_length=30, required=False, allow_blank=True)
+    debit_note_vat = serializers.BooleanField(required=False)
     return_date = serializers.DateField(required=False)
     lines = LineIn(many=True)
 

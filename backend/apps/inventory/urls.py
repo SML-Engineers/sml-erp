@@ -24,6 +24,7 @@ urlpatterns = [
     path("opening-stock/<int:pk>/return/", ov.ReturnView.as_view(), name="opening-return"),
     path("opening-stock/<int:pk>/reject/", ov.RejectView.as_view(), name="opening-reject"),
     path("goods-receipts/", r.ReceiptListView.as_view(), name="grn-list"),
+    path("goods-receipts/deleted/", r.DeletedView.as_view(), name="grn-deleted"),
     path("goods-receipts/receivable/", r.ReceivableView.as_view(), name="grn-receivable"),
     path("goods-receipts/<int:pk>/", r.ReceiptDetailView.as_view(), name="grn-detail"),
     path("goods-receipts/<int:pk>/confirm/", r.ConfirmView.as_view(), name="grn-confirm"),

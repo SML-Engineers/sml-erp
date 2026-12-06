@@ -335,6 +335,11 @@ Status: `[ ]` to do · `[x]` done
     ticked by default when returning goods QC had accepted. Ticked, the debit note reverses
     the input VAT as before; unticked, it leaves the VAT off (other taxes stay) and the input
     VAT claimed on the invoice stays claimed (migration purchasing 0014).
+  - Owner, 5 Dec 2026 (Accountant's answer A6, testing T34): a GRN or return takes its
+    number when the draft is made, so a deleted draft leaves a gap. The GRN and supplier
+    return lists now show each deleted draft in its place ("Deleted draft – by Kamal Silva,
+    2026-11-21 10:14", no link), from the audit log, in the user's divisions, when the list
+    is not filtered; so every number is accounted for (`apps/core/deleted_drafts.py`).
 
 ## G. Reports and go-live
 

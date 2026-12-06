@@ -174,6 +174,38 @@ test("the Director approves a return of accepted goods and sees the debit note",
 });
 
 // Owner, 16 Nov 2026: clear statuses in the list.
+// Owner, 5 Dec 2026 (the Accountant's answer A6): every return number is accounted for.
+test("deleted draft returns are listed, but not under Waiting for my approval", async () => {
+  mockApi({
+    "GET /api/v1/supplier-returns/": { body: [made] },
+    "GET /api/v1/supplier-returns/?waiting=me": { body: [made] },
+    "GET /api/v1/supplier-returns/deleted/": {
+      body: [
+        {
+          number: "RTN26110202",
+          date: "2026-11-02",
+          division: "IM",
+          supplier: "S0001 Inserts Lanka",
+          deleted_by: "Kamal Silva",
+          deleted_at: "2026-11-02T09:00:00Z",
+        },
+      ],
+    },
+  });
+  renderAt("/supplier-returns", <SupplierReturnsPage me={stores} />);
+  const table = await screen.findByRole("table", { name: "Supplier returns" });
+  await within(table).findByText("Deleted draft – by Kamal Silva, 2026-11-02 14:30");
+  expect(
+    within(table)
+      .getAllByText(/^RTN261102/)
+      .map((cell) => cell.textContent),
+  ).toEqual(["RTN26110202", "RTN26110201"]);
+  fireEvent.click(screen.getByLabelText("Waiting for my approval"));
+  await waitFor(() =>
+    expect(within(screen.getByRole("table", { name: "Supplier returns" })).queryByText(/Deleted draft/)).not.toBeInTheDocument(),
+  );
+});
+
 test("the list says who a return waits for and who approved it", async () => {
   const ruwan = "Ruwan Jayasinghe";
   const row = (id: number, extra: Partial<ReturnDetail>) => ({

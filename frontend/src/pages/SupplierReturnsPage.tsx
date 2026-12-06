@@ -8,8 +8,10 @@ import type { CurrentUser } from "../api/auth";
 import { ApiError } from "../api/client";
 import { listGoodsReceipts } from "../api/goodsReceipts";
 import { createReturn, getReturnLots, listReturns, rtnKey, supplierReturnStatus, type ReturnKind } from "../api/supplierReturns";
+import { listDeletedReturns, withDeleted } from "../api/deletedDrafts";
 import DataTable from "../components/DataTable";
 import { formatQuantity } from "../lib/decimal";
+import { formatDateTime } from "../lib/time";
 
 /** Supplier returns (P16-12): rejected goods, or goods QC had accepted, sent back. */
 export default function SupplierReturnsPage({ me }: { me: CurrentUser }) {
@@ -17,6 +19,16 @@ export default function SupplierReturnsPage({ me }: { me: CurrentUser }) {
   const [params, setParams] = useSearchParams();
   const waiting = params.get("waiting") ?? "";
   const rows = useQuery({ queryKey: [...rtnKey, "list", waiting], queryFn: () => listReturns({ waiting }) });
+  // Owner, 5 Dec 2026 (A6): deleted drafts are listed, so every return number is accounted for.
+  const deleted = useQuery({ queryKey: [...rtnKey, "deleted"], queryFn: listDeletedReturns, enabled: !waiting });
+  const shown = rows.data
+    ? withDeleted(
+        rows.data,
+        waiting ? [] : deleted.data,
+        (r) => r.return_date,
+        (r) => r.number,
+      )
+    : undefined;
   const [adding, setAdding] = useState(false);
   return (
     <main className="page">
@@ -34,32 +46,43 @@ export default function SupplierReturnsPage({ me }: { me: CurrentUser }) {
         </label>
       </div>
       {adding && <NewReturn />}
-      {rows.data && (
+      {shown && (
         <DataTable
           label={t("rtn.title")}
-          rows={rows.data}
-          rowKey={(r) => r.id}
+          rows={shown}
+          rowKey={(r) => (r.kind === "row" ? r.row.id : `deleted-${r.row.number}`)}
           searchable={false}
           emptyText={t("rtn.none")}
           columns={[
             {
               id: "number",
               header: t("rtn.number"),
-              value: (r) => r.number,
-              cell: (r) => (
-                <Link to={`/supplier-returns/${r.id}`} className="mono">
-                  {r.number}
-                </Link>
-              ),
+              value: (r) => r.row.number,
+              cell: (r) =>
+                r.kind === "row" ? (
+                  <Link to={`/supplier-returns/${r.row.id}`} className="mono">
+                    {r.row.number}
+                  </Link>
+                ) : (
+                  <span className="mono muted">{r.row.number}</span>
+                ),
             },
-            { id: "date", header: t("vouchers.date"), value: (r) => r.return_date },
-            { id: "grn", header: t("grn.number"), value: (r) => r.grn.number },
-            { id: "supplier", header: t("po.supplier"), value: (r) => r.supplier.name },
-            { id: "kind", header: t("rtn.kind"), value: (r) => t(`rtn.kinds.${r.kind}`) },
-            { id: "status", header: t("vouchers.status"), value: (r) => supplierReturnStatus(t, r) },
+            { id: "date", header: t("vouchers.date"), value: (r) => (r.kind === "row" ? r.row.return_date : (r.row.date ?? "")) },
+            { id: "grn", header: t("grn.number"), value: (r) => (r.kind === "row" ? r.row.grn.number : "") },
+            { id: "supplier", header: t("po.supplier"), value: (r) => (r.kind === "row" ? r.row.supplier.name : r.row.supplier) },
+            { id: "kind", header: t("rtn.kind"), value: (r) => (r.kind === "row" ? t(`rtn.kinds.${r.row.kind}`) : "") },
+            {
+              id: "status",
+              header: t("vouchers.status"),
+              value: (r) =>
+                r.kind === "row"
+                  ? supplierReturnStatus(t, r.row)
+                  : t("deletedDrafts.status", { name: r.row.deleted_by, when: formatDateTime(r.row.deleted_at) }),
+            },
           ]}
         />
       )}
+      {!waiting && deleted.data && deleted.data.length > 0 && <p className="muted">{t("deletedDrafts.help")}</p>}
     </main>
   );
 }

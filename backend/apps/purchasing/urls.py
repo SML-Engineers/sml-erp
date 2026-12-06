@@ -111,6 +111,7 @@ urlpatterns = [
         name="si-credit-note-remove",
     ),
     path("supplier-returns/", rv.ReturnListView.as_view(), name="rtn-list"),
+    path("supplier-returns/deleted/", rv.DeletedView.as_view(), name="rtn-deleted"),
     path("supplier-returns/lots/", rv.LotsView.as_view(), name="rtn-lots"),
     path("supplier-returns/<int:pk>/", rv.ReturnDetailView.as_view(), name="rtn-detail"),
     path("supplier-returns/<int:pk>/confirm/", rv.ConfirmView.as_view(), name="rtn-confirm"),

@@ -69,7 +69,7 @@ def _p(text: str, style: ParagraphStyle) -> Paragraph:
 def contents(order: PurchaseOrder, widths: dict[str, float]) -> dict:
     """What each block shows for this order. `widths` gives each block's width in mm, for
     the tables inside blocks."""
-    from .printing import INSTRUCTIONS, _taxes
+    from .printing import INSTRUCTIONS, _taxes, grand_total_label, printed_total, vat_left_off
 
     company = Company.objects.filter(pk=1).first()
     company_name = company.name if company else ""
@@ -193,7 +193,7 @@ def contents(order: PurchaseOrder, widths: dict[str, float]) -> dict:
     def totals(size, align):
         bold, right = _style(size, "left", bold=True), _style(size, "right")
         rows = [[_p("Subtotal", bold), _p(f"{currency} {money(order.subtotal)}", right)]]
-        found = _taxes(order)
+        found = _taxes(order, printed=True)
         for (code, tax_rate, _base), amount in found.items():
             rows.append(
                 [
@@ -201,12 +201,15 @@ def contents(order: PurchaseOrder, widths: dict[str, float]) -> dict:
                     _p(f"{currency} {money(amount)}", right),
                 ]
             )
-        if not found:
+        if not found and not vat_left_off(order):
             rows.append([_p("Tax", bold), _p(f"{currency} {money(Decimal('0'))}", right)])
         rows.append(
             [
-                _p("Grand Total", _style(size + 3, "left", bold=True)),
-                _p(f"{currency} {money(order.total_amount)}", _style(size + 1, "right", bold=True)),
+                _p(grand_total_label(order), _style(size + 3, "left", bold=True)),
+                _p(
+                    f"{currency} {money(printed_total(order))}",
+                    _style(size + 1, "right", bold=True),
+                ),
             ]
         )
         width = widths["totals"] * mm

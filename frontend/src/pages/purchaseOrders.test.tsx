@@ -23,6 +23,7 @@ const draft: PODetail = {
   deliver_to: "SML Engineers\nSeeduwa",
   pay_mode: "online",
   payment_terms: "Net 30",
+  leave_vat_off: true,
   exchange_rate: "1.000000",
   notes: "",
   subtotal: "177000.00",
@@ -95,8 +96,29 @@ test("the buyer raises a PO and sends it to the Director", async () => {
     division: "IM",
     delivery_date: "2026-11-08",
     pay_mode: "online",
+    leave_vat_off: true,
     lines: [{ item: 5, quantity: "300", unit_price: "590", tax_code: null }],
   });
+});
+
+// Owner, 5 Dec 2026 (Accountant's answer A2): VAT is left off the PO unless unticked.
+test("the buyer can untick Leave VAT off this PO", async () => {
+  const calls = mockApi({
+    "GET /api/v1/purchase-orders/9/": { body: draft },
+    "PUT /api/v1/purchase-orders/9/": { body: { ...draft, leave_vat_off: false } },
+    ...formApi,
+  });
+  renderAt("/purchase-orders/9", <PurchaseOrderPage />, "/purchase-orders/:id");
+  const form = await screen.findByRole("form", { name: "Purchase order details" });
+  const box = within(form).getByLabelText("Leave VAT off this PO");
+  expect(box).toBeChecked();
+  expect(within(form).getByText(/shows the amounts before VAT/)).toBeInTheDocument();
+  fireEvent.click(box);
+  expect(within(form).queryByText(/shows the amounts before VAT/)).not.toBeInTheDocument();
+  fireEvent.click(within(form).getByRole("button", { name: "Save draft" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/purchase-orders/9/", expect.objectContaining({ method: "PUT" })));
+  const [, init] = calls.mock.calls.find(([url, i]) => url === "/api/v1/purchase-orders/9/" && i?.method === "PUT")!;
+  expect(JSON.parse(String(init!.body))).toMatchObject({ leave_vat_off: false });
 });
 
 test("the Director approves a waiting PO", async () => {

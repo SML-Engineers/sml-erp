@@ -119,6 +119,12 @@ Status: `[ ]` to do · `[x]` done
     invoices held, receipts and rejections by supplier), as the Excel and PDF files do. The
     Overdue deliveries tab showed an empty page (it had no columns); it now lists the late
     POs like Open POs.
+  - Owner, 5 Dec 2026 (Accountant's answer A2): **"Leave VAT off this PO"**, ticked by
+    default on the PO form. Ticked, the printed and emailed PO shows the amounts before VAT
+    (other taxes such as SSCL stay) and a Grand Total "(excluding VAT)"; the email gives the
+    same amount. The PO lines keep their tax codes, so the Director still approves the full
+    amount and the supplier's invoice is still matched against the PO's tax. POs made before
+    keep showing their VAT, as sent (migration purchasing 0013).
 
 ## D. Receiving and inspection
 

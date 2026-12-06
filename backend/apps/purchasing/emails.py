@@ -32,7 +32,7 @@ def _values(order: PurchaseOrder) -> dict:
         "document_number": order.label,
         "document_date": f"{order.po_date:%d-%b-%Y}",
         "delivery_date": f"{order.delivery_date:%d-%b-%Y}" if order.delivery_date else "",
-        "amount": f"{order.total_amount:,.2f}",
+        "amount": f"{printing.printed_total(order):,.2f}",
         "currency": order.currency.code,
         "recipient_name": order.supplier.contact_person or order.supplier.name,
     }

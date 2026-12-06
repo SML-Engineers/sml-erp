@@ -2438,7 +2438,12 @@
     "printsCancelled": "Prints marked CANCELLED.",
     "printsReplaced": "Prints marked REPLACED BY A REVISION.",
     "saveFirst": "Save your changes first (Save draft), then send.",
-    "deliverToBlank": "Blank: the company's address"
+    "deliverToBlank": "Blank: the company's address",
+    "leaveVatOff": "Leave VAT off this PO",
+    "leaveVatOffHelp": "The printed and emailed PO shows the amounts before VAT. The PO still carries its VAT for the Director's approval and for checking the supplier's invoice.",
+    "vatOnPrint": "VAT on the printed PO",
+    "vatLeftOff": "Left off",
+    "vatShown": "Shown"
   },
   "grn": {
     "title": "Goods receipts",

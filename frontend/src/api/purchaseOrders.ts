@@ -51,6 +51,8 @@ export interface PODetail extends POSummary {
   deliver_to: string;
   pay_mode: PayMode;
   payment_terms: string;
+  /** Owner, 5 Dec 2026 (A2): VAT is left off the printed and emailed PO. */
+  leave_vat_off: boolean;
   exchange_rate: string;
   notes: string;
   subtotal: string;
@@ -86,6 +88,7 @@ export interface POInput {
   deliver_to: string;
   pay_mode: PayMode;
   payment_terms: string;
+  leave_vat_off: boolean;
   notes: string;
   lines: POLineInput[];
 }

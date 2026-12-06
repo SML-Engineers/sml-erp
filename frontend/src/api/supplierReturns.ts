@@ -42,6 +42,7 @@ export interface ReturnLot {
 
 export interface ReturnDetail extends ReturnSummary {
   vehicle_no: string;
+  debit_note_vat: boolean;
   confirmed_at: string | null;
   journal: string | null;
   lines: {
@@ -64,6 +65,7 @@ export interface ReturnDetail extends ReturnSummary {
 export interface ReturnInput {
   reason: string;
   vehicle_no: string;
+  debit_note_vat?: boolean;
   lines: { grn_line: number; lot_no: string; quantity: string }[];
 }
 

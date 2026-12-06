@@ -89,7 +89,7 @@ def test_the_proforma_prints_from_the_saved_layout_with_its_packing_list(
         b"Your PO: RR/PO/4512",
         b"Rhino Roofing Products Ltd",
         b"-16,950.00",  # the 3% discount
-        b"Advance Payment (50%)",
+        b"Advance Payment (50% of the amount before VAT)",
         b"Balance Payment",
         b"Port of Loading",
         b"Bank details for payment",

@@ -272,7 +272,12 @@ function Totals({ proforma }: { proforma: ProformaDetail }) {
         total={proforma.total_amount}
       />
       {Number(proforma.advance_pct) !== 0 && (
-        <p>{t("proformas.advanceLine", { pct: proforma.advance_pct, amount: `${c} ${formatDecimal(proforma.advance_amount)}` })}</p>
+        <p>
+          {t(proforma.advance_before_vat ? "proformas.advanceLineBeforeVat" : "proformas.advanceLine", {
+            pct: proforma.advance_pct,
+            amount: `${c} ${formatDecimal(proforma.advance_amount)}`,
+          })}
+        </p>
       )}
       {pack.cartons && (
         <p className="muted">

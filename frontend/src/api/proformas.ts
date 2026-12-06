@@ -76,6 +76,8 @@ export interface ProformaDetail extends ProformaSummary {
   bank_account: { id: number; code: string; name: string } | null;
   advance_pct: string;
   advance_amount: string;
+  /** The advance % is of the amount before VAT (owner, 5 Dec 2026); false on older proformas. */
+  advance_before_vat: boolean;
   notes: string;
   discount_pct: string;
   discount_total: string;

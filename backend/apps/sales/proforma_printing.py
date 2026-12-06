@@ -130,6 +130,8 @@ def document(proforma: ProformaInvoice) -> Document:
     if proforma.advance_pct:
         advance = proforma.advance_amount
         pct = f"{proforma.advance_pct.normalize():f}%"
+        if proforma.advance_before_vat and proforma.vat_amount:
+            pct += " of the amount before VAT"
         after_totals += [
             f"Advance Payment ({pct}) - {currency} {money(advance)}",
             f"Balance Payment - {currency} {money(proforma.total_amount - advance)}",

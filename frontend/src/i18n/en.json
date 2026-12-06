@@ -1992,7 +1992,8 @@
     "advancesReceived": "Advances received",
     "makeAgain_one": "{{numbers}} already exists for this quotation. Make another proforma?",
     "makeAgain_other": "{{numbers}} already exist for this quotation. Make another proforma?",
-    "makeAgainYes": "Yes, make another proforma"
+    "makeAgainYes": "Yes, make another proforma",
+    "advanceLineBeforeVat": "Advance {{pct}}% of the amount before VAT: {{amount}}"
   },
   "salesOrders": {
     "title": "Sales orders",

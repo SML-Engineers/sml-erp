@@ -83,6 +83,7 @@ def _detail(p: ProformaInvoice, user) -> dict:
         else {"id": p.bank_account_id, "code": p.bank_account.code, "name": p.bank_account.name},
         "advance_pct": str(p.advance_pct),
         "advance_amount": str(p.advance_amount),
+        "advance_before_vat": p.advance_before_vat,
         "notes": p.notes,
         "discount_pct": str(p.discount_pct),
         "discount_total": str(p.discount_total),

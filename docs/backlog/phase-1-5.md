@@ -174,6 +174,11 @@ Status: `[ ]` to do · `[x]` done
   - Owner, 16 Nov 2026: **clear statuses.** "Draft of Dilini", "Issued to the customer",
     "Issued, order made" (a sales order that is not cancelled was made from it) and
     "Cancelled by Dilini".
+  - Owner, 5 Dec 2026 (Accountant's answer A4): **the advance % is on the amount before
+    VAT.** Only the VAT is left out; SSCL and any other tax stay in the amount the percentage
+    is taken of. The proforma screen and the printed proforma say "Advance 50% of the amount
+    before VAT". Proformas made before this keep the advance on the total, as issued
+    (migration sales 0023).
   - Testing T14, 20 Nov 2026: proforma and sales order lines keep the quotation line's
     drawing revision (migration sales 0022); the proforma and the delivery note print
     "Drawing dwg123456 rev 01"; older documents take the revision from their quotation line.

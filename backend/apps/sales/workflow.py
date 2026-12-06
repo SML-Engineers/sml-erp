@@ -281,11 +281,15 @@ def record_outcome(
         return quotation
 
 
-def revise(user: User, quotation: Quotation) -> Quotation:
+def revise(user: User, quotation: Quotation, *, fresh_validity: bool = True) -> Quotation:
     """A new draft with the same number and the next revision, dated today, with the same
     customer, terms, lines, drawings and costing. The earlier one is kept as it was offered,
     marked "Replaced by a revision". Prices, taxes and the exchange rate are worked out again
-    for today; the costing keeps the rates it was made with until it is saved again."""
+    for today; the costing keeps the rates it was made with until it is saved again.
+
+    Validity (the Accountant's answer A5, owner 5 Dec 2026): by default a fresh period as long
+    as the old one, from today; with fresh_validity=False the old valid-until date is kept,
+    but never a date already past."""
     with audit_context("quotation_revised"), transaction.atomic():
         old = _locked(quotation)
         if not can_revise(user, old):
@@ -296,6 +300,15 @@ def revise(user: User, quotation: Quotation) -> Quotation:
                 "directly."
             )
         today = timezone.localdate()
+        if fresh_validity:
+            valid_until = today + (old.valid_until - old.quote_date)
+        elif old.valid_until < today:
+            raise SalesError(
+                f"The old validity date, {old.valid_until:%d-%b-%Y}, has passed: give the revision "
+                "a fresh validity period."
+            )
+        else:
+            valid_until = old.valid_until
         latest = Quotation.objects.filter(number=old.number).aggregate(top=Max("revision"))["top"]
         new = Quotation.objects.create(
             number=old.number,
@@ -306,7 +319,7 @@ def revise(user: User, quotation: Quotation) -> Quotation:
             contact=old.contact if old.contact and old.contact.is_active else None,
             enquiry_ref=old.enquiry_ref,
             quote_date=today,
-            valid_until=today + (old.valid_until - old.quote_date),
+            valid_until=valid_until,
             currency=old.currency,
             payment_terms=old.payment_terms,
             delivery_lead_time=old.delivery_lead_time,

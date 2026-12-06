@@ -1771,7 +1771,9 @@
     "printsNotValid": "Prints marked NOT VALID: the customer did not accept it.",
     "printsReplaced": "Prints marked REPLACED BY A REVISION.",
     "expiredNote": "Expired: it was valid until {{date}}. To offer it again, make a revision with a new validity date.",
-    "overallMarginCostedOnly": "Margin on cost of the prices quoted (costed lines only)"
+    "overallMarginCostedOnly": "Margin on cost of the prices quoted (costed lines only)",
+    "freshValidity": "Give the revision a fresh validity period",
+    "reviseKeepValidity": "A new draft with the same number and the next Rev, still valid until {{date}} (that date must not have passed); this one is kept as it was offered."
   },
   "quoteCosting": {
     "open": "Costing",

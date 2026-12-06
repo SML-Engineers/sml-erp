@@ -712,7 +712,9 @@ class QuotationReviseView(_Action):
     def post(self, request, pk):
         quotation = _get(request.user, pk)
         try:
-            new = workflow.revise(request.user, quotation)
+            # A fresh validity period unless the person unticks it (owner, 5 Dec 2026).
+            fresh = request.data.get("fresh_validity", True) not in (False, "false", "0", 0)
+            new = workflow.revise(request.user, quotation, fresh_validity=fresh)
         except SalesError as error:
             return _error(error)
         return Response(_detail(new, request.user), status=status.HTTP_201_CREATED)

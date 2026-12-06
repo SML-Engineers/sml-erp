@@ -1601,6 +1601,7 @@ Each phase ends with user acceptance testing by the people who will use it, then
 | SSCL and VAT shown on their own lines (owner, 5 Dec 2026; Accountant's answer A3) | Customers see each tax with its rate ("SSCL 2.125 %", "VAT 18 %"): on the quotation, proforma and sales order screens the totals run lines total, discount, subtotal before tax, SSCL, amount before VAT, VAT, total; on the printed quotation and proforma the line that includes SSCL is "Amount before VAT". The tax codes and the way the taxes are worked out do not change | 5.1 |
 | Proforma advance on the amount before VAT (owner, 5 Dec 2026; Accountant's answer A4) | The advance % of a proforma is taken of the total without its VAT; SSCL and other taxes stay in. The screen and the printed proforma say "of the amount before VAT". Proformas issued before this keep the advance on the total | 5.2 |
 | Quotation revision validity (owner, 5 Dec 2026; Accountant's answer A5) | A revision gets a fresh validity period by default ("Give the revision a fresh validity period", ticked). Unticked, it keeps the old validity date, but not one that has already passed | 5.1 |
+| VAT left off the printed purchase order (owner, 5 Dec 2026; Accountant's answer A2) | "Leave VAT off this PO" is ticked by default: the printed and emailed PO leaves the VAT out (other taxes stay) and its Grand Total says "(excluding VAT)". The PO keeps its tax codes, so approval and the three-way match use the full amount. Older POs keep showing their VAT | 5A.1 |
 
 **Still needed for initial setup**
 

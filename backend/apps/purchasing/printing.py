@@ -8,6 +8,10 @@ taxes and the Grand Total in a box, in that order (testing T24, 21 Nov 2026: the
 came first, in the lines box, and a PO without tax had no tax line); "Yours Faithfully", the
 company, and the signature lines for the Managing Director and Checked By. A PO not
 approved is marked DRAFT – NOT APPROVED; a cancelled or revised one says so across every page.
+
+VAT is left off the printed and emailed PO unless the Purchasing Officer unticks "Leave VAT off
+this PO" (owner, 5 Dec 2026; Accountant's answer A2): its lines keep their tax codes, so the
+Director still approves, and the invoice is still matched against, the full amount.
 """
 
 from collections import OrderedDict
@@ -53,8 +57,9 @@ INSTRUCTIONS = (
 )
 
 
-def _taxes(order: PurchaseOrder) -> OrderedDict:
-    """Each tax component and rate with its amount, worked out line by line as when saved."""
+def _taxes(order: PurchaseOrder, *, printed: bool = False) -> OrderedDict:
+    """Each tax component and rate with its amount, worked out line by line as when saved.
+    `printed`: what the supplier sees, without the VAT when it is left off the PO."""
     found = OrderedDict()
     for line in order.lines.select_related("tax_code"):
         if line.tax_code is None:
@@ -63,9 +68,27 @@ def _taxes(order: PurchaseOrder) -> OrderedDict:
             row.component_id: row.base for row in TaxCodeLine.objects.filter(tax_code=line.tax_code)
         }
         for part in taxes.calculate(line.tax_code, line.amount, order.po_date).lines:
+            if printed and order.leave_vat_off and part.component.code == "VAT":
+                continue
             key = (part.component.label, part.rate, bases.get(part.component.pk))
             found[key] = found.get(key, Decimal("0")) + part.amount
     return found
+
+
+def vat_left_off(order: PurchaseOrder) -> bool:
+    """Whether the PO has VAT that is not printed."""
+    return order.leave_vat_off and sum(_taxes(order).values(), Decimal("0")) != sum(
+        _taxes(order, printed=True).values(), Decimal("0")
+    )
+
+
+def printed_total(order: PurchaseOrder) -> Decimal:
+    """The Grand Total the supplier sees: without the VAT when it is left off."""
+    return order.subtotal + sum(_taxes(order, printed=True).values(), Decimal("0"))
+
+
+def grand_total_label(order: PurchaseOrder) -> str:
+    return "Grand Total\n(excluding VAT)" if vat_left_off(order) else "Grand Total"
 
 
 def render(order: PurchaseOrder, *, compress: bool = True) -> bytes:
@@ -177,7 +200,7 @@ def _standard(order: PurchaseOrder, *, compress: bool = True) -> bytes:
     )
 
     totals = [[p("Subtotal", s.bold), p(f"{currency} {money(order.subtotal)}", s.right)]]
-    found = _taxes(order)
+    found = _taxes(order, printed=True)
     for (code, tax_rate, _base), amount in found.items():
         totals.append(
             [
@@ -185,10 +208,13 @@ def _standard(order: PurchaseOrder, *, compress: bool = True) -> bytes:
                 p(f"{currency} {money(amount)}", s.right),
             ]
         )
-    if not found:
+    if not found and not vat_left_off(order):
         totals.append([p("Tax", s.bold), p(f"{currency} {money(Decimal('0'))}", s.right)])
     totals.append(
-        [p("Grand Total", s.total), p(f"{currency} {money(order.total_amount)}", s.right_bold)]
+        [
+            p(grand_total_label(order), s.total),
+            p(f"{currency} {money(printed_total(order))}", s.right_bold),
+        ]
     )
     totals_box = Table(
         totals,

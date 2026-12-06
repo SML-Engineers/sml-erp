@@ -144,6 +144,8 @@ function OrderForm({ order, onUnsaved }: { order?: PODetail; onUnsaved?: (unsave
     deliver_to: order?.deliver_to ?? "",
     notes: order?.notes ?? "",
   });
+  // Owner, 5 Dec 2026 (Accountant's answer A2): ticked by default.
+  const [leaveVatOff, setLeaveVatOff] = useState(order?.leave_vat_off ?? true);
   const [lines, setLines] = useState<LineState[]>(
     order
       ? order.lines.map((l) => ({
@@ -156,8 +158,8 @@ function OrderForm({ order, onUnsaved }: { order?: PODetail; onUnsaved?: (unsave
       : [{ ...blankLine }],
   );
   // Testing T26 (21 Nov 2026): Send uses the saved PO, so it waits until typed changes are saved.
-  const [saved] = useState(() => JSON.stringify({ values, lines }));
-  const unsaved = JSON.stringify({ values, lines }) !== saved;
+  const [saved] = useState(() => JSON.stringify({ values, lines, leaveVatOff }));
+  const unsaved = JSON.stringify({ values, lines, leaveVatOff }) !== saved;
   useEffect(() => onUnsaved?.(unsaved), [unsaved, onUnsaved]);
   const purchaseCodes = offeredTaxCodes(taxes.data?.codes, "purchases", lines.map((l) => l.tax_code));
   const set = (field: keyof typeof values) => (value: string) => setValues((now) => ({ ...now, [field]: value }));
@@ -168,6 +170,7 @@ function OrderForm({ order, onUnsaved }: { order?: PODetail; onUnsaved?: (unsave
     mutationFn: () => {
       const input: POInput = {
         ...values,
+        leave_vat_off: leaveVatOff,
         delivery_date: values.delivery_date || null,
         lines: lines.map((l) => ({
           item: Number(l.item),
@@ -253,6 +256,11 @@ function OrderForm({ order, onUnsaved }: { order?: PODetail; onUnsaved?: (unsave
         {t("customers.field.notes")}
         <textarea rows={2} value={values.notes} onChange={(e) => set("notes")(e.target.value)} />
       </label>
+      <label className="check wide">
+        <input type="checkbox" checked={leaveVatOff} onChange={(e) => setLeaveVatOff(e.target.checked)} />
+        {t("po.leaveVatOff")}
+      </label>
+      {leaveVatOff && <p className="wide muted">{t("po.leaveVatOffHelp")}</p>}
 
       <div className="wide">
         <h2>{t("po.lines")}</h2>
@@ -338,6 +346,8 @@ function ReadOnly({ order }: { order: PODetail }) {
         </dd>
         <dt>{t("po.deliverTo")}</dt>
         <dd className="pre-line">{order.deliver_to || "—"}</dd>
+        <dt>{t("po.vatOnPrint")}</dt>
+        <dd>{order.leave_vat_off ? t("po.vatLeftOff") : t("po.vatShown")}</dd>
         {order.notes && (
           <>
             <dt>{t("customers.field.notes")}</dt>

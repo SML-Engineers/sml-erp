@@ -154,6 +154,8 @@ def _header(values: dict, order: PurchaseOrder) -> None:
         if values["pay_mode"] not in PurchaseOrder.PayMode.values:
             raise PurchasingError("Choose the pay mode: online, cheque or cash.")
         order.pay_mode = values["pay_mode"]
+    if "leave_vat_off" in values:
+        order.leave_vat_off = bool(values["leave_vat_off"])
     for field, limit in (("deliver_to", 1000), ("payment_terms", 100), ("notes", 5000)):
         if field in values:
             setattr(order, field, (values[field] or "").strip()[:limit])
@@ -355,6 +357,7 @@ def revise(user: User, order: PurchaseOrder, reason: str) -> PurchaseOrder:
             deliver_to=order.deliver_to,
             pay_mode=order.pay_mode,
             payment_terms=order.payment_terms,
+            leave_vat_off=order.leave_vat_off,
             currency=order.currency,
             exchange_rate=order.exchange_rate,
             rate_date=order.rate_date,

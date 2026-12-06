@@ -2,6 +2,7 @@
 sample PO26061701."""
 
 from datetime import timedelta
+from decimal import Decimal
 
 import pytest
 from django.core import mail
@@ -76,6 +77,7 @@ def po(buyer):
         division=im(),
         lines=[LineInput(black, "300", "590", TaxCode.objects.get(code="VAT"))],
         delivery_date=TODAY + timedelta(days=7),
+        leave_vat_off=False,  # these tests print the VAT; the A2 tests below leave it off
     )
 
 
@@ -166,6 +168,96 @@ def test_a_po_without_tax_still_shows_a_tax_line_of_nil(buyer):
     assert pdf.index(b"Subtotal") < pdf.index(b"(Tax)") < pdf.index(b"Grand Total")
     assert pdf.count(b"LKR 0.00") == 1
     assert pdf.count(b"LKR 250.00") == 2  # the subtotal and the grand total
+
+
+# --- VAT left off the PO (owner, 5 Dec 2026; Accountant's answer A2) ---------------------------
+
+
+def test_a_po_with_vat_left_off_shows_the_amount_before_vat(po, buyer):
+    """The supplier sees the amount before VAT; the PO still carries its
+    VAT, for the Director's approval and for matching the invoice."""
+    line = po.lines.get()
+    po = orders.save(
+        buyer, po, lines=[LineInput(line.item, "300", "590", line.tax_code)], leave_vat_off=True
+    )
+    pdf = text(po)
+    assert b"VAT Total" not in pdf and b"(Tax)" not in pdf
+    assert b"(excluding VAT)" in pdf
+    assert pdf.count(b"LKR 177,000.00") == 2  # the subtotal and the grand total
+    assert b"208,860.00" not in pdf
+    po.refresh_from_db()
+    assert (po.tax_total, po.total_amount) == (Decimal("31860.00"), Decimal("208860.00"))
+
+
+def test_the_vat_left_off_comes_from_the_form(buyer, po):
+    made = orders.create(
+        buyer,
+        supplier=Supplier.objects.get(code="S0001"),
+        division=im(),
+        lines=[LineInput(po.lines.get().item, "1", "100", None)],
+    )
+    assert made.leave_vat_off is True
+    kept = orders.save(
+        buyer,
+        made,
+        lines=[LineInput(po.lines.get().item, "1", "100", None)],
+        leave_vat_off=False,
+    )
+    assert kept.leave_vat_off is False
+
+
+def test_other_taxes_stay_on_the_po_when_vat_is_left_off(buyer, po):
+    """Only the VAT is left off: SSCL stays on the PO the supplier sees."""
+    taxes.add_rate(
+        person("accountant2@sml.lk", "accountant", all_divisions=True),
+        TaxComponent.objects.get(code="SSCL"),
+        effective_from=TODAY - timedelta(days=400),
+        rate="2.5",
+    )
+    order = orders.create(
+        buyer,
+        supplier=Supplier.objects.get(code="S0001"),
+        division=im(),
+        lines=[LineInput(po.lines.get().item, "1", "100000", TaxCode.objects.get(code="VAT-SSCL"))],
+    )
+    assert order.total_amount == Decimal("120950.00")  # SSCL 2,500 + VAT 18,450
+    pdf = text(order)
+    assert b"SSCL Total (2.5%)" in pdf and b"LKR 2,500.00" in pdf
+    assert b"VAT Total" not in pdf and b"18,450.00" not in pdf
+    assert b"(excluding VAT)" in pdf and b"LKR 102,500.00" in pdf
+
+
+def test_the_email_gives_the_amount_the_supplier_sees(po):
+    po.leave_vat_off = True
+    po.save(update_fields=["leave_vat_off"])
+    assert emails._values(po)["amount"] == "177,000.00"
+    po.leave_vat_off = False
+    po.save(update_fields=["leave_vat_off"])
+    assert emails._values(po)["amount"] == "208,860.00"
+
+
+def test_the_api_takes_the_leave_vat_off_choice(po, buyer):
+    client = as_user(buyer)
+    detail = client.get(f"/api/v1/purchase-orders/{po.pk}/").json()
+    assert detail["leave_vat_off"] is False
+    line = po.lines.get()
+    changed = client.put(
+        f"/api/v1/purchase-orders/{po.pk}/",
+        {
+            "leave_vat_off": True,
+            "lines": [
+                {
+                    "item": line.item_id,
+                    "quantity": "300",
+                    "unit_price": "590",
+                    "tax_code": "VAT",
+                }
+            ],
+        },
+        format="json",
+    )
+    assert changed.status_code == 200, changed.json()
+    assert changed.json()["leave_vat_off"] is True
 
 
 def test_a_po_not_approved_is_marked_draft(po):

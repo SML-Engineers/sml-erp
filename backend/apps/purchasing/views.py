@@ -61,6 +61,7 @@ def _detail(o: PurchaseOrder, user) -> dict:
         "deliver_to": o.deliver_to,
         "pay_mode": o.pay_mode,
         "payment_terms": o.payment_terms,
+        "leave_vat_off": o.leave_vat_off,
         "exchange_rate": str(o.exchange_rate),
         "notes": o.notes,
         "subtotal": str(o.subtotal),
@@ -130,6 +131,7 @@ class OrderIn(serializers.Serializer):
     deliver_to = serializers.CharField(required=False, allow_blank=True)
     pay_mode = serializers.CharField(max_length=10, required=False)
     payment_terms = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    leave_vat_off = serializers.BooleanField(required=False)
     notes = serializers.CharField(required=False, allow_blank=True)
     lines = LineIn(many=True)
 

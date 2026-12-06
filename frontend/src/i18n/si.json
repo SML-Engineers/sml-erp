@@ -1573,7 +1573,12 @@
     "printsCancelled": "CANCELLED ලෙස සලකුණු කර මුද්‍රණය වේ.",
     "printsReplaced": "REPLACED BY A REVISION ලෙස සලකුණු කර මුද්‍රණය වේ.",
     "saveFirst": "මුලින් ඔබේ වෙනස්කම් සුරකින්න (කෙටුම්පත සුරකින්න), පසුව යවන්න.",
-    "deliverToBlank": "හිස් නම්: සමාගමේ ලිපිනය"
+    "deliverToBlank": "හිස් නම්: සමාගමේ ලිපිනය",
+    "leaveVatOff": "මෙම PO එකෙන් VAT ඉවත් කරන්න",
+    "leaveVatOffHelp": "මුද්‍රිත සහ ඊමේල් කළ PO එකේ VAT වලට පෙර මුදල් පෙන්වයි. අධ්‍යක්ෂගේ අනුමැතිය සහ සැපයුම්කරුගේ ඉන්වොයිසිය පරීක්ෂා කිරීම සඳහා PO එකේ VAT තවමත් ඇත.",
+    "vatOnPrint": "මුද්‍රිත PO එකේ VAT",
+    "vatLeftOff": "ඉවත් කර ඇත",
+    "vatShown": "පෙන්වා ඇත"
   },
   "grn": {
     "title": "භාණ්ඩ ලැබීම්",

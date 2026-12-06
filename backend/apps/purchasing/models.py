@@ -54,6 +54,9 @@ class PurchaseOrder(models.Model):
     exchange_rate = models.DecimalField(max_digits=18, decimal_places=6, default=1)
     rate_date = models.DateField(null=True, blank=True)
     notes = models.TextField(blank=True)
+    # Owner, 5 Dec 2026 (Accountant's answer A2): the printed and emailed PO leaves VAT off
+    # unless this is unticked. The lines keep their tax codes either way.
+    leave_vat_off = models.BooleanField("Leave VAT off this PO", default=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
     subtotal = money(default=0)
     tax_total = money(default=0)

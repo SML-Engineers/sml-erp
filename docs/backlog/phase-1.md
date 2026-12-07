@@ -131,6 +131,14 @@ Status: `[ ]` to do · `[x]` done
     wording yet reads as words from its name. A user's trail refreshes as soon as a password
     reset is asked for, decided or done on the same page (the Director's approval seemed
     missing until the page was reloaded).
+  - Owner, 7 Dec 2026 (found while adding deleted drafts): **every record is now in the audit
+    log**, as spec 3 says. About 55 kinds were missing, among them tax invoices, credit notes,
+    delivery notes, manual journals, stock issues, adjustments and counts, purchase requests,
+    budgets, opening balances and payroll lines. `apps/core/audit.py` now records every model
+    of SML's own apps except those in `NOT_RECORDED`, each with its reason (logs that are
+    themselves the record, such as sign-ins, notifications and the approval log; insert-only
+    tables; figures the system works out each night). A test fails if a new model is neither
+    recorded nor listed there. Deletions made before this were not recorded.
 
 - [x] **P0-06 Application layout**
   Sidebar navigation, top bar with notification bell and user menu, responsive layout

@@ -200,8 +200,56 @@ def register(model, *, exclude=(), secret=()):
     post_delete.connect(_post_delete, sender=model, dispatch_uid=f"{uid}-delete")
 
 
+# Records left out of the audit log, each with the reason. Every other model of SML's own apps
+# is recorded (spec 3: every create, update and delete on master data and transactions);
+# tests/test_audit.py checks that a new model is either recorded or listed here.
+NOT_RECORDED = {
+    "core.auditevent": "the audit log itself (insert-only)",
+    "core.loginevent": "the sign-in log itself",
+    "core.loginlock": "a temporary lock after wrong passwords",
+    "core.recoverycode": "secret sign-in codes",
+    "core.activityevent": "the activity log itself",
+    "core.numbercounter": "a running counter; the numbers given are in core.issuednumber",
+    "core.issuednumber": "insert-only: every number given, kept for good",
+    "core.approvalstate": "follows the approval log, which is insert-only",
+    "core.approvallog": "insert-only: the approval log itself",
+    "core.notification": "messages under the bell",
+    "core.notificationpreference": "each person's own notification choices",
+    "core.sentemail": "the sent-email log itself",
+    "core.printtemplate": "every version is kept for good (database guard)",
+    "accounting.journalline": "posted journal lines never change (database guard)",
+    "payroll.punch": "fingerprint punches, kept as imported",
+    "production.orderprofitsnapshot": "worked out by the system each night",
+    "production.profitalert": "worked out by the system each night",
+    "sales.remindersent": "the reminder log itself",
+    "sales.invoiceview": "insert-only: the customer opened the invoice link",
+}
+SECRETS = {"sales.invoicelink": ("token",)}
+
+
+def register_all_models():
+    """Every model of SML's own apps that is not in NOT_RECORDED (owner, 7 Dec 2026: the
+    audit log missed tax invoices, credit notes, delivery notes, manual journals, stock issues
+    and counts, and more). Apps register their own models afterwards where they leave out
+    fields; that replaces these settings."""
+    from django.apps import apps
+
+    for model in apps.get_models():
+        label = model._meta.label_lower
+        if not model.__module__.startswith("apps.") or label in NOT_RECORDED:
+            continue
+        names = {f.name for f in model._meta.concrete_fields}
+        register(
+            model,
+            exclude=tuple(n for n in ("updated_at",) if n in names),
+            secret=SECRETS.get(label, ()),
+        )
+
+
 def register_core_models():
     from . import models as m
+
+    register_all_models()
 
     register(
         m.User,

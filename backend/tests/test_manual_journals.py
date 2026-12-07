@@ -348,3 +348,25 @@ def test_the_list_says_who_a_journal_waits_for_and_who_decided(accountant, direc
     assert people(mj)["last"] == {"action": "return", "by": director.full_name}
     mj = manual.approve(director, manual.submit(accountant, mj))
     assert people(mj) == {"waiting": None, "last": {"action": "approve", "by": director.full_name}}
+
+
+# --- The audit log (owner, 7 Dec 2026) -------------------------------------------------------
+
+
+def test_a_journal_and_its_deletion_are_in_the_audit_log(accountant):
+    """Manual journals were missing from the audit log; a deleted draft is now recorded with
+    its number, so the gap it leaves is explained."""
+    from apps.core.models import AuditEvent
+
+    mj = make(accountant)
+    number, pk = mj.number, mj.pk
+    assert AuditEvent.objects.filter(
+        object_type="accounting.manualjournal", action="create"
+    ).exists()
+    assert AuditEvent.objects.filter(object_type="accounting.manualjournalline").exists()
+    manual.delete(accountant, mj)
+    gone = AuditEvent.objects.get(
+        object_type="accounting.manualjournal", object_id=str(pk), action="delete"
+    )
+    assert gone.event == "manual_journal_deleted"
+    assert gone.changes["number"] == [number, None]

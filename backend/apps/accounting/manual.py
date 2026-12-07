@@ -83,6 +83,22 @@ def visible(user: User) -> QuerySet[ManualJournal]:
     return ManualJournal.objects.all()
 
 
+def deleted_drafts(user: User) -> list[dict]:
+    """Deleted draft journals, so every number is accounted for (owner, 7 Dec 2026). A
+    journal has no division of its own."""
+    from apps.core import deleted_drafts as drafts
+
+    if not can_view(user):
+        return []
+    return drafts.deleted(
+        user,
+        ManualJournal,
+        date_field="entry_date",
+        division=lambda values: None,
+        party=lambda values: values.get("narration") or "",
+    )
+
+
 def can_edit(user: User, mj: ManualJournal) -> bool:
     return mj.status == St.DRAFT and mj.created_by_id == user.pk and can_enter(user)
 

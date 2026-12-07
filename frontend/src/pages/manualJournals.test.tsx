@@ -182,6 +182,39 @@ test("the list says whose draft a journal is, who it waits for and who decided",
     expect(within(table).getByText(text)).toBeInTheDocument();
 });
 
+// Owner, 7 Dec 2026: every journal number is accounted for.
+test("deleted draft journals are listed, but not when the list is filtered", async () => {
+  const row = (n: string) => ({ ...draft, id: Number(n), number: `MJ261120${n}`, entry_date: "2026-11-20", status: "posted" as const });
+  mockApi({
+    "GET /api/v1/manual-journals/": { body: [row("03"), row("01")] },
+    "GET /api/v1/manual-journals/?status=draft": { body: [] },
+    "GET /api/v1/manual-journals/deleted/": {
+      body: [
+        {
+          number: "MJ26112002",
+          date: "2026-11-20",
+          division: "",
+          supplier: "",
+          party: "Accrue November power",
+          deleted_by: "Kamal Silva",
+          deleted_at: "2026-11-20T04:11:00Z",
+        },
+      ],
+    },
+  });
+  renderAt("/manual-journals", <ManualJournalsPage me={sampleUser} />);
+  const table = await screen.findByRole("table", { name: "Manual journals" });
+  await within(table).findByText("Deleted draft – by Kamal Silva, 2026-11-20 09:41");
+  expect(
+    within(table)
+      .getAllByText(/^MJ2611200/)
+      .map((cell) => cell.textContent),
+  ).toEqual(["MJ26112003", "MJ26112002", "MJ26112001"]);
+  expect(within(table).getByText("Accrue November power")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Status"), { target: { value: "draft" } });
+  await waitFor(() => expect(screen.queryByText(/Deleted draft/)).not.toBeInTheDocument());
+});
+
 test("asks before approving a journal, naming its narration and amount (testing T49)", async () => {
   const waiting: MJDetail = {
     ...draft,

@@ -131,6 +131,7 @@ urlpatterns = [
         name="recurring-active",
     ),
     path("manual-journals/", mj.JournalListView.as_view(), name="manual-journal-list"),
+    path("manual-journals/deleted/", mj.DeletedView.as_view(), name="manual-journal-deleted"),
     path("manual-journals/<int:pk>/", mj.JournalDetailView.as_view(), name="manual-journal"),
     path("manual-journals/<int:pk>/submit/", mj.SubmitView.as_view(), name="mj-submit"),
     path("manual-journals/<int:pk>/approve/", mj.ApproveView.as_view(), name="mj-approve"),

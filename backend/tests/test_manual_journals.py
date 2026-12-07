@@ -370,3 +370,14 @@ def test_a_journal_and_its_deletion_are_in_the_audit_log(accountant):
     )
     assert gone.event == "manual_journal_deleted"
     assert gone.changes["number"] == [number, None]
+
+
+def test_a_deleted_draft_journal_is_listed(accountant, clerk):
+    mj = make(accountant, narration="Accrue November power")
+    assert as_user(accountant).delete(f"/api/v1/manual-journals/{mj.pk}/").status_code == 204
+    rows = as_user(accountant).get("/api/v1/manual-journals/deleted/").json()
+    assert [(r["number"], r["party"], r["deleted_by"]) for r in rows] == [
+        (mj.number, "Accrue November power", accountant.full_name)
+    ]
+    response = as_user(clerk).get("/api/v1/manual-journals/deleted/")
+    assert response.status_code == 403 or response.json() == []

@@ -11,7 +11,8 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core import approvals
+from apps.core import approvals, deleted_drafts
+from apps.core.access import effective_access
 from apps.core.permissions import AreaAccess
 
 from . import labels, packages, receipts
@@ -294,6 +295,17 @@ class ReceiptListView(_Receipts):
         except ReceiptError as error:
             return _error(error)
         return Response(_fresh(grn, request.user), status=status.HTTP_201_CREATED)
+
+
+class DeletedView(_Receipts):
+    """Deleted draft GRNs, so every GRN number is accounted for (owner, 5 Dec 2026; A6)."""
+
+    def get(self, request):
+        if not effective_access(request.user).has("stores", "view"):
+            return Response([])
+        return Response(
+            deleted_drafts.deleted(request.user, GoodsReceipt, date_field="receipt_date")
+        )
 
 
 class ReceiptDetailView(_Receipts):

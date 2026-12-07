@@ -6,7 +6,9 @@ import { can } from "../api/access";
 import type { CurrentUser } from "../api/auth";
 import { ApiError } from "../api/client";
 import { createGoodsReceipt, grnKey, GRN_STATUSES, grnStatus, listGoodsReceipts, listReceivable } from "../api/goodsReceipts";
+import { listDeletedGoodsReceipts, withDeleted } from "../api/deletedDrafts";
 import DataTable from "../components/DataTable";
+import { formatDateTime } from "../lib/time";
 
 /** Goods receiving notes (spec 5A.2): the stores person receives against approved POs. */
 export default function GoodsReceiptsPage({ me }: { me: CurrentUser }) {
@@ -19,6 +21,17 @@ export default function GoodsReceiptsPage({ me }: { me: CurrentUser }) {
     queryKey: [...grnKey, "list", status, waiting, purchaseOrder],
     queryFn: () => listGoodsReceipts({ status, waiting, purchase_order: purchaseOrder }),
   });
+  // Owner, 5 Dec 2026 (A6): deleted drafts are listed, so every GRN number is accounted for.
+  const unfiltered = !status && !waiting && !purchaseOrder;
+  const deleted = useQuery({ queryKey: [...grnKey, "deleted"], queryFn: listDeletedGoodsReceipts, enabled: unfiltered });
+  const shown = rows.data
+    ? withDeleted(
+        rows.data,
+        unfiltered ? deleted.data : [],
+        (r) => r.receipt_date,
+        (r) => r.number,
+      )
+    : undefined;
   const set = (name: string, value: string) => {
     const next = new URLSearchParams(params);
     if (value) next.set(name, value);
@@ -53,39 +66,51 @@ export default function GoodsReceiptsPage({ me }: { me: CurrentUser }) {
           </button>
         )}
       </div>
-      {rows.data && (
+      {shown && (
         <DataTable
           label={t("grn.title")}
-          rows={rows.data}
-          rowKey={(r) => r.id}
+          rows={shown}
+          rowKey={(r) => (r.kind === "row" ? r.row.id : `deleted-${r.row.number}`)}
           searchable={false}
           emptyText={t("grn.none")}
           columns={[
             {
               id: "number",
               header: t("grn.number"),
-              value: (r) => r.number,
-              cell: (r) => (
-                <Link to={`/goods-receipts/${r.id}`} className="mono">
-                  {r.number}
-                </Link>
-              ),
+              value: (r) => r.row.number,
+              cell: (r) =>
+                r.kind === "row" ? (
+                  <Link to={`/goods-receipts/${r.row.id}`} className="mono">
+                    {r.row.number}
+                  </Link>
+                ) : (
+                  <span className="mono muted">{r.row.number}</span>
+                ),
             },
-            { id: "date", header: t("vouchers.date"), value: (r) => r.receipt_date },
+            { id: "date", header: t("vouchers.date"), value: (r) => (r.kind === "row" ? r.row.receipt_date : (r.row.date ?? "")) },
             {
               id: "po",
               header: t("grn.po"),
-              value: (r) => r.purchase_order.label,
-              cell: (r) => <Link to={`/purchase-orders/${r.purchase_order.id}`}>{r.purchase_order.label}</Link>,
+              value: (r) => (r.kind === "row" ? r.row.purchase_order.label : ""),
+              cell: (r) =>
+                r.kind === "row" ? <Link to={`/purchase-orders/${r.row.purchase_order.id}`}>{r.row.purchase_order.label}</Link> : "",
             },
-            { id: "supplier", header: t("po.supplier"), value: (r) => r.supplier.name },
-            { id: "division", header: t("vouchers.division"), value: (r) => r.division },
-            { id: "note", header: t("grn.deliveryNote"), value: (r) => r.delivery_note_no },
-            { id: "status", header: t("vouchers.status"), value: (r) => grnStatus(t, r) },
-            { id: "by", header: t("grn.receivedBy"), value: (r) => r.created_by },
+            { id: "supplier", header: t("po.supplier"), value: (r) => (r.kind === "row" ? r.row.supplier.name : r.row.supplier) },
+            { id: "division", header: t("vouchers.division"), value: (r) => r.row.division },
+            { id: "note", header: t("grn.deliveryNote"), value: (r) => (r.kind === "row" ? r.row.delivery_note_no : "") },
+            {
+              id: "status",
+              header: t("vouchers.status"),
+              value: (r) =>
+                r.kind === "row"
+                  ? grnStatus(t, r.row)
+                  : t("deletedDrafts.status", { name: r.row.deleted_by, when: formatDateTime(r.row.deleted_at) }),
+            },
+            { id: "by", header: t("grn.receivedBy"), value: (r) => (r.kind === "row" ? r.row.created_by : "") },
           ]}
         />
       )}
+      {unfiltered && deleted.data && deleted.data.length > 0 && <p className="muted">{t("deletedDrafts.help")}</p>}
     </main>
   );
 }

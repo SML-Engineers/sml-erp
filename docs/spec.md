@@ -1603,6 +1603,7 @@ Each phase ends with user acceptance testing by the people who will use it, then
 | Quotation revision validity (owner, 5 Dec 2026; Accountant's answer A5) | A revision gets a fresh validity period by default ("Give the revision a fresh validity period", ticked). Unticked, it keeps the old validity date, but not one that has already passed | 5.1 |
 | VAT left off the printed purchase order (owner, 5 Dec 2026; Accountant's answer A2) | "Leave VAT off this PO" is ticked by default: the printed and emailed PO leaves the VAT out (other taxes stay) and its Grand Total says "(excluding VAT)". The PO keeps its tax codes, so approval and the three-way match use the full amount. Older POs keep showing their VAT | 5A.1 |
 | Debit note with or without the input VAT (owner, 5 Dec 2026; Accountant's answer A1) | A return of goods QC had accepted has "Debit note includes the input VAT", ticked by default: the debit note reverses the input VAT, as before. Unticked, the debit note leaves the VAT off and the input VAT claimed on the invoice stays claimed | 5A.4 |
+| Deleted drafts listed (owner, 5 Dec 2026; Accountant's answer A6) | The GRN and supplier return lists show each deleted draft in its place, with who deleted it and when, from the audit log, so every number is accounted for. Numbers are still given when the draft is made | 5A.2 |
 
 **Still needed for initial setup**
 

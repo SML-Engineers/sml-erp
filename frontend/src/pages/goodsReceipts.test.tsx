@@ -223,6 +223,42 @@ test("the list says who confirmed a GRN and who an excess or reversal waits for"
     expect(within(table).getByText(text)).toBeInTheDocument();
 });
 
+// Owner, 5 Dec 2026 (the Accountant's answer A6): every GRN number is accounted for.
+test("deleted draft GRNs are listed in their place, with who deleted them and when", async () => {
+  const row = (n: string) => ({
+    ...draft,
+    id: Number(n),
+    number: `GRN261121${n}`,
+    receipt_date: "2026-11-21",
+    status: "confirmed" as const,
+  });
+  mockApi({
+    "GET /api/v1/goods-receipts/": { body: [row("07"), row("01")] },
+    "GET /api/v1/goods-receipts/deleted/": {
+      body: [
+        {
+          number: "GRN26112102",
+          date: "2026-11-21",
+          division: "IM",
+          supplier: "S0001 Inserts Lanka",
+          deleted_by: "Kamal Silva",
+          deleted_at: "2026-11-21T04:44:00Z",
+        },
+      ],
+    },
+    "GET /api/v1/goods-receipts/receivable/": { body: [] },
+  });
+  renderAt("/goods-receipts", <GoodsReceiptsPage me={sampleUser} />);
+  const table = await screen.findByRole("table", { name: "Goods receipts" });
+  await within(table).findByText("Deleted draft – by Kamal Silva, 2026-11-21 10:14");
+  const numbers = within(table)
+    .getAllByText(/^GRN2611210/)
+    .map((cell) => cell.textContent);
+  expect(numbers).toEqual(["GRN26112107", "GRN26112102", "GRN26112101"]);
+  expect(within(table).queryByRole("link", { name: "GRN26112102" })).not.toBeInTheDocument();
+  expect(screen.getByText(/Every number is accounted for/)).toBeInTheDocument();
+});
+
 test("on a phone each line becomes a card: every cell carries its column name (testing T37)", async () => {
   mockApi({ "GET /api/v1/goods-receipts/4/": { body: draft } });
   renderAt("/goods-receipts/4", <GoodsReceiptPage />, "/goods-receipts/:id");

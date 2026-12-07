@@ -6,7 +6,8 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core import approvals
+from apps.core import approvals, deleted_drafts
+from apps.core.access import effective_access
 from apps.core.permissions import AreaAccess
 from apps.inventory import receipts as grns
 from apps.inventory.models import GoodsReceiptLine
@@ -137,6 +138,18 @@ class ReturnIn(serializers.Serializer):
 
 def _lines(rows) -> list[LineInput]:
     return [LineInput(r["grn_line"], r["lot_no"], r["quantity"]) for r in rows]
+
+
+class DeletedView(_Returns):
+    """Deleted draft returns, so every return number is accounted for (owner, 5 Dec 2026; A6)."""
+
+    def get(self, request):
+        access = effective_access(request.user)
+        if not (access.has("stores", "view") or access.has("vouchers", "view")):
+            return Response([])
+        return Response(
+            deleted_drafts.deleted(request.user, SupplierReturn, date_field="return_date")
+        )
 
 
 class LotsView(_Returns):

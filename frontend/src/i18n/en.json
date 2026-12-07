@@ -6163,5 +6163,9 @@
     "taxLine": "{{name}} {{rate}}%",
     "total": "Total",
     "lineAmount": "Amount (before discount and tax)"
+  },
+  "deletedDrafts": {
+    "status": "Deleted draft – by {{name}}, {{when}}",
+    "help": "A number is given when a draft is made, so a deleted draft keeps its number here, with who deleted it and when. Every number is accounted for."
   }
 }

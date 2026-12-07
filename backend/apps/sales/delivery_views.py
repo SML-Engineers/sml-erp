@@ -186,6 +186,13 @@ class DeliveryListView(_Deliveries):
         return Response(_detail(_get(request.user, note.pk), request.user), status=201)
 
 
+class DeletedView(_Deliveries):
+    """Deleted draft delivery notes, so every number is accounted for (owner, 7 Dec 2026)."""
+
+    def get(self, request):
+        return Response(deliveries.deleted_drafts(request.user))
+
+
 class OrdersToDeliverView(_Deliveries):
     """The open orders this user may deliver against; with ?order=ID, that order's lines
     and what is still to deliver (for a new note)."""

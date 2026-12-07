@@ -242,6 +242,7 @@ urlpatterns = [
     ),
     path("sales-accounts/", invoice_views.SalesAccountsView.as_view(), name="sales-accounts"),
     path("delivery-notes/", delivery_views.DeliveryListView.as_view(), name="delivery-list"),
+    path("delivery-notes/deleted/", delivery_views.DeletedView.as_view(), name="delivery-deleted"),
     path(
         "delivery-notes/orders/",
         delivery_views.OrdersToDeliverView.as_view(),

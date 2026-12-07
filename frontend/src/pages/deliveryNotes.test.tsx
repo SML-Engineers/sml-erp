@@ -170,6 +170,38 @@ test("the list says who made, issued, signed or cancelled each note and if it is
     expect(within(table).getByText(text)).toBeInTheDocument();
 });
 
+// Owner, 7 Dec 2026: every delivery note number is accounted for.
+test("deleted draft delivery notes are listed in their place, with who deleted them and when", async () => {
+  const row = (n: string) => ({ ...draft, id: Number(n), number: `DN261120${n}`, delivery_date: "2026-11-20", status: "issued" as const });
+  mockApi({
+    "GET /api/v1/delivery-notes/": { body: [row("03"), row("01")] },
+    "GET /api/v1/delivery-notes/deleted/": {
+      body: [
+        {
+          number: "DN26112002",
+          date: "2026-11-20",
+          division: "IM",
+          supplier: "Lanka Tiles",
+          party: "Lanka Tiles",
+          deleted_by: "Kamal Silva",
+          deleted_at: "2026-11-20T04:11:00Z",
+        },
+      ],
+    },
+    "GET /api/v1/delivery-notes/orders/": { body: [] },
+  });
+  renderAt("/delivery-notes", <DeliveryNotesPage />);
+  const table = await screen.findByRole("table");
+  await within(table).findByText("Deleted draft – by Kamal Silva, 2026-11-20 09:41");
+  expect(
+    within(table)
+      .getAllByText(/^DN2611200/)
+      .map((cell) => cell.textContent),
+  ).toEqual(["DN26112003", "DN26112002", "DN26112001"]);
+  expect(within(table).getByText("Lanka Tiles")).toBeInTheDocument();
+  expect(within(table).queryByRole("link", { name: "DN26112002" })).not.toBeInTheDocument();
+});
+
 test("asks before cancelling an issued delivery note (testing T49)", async () => {
   const issued: DNDetail = { ...draft, status: "issued", status_label: "Issued", can_edit: false, can_receive: false, can_cancel: true };
   const calls = mockApi({ "GET /api/v1/delivery-notes/8/": { body: issued } });

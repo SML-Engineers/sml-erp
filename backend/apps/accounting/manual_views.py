@@ -234,6 +234,13 @@ class JournalListView(_Journals):
         return Response(_fresh(mj, request.user), status=status.HTTP_201_CREATED)
 
 
+class DeletedView(_Journals):
+    """Deleted draft journals, so every number is accounted for (owner, 7 Dec 2026)."""
+
+    def get(self, request):
+        return Response(manual.deleted_drafts(request.user))
+
+
 class JournalDetailView(_Journals):
     def get(self, request, pk):
         return Response(_fresh(_get(request.user, pk), request.user))

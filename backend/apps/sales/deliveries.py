@@ -93,6 +93,29 @@ def visible(user: User) -> QuerySet[DeliveryNote]:
     return rows if _sees_all(user) else rows.filter(order__created_by=user)
 
 
+def deleted_drafts(user: User) -> list[dict]:
+    """Deleted draft delivery notes the user would have seen, so every number is accounted
+    for (owner, 7 Dec 2026). A note's division and customer are its order's."""
+    from apps.core import deleted_drafts as drafts
+
+    if not can_view(user):
+        return []
+    orders = SalesOrder.objects.filter(division__in=division_scope(user))
+    if not _sees_all(user):
+        orders = orders.filter(created_by=user)
+    found = {o.number: o for o in orders.select_related("division", "customer")}
+    return drafts.deleted(
+        user,
+        DeliveryNote,
+        date_field="delivery_date",
+        division=lambda values: (
+            found[values["order"]].division.code if values.get("order") in found else None
+        ),
+        keep=lambda values: values.get("order") in found,
+        party=lambda values: found[values["order"]].customer.name,
+    )
+
+
 def orders_to_deliver(user: User) -> QuerySet[SalesOrder]:
     """The orders this user may make a delivery note for."""
     if not can_enter(user):

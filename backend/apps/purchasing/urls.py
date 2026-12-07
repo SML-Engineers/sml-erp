@@ -75,6 +75,7 @@ urlpatterns = [
     path("purchase-orders/<int:pk>/pdf/", v.PdfView.as_view(), name="po-pdf"),
     path("purchase-orders/<int:pk>/email/", v.EmailView.as_view(), name="po-email"),
     path("supplier-invoices/", iv.InvoiceListView.as_view(), name="si-list"),
+    path("supplier-invoices/deleted/", iv.DeletedView.as_view(), name="si-deleted"),
     path("supplier-invoices/open-lines/", iv.OpenLinesView.as_view(), name="si-open-lines"),
     path("supplier-invoices/payable/", iv.PayableView.as_view(), name="si-payable"),
     path(

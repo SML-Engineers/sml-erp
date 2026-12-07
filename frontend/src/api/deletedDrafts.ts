@@ -7,12 +7,19 @@ export interface DeletedDraft {
   date: string | null;
   division: string;
   supplier: string;
+  /** The customer, supplier or narration, as the list shows it. */
+  party: string;
+  /** The supplier's own invoice number, for a supplier invoice. */
+  reference?: string;
   deleted_by: string;
   deleted_at: string;
 }
 
 export const listDeletedGoodsReceipts = () => apiGet<DeletedDraft[]>("/goods-receipts/deleted/");
 export const listDeletedReturns = () => apiGet<DeletedDraft[]>("/supplier-returns/deleted/");
+export const listDeletedSupplierInvoices = () => apiGet<DeletedDraft[]>("/supplier-invoices/deleted/");
+export const listDeletedDeliveryNotes = () => apiGet<DeletedDraft[]>("/delivery-notes/deleted/");
+export const listDeletedManualJournals = () => apiGet<DeletedDraft[]>("/manual-journals/deleted/");
 
 /** The list's rows with the deleted drafts among them, newest first, as the list is ordered:
  * by date, then number. */

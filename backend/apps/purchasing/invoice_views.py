@@ -327,6 +327,13 @@ class SetOffView(_Invoices):
         return Response(_fresh(invoice, request.user))
 
 
+class DeletedView(_Invoices):
+    """Deleted draft supplier invoices, so every number is accounted for (owner, 7 Dec 2026)."""
+
+    def get(self, request):
+        return Response(invoices.deleted_drafts(request.user))
+
+
 class InvoiceListView(_Invoices):
     def get(self, request):
         rows = invoices.visible(request.user)

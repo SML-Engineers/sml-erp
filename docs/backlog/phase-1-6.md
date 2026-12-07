@@ -340,6 +340,10 @@ Status: `[ ]` to do · `[x]` done
     return lists now show each deleted draft in its place ("Deleted draft – by Kamal Silva,
     2026-11-21 10:14", no link), from the audit log, in the user's divisions, when the list
     is not filtered; so every number is accounted for (`apps/core/deleted_drafts.py`).
+  - Owner, 7 Dec 2026: the same for **supplier invoices** (with the supplier's own invoice
+    number), **delivery notes** (with the customer; a Sales Executive sees those of their own
+    orders) and **manual journals** (with the narration). Delivery notes and journals were
+    not in the audit log before PR #355, so only drafts deleted since then show.
 
 ## G. Reports and go-live
 

@@ -4,8 +4,10 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { deliveryNoteStatus, dnKey, DN_STATUSES, listDeliveryNotes, ordersToDeliver } from "../api/deliveryNotes";
+import { listDeletedDeliveryNotes, withDeleted } from "../api/deletedDrafts";
 import DataTable from "../components/DataTable";
 import SearchSelect from "../components/SearchSelect";
+import { formatDateTime } from "../lib/time";
 
 /** Delivery notes (P2-04): what left the factory against each sales order. */
 export default function DeliveryNotesPage() {
@@ -14,6 +16,16 @@ export default function DeliveryNotesPage() {
   const [params, setParams] = useSearchParams();
   const status = params.get("status") ?? "";
   const rows = useQuery({ queryKey: [...dnKey, "list", status], queryFn: () => listDeliveryNotes({ status }) });
+  // Owner, 7 Dec 2026: deleted drafts are listed, so every number is accounted for.
+  const deleted = useQuery({ queryKey: [...dnKey, "deleted"], queryFn: listDeletedDeliveryNotes, enabled: !status });
+  const shown = rows.data
+    ? withDeleted(
+        rows.data,
+        status ? [] : deleted.data,
+        (r) => r.delivery_date,
+        (r) => r.number,
+      )
+    : undefined;
   const todo = useQuery({ queryKey: [...dnKey, "orders"], queryFn: ordersToDeliver });
   const [order, setOrder] = useState("");
   const options = (todo.data ?? []).map((o) => ({
@@ -54,33 +66,44 @@ export default function DeliveryNotesPage() {
           </select>
         </label>
       </div>
-      {rows.data && (
+      {shown && (
         <DataTable
           label={t("dn.title")}
-          rows={rows.data}
-          rowKey={(r) => r.id}
+          rows={shown}
+          rowKey={(r) => (r.kind === "row" ? r.row.id : `deleted-${r.row.number}`)}
           emptyText={t("dn.none")}
           columns={[
             {
               id: "number",
               header: t("dn.number"),
-              value: (r) => r.number,
-              cell: (r) => (
-                <Link to={`/delivery-notes/${r.id}`} className="mono">
-                  {r.number}
-                </Link>
-              ),
+              value: (r) => r.row.number,
+              cell: (r) =>
+                r.kind === "row" ? (
+                  <Link to={`/delivery-notes/${r.row.id}`} className="mono">
+                    {r.row.number}
+                  </Link>
+                ) : (
+                  <span className="mono muted">{r.row.number}</span>
+                ),
             },
-            { id: "date", header: t("vouchers.date"), value: (r) => r.delivery_date },
-            { id: "customer", header: t("dn.customer"), value: (r) => r.customer.name },
-            { id: "order", header: t("dn.order"), value: (r) => r.order.number },
-            { id: "po", header: t("dn.customerPo"), value: (r) => r.order.customer_po },
-            { id: "division", header: t("vouchers.division"), value: (r) => r.division },
-            { id: "vehicle", header: t("dn.vehicle"), value: (r) => r.vehicle_no },
-            { id: "status", header: t("vouchers.status"), value: (r) => deliveryNoteStatus(t, r) },
+            { id: "date", header: t("vouchers.date"), value: (r) => (r.kind === "row" ? r.row.delivery_date : (r.row.date ?? "")) },
+            { id: "customer", header: t("dn.customer"), value: (r) => (r.kind === "row" ? r.row.customer.name : r.row.party) },
+            { id: "order", header: t("dn.order"), value: (r) => (r.kind === "row" ? r.row.order.number : "") },
+            { id: "po", header: t("dn.customerPo"), value: (r) => (r.kind === "row" ? r.row.order.customer_po : "") },
+            { id: "division", header: t("vouchers.division"), value: (r) => r.row.division },
+            { id: "vehicle", header: t("dn.vehicle"), value: (r) => (r.kind === "row" ? r.row.vehicle_no : "") },
+            {
+              id: "status",
+              header: t("vouchers.status"),
+              value: (r) =>
+                r.kind === "row"
+                  ? deliveryNoteStatus(t, r.row)
+                  : t("deletedDrafts.status", { name: r.row.deleted_by, when: formatDateTime(r.row.deleted_at) }),
+            },
           ]}
         />
       )}
+      {!status && deleted.data && deleted.data.length > 0 && <p className="muted">{t("deletedDrafts.help")}</p>}
     </main>
   );
 }

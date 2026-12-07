@@ -154,6 +154,44 @@ test("the list says who an exception waits for, who decided and who cancelled", 
     expect(within(table).getByText(text)).toBeInTheDocument();
 });
 
+// Owner, 7 Dec 2026: every supplier invoice entry number is accounted for.
+test("deleted draft supplier invoices are listed with the supplier's invoice number", async () => {
+  const row = (n: string) => ({
+    ...draft,
+    id: Number(n),
+    number: `SI261120${n}`,
+    invoice_date: "2026-11-20",
+    status: "posted" as const,
+    people: null,
+  });
+  mockApi({
+    "GET /api/v1/supplier-invoices/": { body: [row("03"), row("01")] },
+    "GET /api/v1/supplier-invoices/deleted/": {
+      body: [
+        {
+          number: "SI26112002",
+          date: "2026-11-20",
+          division: "IM",
+          supplier: "S0001 Inserts Lanka",
+          party: "S0001 Inserts Lanka",
+          reference: "INV-778",
+          deleted_by: "Kamal Silva",
+          deleted_at: "2026-11-20T04:11:00Z",
+        },
+      ],
+    },
+  });
+  renderAt("/supplier-invoices", <SupplierInvoicesPage me={sampleUser} />);
+  const table = await screen.findByRole("table", { name: "Supplier invoices" });
+  await within(table).findByText("Deleted draft – by Kamal Silva, 2026-11-20 09:41");
+  expect(
+    within(table)
+      .getAllByText(/^SI2611200/)
+      .map((cell) => cell.textContent),
+  ).toEqual(["SI26112003", "SI26112002", "SI26112001"]);
+  expect(within(table).getByText("INV-778")).toBeInTheDocument();
+});
+
 test("asks before deleting a draft invoice, and before matching and posting (testing T49)", async () => {
   const calls = mockApi({
     "GET /api/v1/supplier-invoices/3/": { body: draft },

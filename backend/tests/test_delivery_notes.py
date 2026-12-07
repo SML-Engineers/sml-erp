@@ -322,3 +322,20 @@ def test_the_api(order, stores, executive):
     assert [d["number"] for d in detail["deliveries"]] == [made.json()["number"]]
     clerk = person("clerk@sml.lk", "clerk", all_divisions=True)
     assert as_user(clerk).get("/api/v1/delivery-notes/").status_code == 403
+
+
+# --- Deleted drafts (owner, 7 Dec 2026) -------------------------------------------------------
+
+
+def test_a_deleted_draft_note_is_listed_for_those_who_see_its_order(order, stores, executive):
+    note = deliveries.create(stores, order, lines=lines(order, "100"))
+    assert as_user(stores).delete(f"/api/v1/delivery-notes/{note.pk}/").status_code == 204
+    rows = as_user(stores).get("/api/v1/delivery-notes/deleted/").json()
+    assert [(r["number"], r["division"], r["deleted_by"]) for r in rows] == [
+        (note.number, order.division.code, stores.full_name)
+    ]
+    assert rows[0]["party"] == order.customer.name
+    # The Sales Executive who made the order sees it; another one does not.
+    assert len(as_user(executive).get("/api/v1/delivery-notes/deleted/").json()) == 1
+    other = person("sales2@sml.lk", "sales_executive", all_divisions=True)
+    assert as_user(other).get("/api/v1/delivery-notes/deleted/").json() == []

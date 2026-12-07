@@ -97,6 +97,16 @@ def visible(user: User) -> QuerySet[SupplierInvoice]:
     )
 
 
+def deleted_drafts(user: User) -> list[dict]:
+    """Deleted draft supplier invoices, so every entry number is accounted for (owner,
+    7 Dec 2026)."""
+    from apps.core import deleted_drafts as drafts
+
+    if not can_view(user):
+        return []
+    return drafts.deleted(user, SupplierInvoice, date_field="invoice_date", reference="invoice_no")
+
+
 def can_edit(user: User, invoice: SupplierInvoice) -> bool:
     return invoice.status == St.DRAFT and invoice.created_by_id == user.pk and can_enter(user)
 

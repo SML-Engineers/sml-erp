@@ -472,3 +472,25 @@ def test_the_list_says_who_an_exception_waits_for_and_who_cancelled_the_invoice(
     assert row(invoice)["people"]["last"] == {"action": "return", "by": director.full_name}
     invoice = invoices.cancel(clerk, invoice, "Supplier sends a new invoice")
     assert row(invoice)["cancelled_by"] == clerk.full_name
+
+
+# --- Deleted drafts (owner, 7 Dec 2026) -------------------------------------------------------
+
+
+def test_a_deleted_draft_invoice_is_listed_with_the_suppliers_number(clerk, supplier, grn_line):
+    draft = invoices.create(
+        clerk,
+        supplier=supplier,
+        division=Division.objects.get(code="IM"),
+        invoice_no="INV-778",
+        invoice_date=TODAY,
+        lines=[LineInput(grn_line.pk, "10", "12.50")],
+    )
+    assert as_user(clerk).delete(f"/api/v1/supplier-invoices/{draft.pk}/").status_code == 204
+    rows = as_user(clerk).get("/api/v1/supplier-invoices/deleted/").json()
+    assert [(r["number"], r["reference"], r["division"]) for r in rows] == [
+        (draft.number, "INV-778", "IM")
+    ]
+    assert rows[0]["deleted_by"] == clerk.full_name
+    ws = person("ws-clerk@sml.lk", "clerk", divisions=("WS",))
+    assert as_user(ws).get("/api/v1/supplier-invoices/deleted/").json() == []

@@ -374,7 +374,7 @@ One generic engine serves vouchers, quotations, purchase orders, shift reports a
 
 **Audit log**
 
-Every create, update and delete on master data and transactions records the user, timestamp, IP address, and old and new values. The log is insert-only; no role, including Admin, can edit it.
+Every create, update and delete on master data and transactions records the user, timestamp, IP address, and old and new values. The log is insert-only; no role, including Admin, can edit it. Every record of the system is covered except those that are themselves a log or never change (sign-ins, notifications, the approval log, numbers given, posted journal lines, fingerprint punches as imported, figures the system works out each night); the list and the reason for each are kept with the code and checked by a test (owner, 7 Dec 2026).
 
 **Notifications**
 

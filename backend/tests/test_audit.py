@@ -245,3 +245,35 @@ def test_bad_filters_are_refused_politely(director):
 def test_users_created_from_the_command_line_are_logged_as_system():
     User.objects.create_user("cli@sml.lk", "Command Line", PASSWORD)
     assert rows(object_type="core.user", action="create")[-1].actor_email == "system"
+
+
+# --- Every record is in the audit log (owner, 7 Dec 2026; spec 3) ------------------------------
+
+
+def test_every_model_is_recorded_or_its_absence_explained():
+    """A new model is in the audit log unless NOT_RECORDED gives the reason."""
+    from django.apps import apps
+
+    from apps.core import audit
+
+    missing = [
+        m._meta.label_lower
+        for m in apps.get_models()
+        if m.__module__.startswith("apps.")
+        and m not in audit._registry
+        and m._meta.label_lower not in audit.NOT_RECORDED
+    ]
+    assert missing == []
+    for label in ("sales.taxinvoice", "sales.creditnote", "sales.deliverynote"):
+        assert apps.get_model(label) in audit._registry
+    for label in ("accounting.manualjournal", "inventory.stockadjustment", "inventory.stockcount"):
+        assert apps.get_model(label) in audit._registry
+    assert all(apps.get_model(label) not in audit._registry for label in audit.NOT_RECORDED)
+
+
+def test_the_invoice_link_token_is_never_written_to_the_log():
+    from django.apps import apps
+
+    from apps.core import audit
+
+    assert audit._registry[apps.get_model("sales.invoicelink")]["secret"] == {"token"}

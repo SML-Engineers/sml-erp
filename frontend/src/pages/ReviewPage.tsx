@@ -372,6 +372,7 @@ function ReviewForm(props: { voucher: VoucherDetail; onSaved: (v: VoucherDetail)
                   <td className="num">{formatDecimal(line.amount)}</td>
                   <td>
                     <SearchSelect
+                      hideLabel
                       label={t("voucherReview.accountOf", { n })}
                       options={usable.map((a) => ({ value: String(a.id), label: `${a.number} ${a.full_name}`.trim() }))}
                       value={c.account}

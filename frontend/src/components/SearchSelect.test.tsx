@@ -49,3 +49,16 @@ test("↓ and ↑ move, Enter chooses, Esc closes without choosing", () => {
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   expect(screen.getByText("Chosen: S0002")).toBeInTheDocument();
 });
+
+test("the box shows its title above it, as other fields do (testing T54)", () => {
+  render(<Box />);
+  const title = screen.getByText("Supplier", { selector: "label" });
+  expect(title).toBeVisible();
+  expect(screen.getByLabelText("Supplier")).toBe(screen.getByRole("combobox", { name: "Supplier" }));
+});
+
+test("hideLabel: where the place already names the box, the title is read out but not shown", () => {
+  render(<SearchSelect hideLabel label="Account, line 1" options={options} value="" onChange={() => {}} />);
+  expect(screen.getByRole("combobox", { name: "Account, line 1" })).toBeInTheDocument();
+  expect(screen.queryByText("Account, line 1")).not.toBeInTheDocument();
+});

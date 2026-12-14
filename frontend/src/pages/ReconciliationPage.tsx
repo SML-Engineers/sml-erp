@@ -243,6 +243,7 @@ function PostForm({ line, onDone }: { line: RecLine; onDone: () => void }) {
     <div className="inline-form" role="group" aria-label={t("rec.post")}>
       {line.coding && <span className="muted">{t(line.coding.from === "rule" ? "rec.fromRule" : "rec.fromEarlier")}</span>}
       <SearchSelect
+        hideLabel
         label={t("rec.postTo")}
         options={usable.map((a) => ({ value: String(a.id), label: `${a.number} ${a.full_name}`.trim() }))}
         value={account}
@@ -305,6 +306,7 @@ function Rules() {
           <option value="in">{t("rec.directions.in")}</option>
         </select>
         <SearchSelect
+          hideLabel
           label={t("rec.postTo")}
           options={usable.map((a) => ({ value: String(a.id), label: `${a.number} ${a.full_name}`.trim() }))}
           value={ledger}

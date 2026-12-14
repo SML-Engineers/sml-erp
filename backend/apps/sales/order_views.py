@@ -4,6 +4,7 @@ returns only orders the user may see."""
 from decimal import Decimal
 
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -36,6 +37,13 @@ def _get(user, pk) -> SalesOrder:
 
 
 def _summary(o: SalesOrder, people=None) -> dict:
+    next_delivery = (
+        # The first delivery date of an open order (its delivery dates, for the reports).
+        min((d.due_date for line in o.lines.all() for d in line.schedule.all()), default=None)
+        if o.status in (SalesOrder.Status.OPEN, SalesOrder.Status.PARTLY_DELIVERED)
+        else None
+    )
+    today = timezone.localdate()
     row = {
         "id": o.id,
         "number": o.number,
@@ -48,13 +56,11 @@ def _summary(o: SalesOrder, people=None) -> dict:
         "currency": o.currency.code,
         "total_amount": str(o.total_amount),
         "total_lkr": str(o.total_lkr),
-        # The first delivery date of an open order (its delivery dates, for the reports).
-        "next_delivery": min(
-            (d.due_date for line in o.lines.all() for d in line.schedule.all()),
-            default=None,
-        )
-        if o.status in (SalesOrder.Status.OPEN, SalesOrder.Status.PARTLY_DELIVERED)
-        else None,
+        "next_delivery": next_delivery,
+        # Owner's retest, 14 Dec 2026: the list marks a late delivery and one due today, as
+        # Open orders and deliveries does (testing T20). Sri Lanka date (settings TIME_ZONE).
+        "next_delivery_overdue": next_delivery is not None and next_delivery < today,
+        "next_delivery_today": next_delivery == today,
         "created_by": o.created_by.full_name,
         # Who cancelled it (owner, 16 Nov 2026): "Cancelled by Dilini" in the list.
         "cancelled_by": o.cancelled_by.full_name if o.cancelled_by_id else None,

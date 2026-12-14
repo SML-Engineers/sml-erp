@@ -314,3 +314,24 @@ test("asks before approving a sales order; No sends nothing (testing T49)", asyn
   fireEvent.click(within(dialog).getByRole("button", { name: "No, go back" }));
   expect(calls).not.toHaveBeenCalledWith("/api/v1/sales-orders/50/approve/", expect.anything());
 });
+
+// Owner's retest, 14 Dec 2026: a late next delivery in red and "Due today", as on Open orders
+// and deliveries (testing T20).
+test("the list shows a late delivery in red and one due today", async () => {
+  const row = (id: number, extra: Partial<SalesOrderDetail>) => ({ ...draft, id, number: `SO2612140${id}`, status: "open" as const, ...extra });
+  mockApi({
+    "GET /api/v1/sales-orders/": {
+      body: [
+        row(1, { next_delivery: "2026-12-11", next_delivery_overdue: true, next_delivery_today: false }),
+        row(2, { next_delivery: "2026-12-14", next_delivery_overdue: false, next_delivery_today: true }),
+        row(3, { next_delivery: "2026-12-24", next_delivery_overdue: false, next_delivery_today: false }),
+      ],
+    },
+  });
+  renderAt("/sales-orders", <SalesOrdersPage me={executive} />);
+  const table = await screen.findByRole("table", { name: "Sales orders" });
+  expect(within(table).getByText("2026-12-11 · Overdue")).toHaveClass("form-error");
+  expect(within(table).getByText("2026-12-14 · Due today")).not.toHaveClass("form-error");
+  expect(within(table).getByText("2026-12-24")).toBeInTheDocument();
+  expect(within(table).queryByText(/2026-12-24 ·/)).not.toBeInTheDocument();
+});

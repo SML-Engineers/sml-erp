@@ -24,6 +24,9 @@ export interface SalesOrderSummary {
   total_lkr: string;
   /** The first delivery date of an open order. */
   next_delivery: string | null;
+  /** The next delivery is late, or due today (Sri Lanka date, worked out by the server). */
+  next_delivery_overdue?: boolean;
+  next_delivery_today?: boolean;
   created_by: string;
   cancelled_by?: string | null;
   /** Who it waits for and who last acted (clear statuses, owner 16 Nov 2026). */

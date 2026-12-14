@@ -325,6 +325,34 @@ def test_the_api_makes_confirms_and_lists_orders(executive, won, director):
     assert [row["number"] for row in listing] == [body["number"]]
 
 
+def test_the_list_marks_a_late_delivery_and_one_due_today(from_quote, executive, monkeypatch):
+    """Owner's retest, 14 Dec 2026: the Sales orders list shows a late next delivery in red and
+    one due today, as Open orders and deliveries does (testing T20)."""
+    orders.save(executive, from_quote, lines=call_offs(from_quote, (7, "10000")), customer_po="P1")
+    orders.confirm(executive, from_quote)
+    due = TODAY + timedelta(days=7)
+
+    def listed_on(day):
+        monkeypatch.setattr("apps.sales.order_views.timezone.localdate", lambda: day)
+        (row,) = as_user(executive).get("/api/v1/sales-orders/").json()
+        assert row["next_delivery"] == str(due)
+        return row["next_delivery_overdue"], row["next_delivery_today"]
+
+    assert listed_on(TODAY) == (False, False)
+    assert listed_on(due) == (False, True)
+    assert listed_on(due + timedelta(days=1)) == (True, False)
+
+
+def test_a_draft_or_closed_order_is_never_late(from_quote, executive, monkeypatch):
+    orders.save(executive, from_quote, lines=call_offs(from_quote, (7, "10000")), customer_po="P1")
+    monkeypatch.setattr(
+        "apps.sales.order_views.timezone.localdate", lambda: TODAY + timedelta(days=30)
+    )
+    (row,) = as_user(executive).get("/api/v1/sales-orders/").json()
+    assert row["status"] == "draft" and row["next_delivery"] is None
+    assert (row["next_delivery_overdue"], row["next_delivery_today"]) == (False, False)
+
+
 def test_the_api_takes_a_repeat_order(executive, unilever):
     answer = as_user(executive).post(
         "/api/v1/sales-orders/",

@@ -99,7 +99,23 @@ export default function SalesOrdersPage({ me }: { me: CurrentUser }) {
               value: (r) => r.total_amount,
               cell: (r) => `${r.currency} ${formatDecimal(r.total_amount)}`,
             },
-            { id: "next", header: t("salesOrders.nextDelivery"), value: (r) => r.next_delivery ?? "" },
+            {
+              id: "next",
+              header: t("salesOrders.nextDelivery"),
+              value: (r) => r.next_delivery ?? "",
+              // Owner's retest, 14 Dec 2026: a late delivery in red and "Due today", as on
+              // Sales reports → Open orders and deliveries (testing T20).
+              cell: (r) =>
+                r.next_delivery_overdue ? (
+                  <span className="form-error">
+                    {r.next_delivery} · {t("salesReports.overdue")}
+                  </span>
+                ) : r.next_delivery_today ? (
+                  `${r.next_delivery} · ${t("salesReports.dueToday")}`
+                ) : (
+                  (r.next_delivery ?? "")
+                ),
+            },
             {
               id: "status",
               header: t("vouchers.status"),

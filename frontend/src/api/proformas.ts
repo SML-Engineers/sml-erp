@@ -107,6 +107,8 @@ export interface ProformaDetail extends ProformaSummary {
   advances: { id: number; number: string; status: string; amount: string }[];
   can_make_sales_order: boolean;
   sales_orders: { id: number; number: string; status: SalesOrderStatus }[];
+  /** Every order of its quotation, not cancelled (asked for before making another). */
+  quotation_sales_orders: string[];
 }
 
 export type ProformaLineInput = { quotation_line: number; quantity: string } & Partial<Record<PackingField, string>>;

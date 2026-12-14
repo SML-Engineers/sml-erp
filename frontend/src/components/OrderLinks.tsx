@@ -14,11 +14,15 @@ export default function OrderLinks(props: {
   /** `again`: yes, make another one although one exists (testing T17, 21 Nov 2026). */
   make: (again: boolean) => Promise<SalesOrderDetail>;
   source: "quotation" | "proforma";
+  /** On a proforma: every order of its quotation, not cancelled, and the quotation's label,
+   * so a second order is asked for as on the quotation page (Round 1 retest, 14 Dec 2026). */
+  quotationOrders?: string[];
+  quotation?: string;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const make = useMutation({ mutationFn: props.make, onSuccess: (made) => navigate(`/sales-orders/${made.id}`) });
-  const existing = props.orders.filter((o) => o.status !== "cancelled").map((o) => o.number);
+  const existing = props.quotationOrders ?? props.orders.filter((o) => o.status !== "cancelled").map((o) => o.number);
   const [asking, setAsking] = useState(false);
   return (
     <section className="panel" aria-label={t("salesOrders.title")}>
@@ -39,7 +43,7 @@ export default function OrderLinks(props: {
       )}
       {asking && (
         <AskAgain
-          question={t(`salesOrders.makeAgain_${props.source}`, { numbers: existing.join(", "), count: existing.length })}
+          question={t(`salesOrders.makeAgain_${props.source}`, { numbers: existing.join(", "), count: existing.length, quotation: props.quotation })}
           yes={t("salesOrders.makeAgainYes")}
           busy={make.isPending}
           onYes={() => make.mutate(true)}

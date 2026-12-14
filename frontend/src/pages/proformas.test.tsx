@@ -78,6 +78,7 @@ const draft: ProformaDetail = {
   advances: [],
   can_make_sales_order: false,
   sales_orders: [],
+  quotation_sales_orders: [],
 };
 
 test("the creator fills in the packing list, bank and advance, then issues", async () => {
@@ -145,6 +146,38 @@ test("an issued proforma makes a sales order in one click", async () => {
     expect(calls).toHaveBeenCalledWith(
       "/api/v1/sales-orders/",
       expect.objectContaining({ method: "POST", body: JSON.stringify({ proforma: 40, again: false }) }),
+    ),
+  );
+});
+
+// Round 1 retest (14 Dec 2026): the quotation already had an order, made straight from the
+// quotation, and the proforma page made another without asking.
+test("an order from a proforma is asked for when its quotation already has one", async () => {
+  const issued: ProformaDetail = {
+    ...draft,
+    status: "issued",
+    can_edit: false,
+    can_make_sales_order: true,
+    quotation_sales_orders: ["SO26112001"],
+  };
+  const calls = mockApi({
+    "GET /api/v1/proformas/40/": { body: issued },
+    "POST /api/v1/sales-orders/": { status: 201, body: { id: 51 } },
+  });
+  renderAt("/proformas/40", <ProformaPage />, "/proformas/:id");
+  fireEvent.click(await screen.findByRole("button", { name: "Make a sales order" }));
+  const ask = screen.getByRole("alertdialog");
+  expect(ask).toHaveTextContent(`SO26112001 already exists for quotation ${draft.quotation.label}. Make another sales order?`);
+  expect(within(ask).getAllByRole("button").map((b) => b.textContent)).toEqual(["No, go back", "Yes, make another sales order"]);
+  fireEvent.click(within(ask).getByRole("button", { name: "No, go back" }));
+  expect(calls).not.toHaveBeenCalledWith("/api/v1/sales-orders/", expect.anything());
+
+  fireEvent.click(screen.getByRole("button", { name: "Make a sales order" }));
+  fireEvent.click(screen.getByRole("button", { name: "Yes, make another sales order" }));
+  await waitFor(() =>
+    expect(calls).toHaveBeenCalledWith(
+      "/api/v1/sales-orders/",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ proforma: 40, again: true }) }),
     ),
   );
 });

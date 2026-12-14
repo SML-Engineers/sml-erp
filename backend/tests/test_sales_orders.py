@@ -533,9 +533,30 @@ def test_a_second_order_from_the_same_proforma_is_asked_for(executive, won):
     proformas.save(executive, proforma, lines=[proformas.LineInput(won.lines.get(), "100")])
     proforma = proformas.issue(executive, proforma)
     first = orders.from_proforma(executive, proforma)
-    with pytest.raises(SalesError, match=rf"{first.number} already exists for this proforma"):
+    with pytest.raises(SalesError, match=rf"{first.number} already exists for quotation"):
         orders.from_proforma(executive, proforma)
     assert orders.from_proforma(executive, proforma, again=True).proforma == proforma
+
+
+def test_an_order_from_a_proforma_counts_the_quotations_orders(executive, won):
+    """Round 1 retest (14 Dec 2026): the quotation already had an order, made straight from
+    the quotation, and making one from its proforma didn't ask."""
+    first = orders.from_quotation(executive, won)
+    proforma = proformas.create(executive, won)
+    proformas.save(executive, proforma, lines=[proformas.LineInput(won.lines.get(), "100")])
+    proforma = proformas.issue(executive, proforma)
+    page = as_user(executive).get(f"/api/v1/proformas/{proforma.pk}/").json()
+    assert page["sales_orders"] == [] and page["quotation_sales_orders"] == [first.number]
+    with pytest.raises(
+        SalesError, match=rf"{first.number} already exists for quotation {won.label}\."
+    ):
+        orders.from_proforma(executive, proforma)
+    made = orders.from_proforma(executive, proforma, again=True)
+    assert made.proforma == proforma
+    # A cancelled order doesn't count.
+    orders.cancel(executive, first, "Made twice by mistake")
+    orders.cancel(executive, made, "Made twice by mistake")
+    assert orders.from_proforma(executive, proforma).proforma == proforma
 
 
 def test_the_api_asks_before_a_second_order(executive, won):

@@ -171,6 +171,15 @@ def _detail(p: ProformaInvoice, user) -> dict:
             {"id": o.id, "number": o.number, "status": o.status}
             for o in orders.visible(user).filter(proforma=p)
         ],
+        # Every order of its quotation, not cancelled: making one more is asked for first
+        # (Round 1 retest, 14 Dec 2026).
+        "quotation_sales_orders": [
+            o.number
+            for o in orders.visible(user)
+            .filter(quotation_id=p.quotation_id)
+            .exclude(status=SalesOrder.Status.CANCELLED)
+            .order_by("number")
+        ],
         "can_make_sales_order": p.status == ProformaInvoice.Status.ISSUED
         and services.can_enter(user)
         and p.created_by_id == user.pk,

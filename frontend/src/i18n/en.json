@@ -1274,7 +1274,7 @@
     "check": "Check before confirming",
     "summary": "Approve {{approve}} vouchers totalling LKR {{total}}, and reject {{reject}}?",
     "yes": "Yes, confirm",
-    "no": "Cancel",
+    "no": "No, go back",
     "done": "Done: {{approved}} approved, {{rejected}} rejected.",
     "details": "Voucher {{number}}",
     "close": "Close",
@@ -2055,8 +2055,8 @@
     },
     "makeAgain_quotation_one": "{{numbers}} already exists for this quotation. Make another sales order?",
     "makeAgain_quotation_other": "{{numbers}} already exist for this quotation. Make another sales order?",
-    "makeAgain_proforma_one": "{{numbers}} already exists for this proforma. Make another sales order?",
-    "makeAgain_proforma_other": "{{numbers}} already exist for this proforma. Make another sales order?",
+    "makeAgain_proforma_one": "{{numbers}} already exists for quotation {{quotation}}. Make another sales order?",
+    "makeAgain_proforma_other": "{{numbers}} already exist for quotation {{quotation}}. Make another sales order?",
     "makeAgainYes": "Yes, make another sales order"
   },
   "dn": {

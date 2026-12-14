@@ -294,11 +294,12 @@ export default function DirectorPage() {
             })}
           </p>
           <div className="row-actions">
-            <button type="button" onClick={() => send.mutate()} disabled={send.isPending}>
-              {t("director.yes")}
-            </button>
+            {/* No on the left, as in every "Are you sure?" (Round 1 retest, 14 Dec 2026). */}
             <button type="button" className="secondary" onClick={() => setConfirming(false)}>
               {t("director.no")}
+            </button>
+            <button type="button" onClick={() => send.mutate()} disabled={send.isPending}>
+              {t("director.yes")}
             </button>
           </div>
         </div>

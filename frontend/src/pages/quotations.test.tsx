@@ -965,13 +965,16 @@ test("a second proforma or sales order from the same quotation is asked for", as
   fireEvent.click(await screen.findByRole("button", { name: "Make a sales order" }));
   const ask = screen.getByRole("alertdialog");
   expect(ask).toHaveTextContent("SO26112001 already exists for this quotation. Make another sales order?");
-  fireEvent.click(within(ask).getByRole("button", { name: "No" }));
+  // Round 1 retest (14 Dec 2026): No on the left with the focus, as in every "Are you sure?".
+  expect(within(ask).getAllByRole("button").map((b) => b.textContent)).toEqual(["No, go back", "Yes, make another sales order"]);
+  expect(within(ask).getByRole("button", { name: "No, go back" })).toHaveFocus();
+  fireEvent.click(within(ask).getByRole("button", { name: "No, go back" }));
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   expect(calls).not.toHaveBeenCalledWith("/api/v1/sales-orders/", expect.anything());
 
   fireEvent.click(screen.getByRole("button", { name: "Make a proforma invoice" }));
   expect(screen.getByRole("alertdialog")).toHaveTextContent("PI261120-01 already exists for this quotation. Make another proforma?");
-  fireEvent.click(screen.getByRole("button", { name: "No" }));
+  fireEvent.click(screen.getByRole("button", { name: "No, go back" }));
 
   fireEvent.click(screen.getByRole("button", { name: "Make a sales order" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes, make another sales order" }));

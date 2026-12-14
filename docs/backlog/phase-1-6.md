@@ -367,6 +367,9 @@ Status: `[ ]` to do · `[x]` done
     tile now says "at cost", not "at PO prices". Done: PR #275.
   - Testing T37, 22 Nov 2026: GRN lines and packages show as cards on a phone (no sideways
     scrolling). Done: PR #276.
+  - Testing T55, found 14 Dec 2026: the cards had stopped working (a closing brace lost in the
+    style sheet when #294 was merged on 26 Nov hid the phone layout inside another rule). Back,
+    with a test that every { of the style sheet is closed. Done: PR #358.
   - Testing T32, 22 Nov 2026: quantities in report downloads are numbers in Excel, not text.
     Done: PR #277.
   - Testing T22/T23, 23 Nov 2026: items export/import carry tare, tolerance, kg per metre and

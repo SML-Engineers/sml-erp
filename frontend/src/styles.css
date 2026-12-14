@@ -1774,6 +1774,7 @@ ul.plain-list li {
 .confirm-dialog .row-actions {
   justify-content: flex-end;
   margin-top: 16px;
+}
 
 /* Tables that become one card per row on a phone (testing T37: receiving on a phone needed
    sideways scrolling). Each cell shows its column name from data-label. */

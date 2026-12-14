@@ -419,6 +419,9 @@ Status: `[ ]` to do · `[x]` done
     matched supplier invoice and petty cash top-ups keep the date of their own record.
   - Testing T40, owner 21 Nov 2026: the payee finder and every search list work with ↑ ↓,
     Enter and Esc; the first match is ready for Enter. Done: PR #273.
+  - Testing T54, owner retest 14 Dec 2026: every search box shows its title above it, as other
+    fields do (the new quotation's Customer box had none); only the boxes in a table row or a
+    short inline row keep the title for screen readers. Done: PR #357.
 
 - [x] **P1-03 Accountant review** (spec 4.4)
   Queue of submitted vouchers; invoice preview beside details; set GL account, division,

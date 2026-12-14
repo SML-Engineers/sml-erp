@@ -1371,7 +1371,13 @@ table.coding-table .check {
   }
 }
 
-/* Searchable drop-down (SearchSelect). */
+/* Searchable drop-down (SearchSelect), with its title above it as on other fields (T54). */
+.search-select-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .search-select {
   position: relative;
 }

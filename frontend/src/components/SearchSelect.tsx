@@ -27,9 +27,13 @@ export default function SearchSelect(props: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  /** Only where the place already names the box (a table column, a short inline row): the title
+   * is then read out but not shown. Everywhere else the title is shown above the box (T54). */
+  hideLabel?: boolean;
 }) {
   const { t } = useTranslation();
   const listId = useId();
+  const inputId = useId();
   const chosen = props.options.find((o) => o.value === props.value);
   const [text, setText] = useState<string | null>(null); // null: not typing, show the chosen entry
   const [active, setActive] = useState(0);
@@ -63,11 +67,12 @@ export default function SearchSelect(props: {
     }
   }
 
-  return (
+  const box = (
     <div className="search-select">
       <input
+        id={inputId}
         role="combobox"
-        aria-label={props.label}
+        aria-label={props.hideLabel ? props.label : undefined}
         aria-expanded={open}
         aria-controls={listId}
         aria-autocomplete="list"
@@ -105,6 +110,13 @@ export default function SearchSelect(props: {
           )}
         </ul>
       )}
+    </div>
+  );
+  if (props.hideLabel) return box;
+  return (
+    <div className="search-select-field">
+      <label htmlFor={inputId}>{props.label}</label>
+      {box}
     </div>
   );
 }

@@ -2699,7 +2699,8 @@
       "undone": "Production correction",
       "costed": "Production cost added",
       "delivered": "Delivered to the customer",
-      "undeliver": "Delivery cancelled"
+      "undeliver": "Delivery cancelled",
+      "cust_ret": "Returned by the customer"
     }
   },
   "si": {

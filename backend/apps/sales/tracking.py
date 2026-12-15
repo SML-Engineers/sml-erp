@@ -195,7 +195,8 @@ def history(invoice: TaxInvoice) -> dict:
         state = "draft"
     elif left <= 0:
         state = "paid"
-    elif left < invoice.total_amount:
+    # A credit note alone is not a payment (owner's retest, 15 Dec 2026).
+    elif figures["received"] + figures["pending"] + figures["set_off"] > 0:
         state = "partly_paid"
     elif invoice.due_date < timezone.localdate():
         state = "overdue"

@@ -2088,6 +2088,7 @@
     "makeDraft": "Make the draft delivery note",
     "details": "Delivery",
     "issuedBy": "Issued by {{person}}, not signed yet",
+    "issuedByLabel": "Issued by",
     "receivedBy": "Received by (name)",
     "receivedOn": "Date received",
     "signedCopy": "Signed copy",
@@ -2224,7 +2225,7 @@
     "amount": "Amount before tax (Rs)",
     "qtyOf": "Quantity returned, line {{n}}",
     "amountOf": "Amount credited, line {{n}}",
-    "formHelp": "Enter the amount before tax for each line credited (and, for returned goods, the quantity). The taxes are worked out at the invoice's rates when you save.",
+    "formHelp": "Enter the amount before tax for each line credited (and, for returned goods, the quantity). The taxes are worked out at the invoice's rates when you save. Goods returned go back into stock, at the cost they left at, when the credit note is approved.",
     "makeDraft": "Make the draft credit note",
     "totals": "Totals",
     "total": "Total credited (LKR)",
@@ -2698,7 +2699,8 @@
       "undone": "Production correction",
       "costed": "Production cost added",
       "delivered": "Delivered to the customer",
-      "undeliver": "Delivery cancelled"
+      "undeliver": "Delivery cancelled",
+      "cust_ret": "Returned by the customer"
     }
   },
   "si": {
@@ -3200,7 +3202,7 @@
   },
   "holds": {
     "title": "Credit holds",
-    "help": "Sales orders and tax invoices stopped because the customer has overdue invoices or would go over its credit limit. Each one goes ahead only when the Director allows it.",
+    "help": "Sales orders, delivery notes and tax invoices stopped because the customer has overdue invoices or would go over its credit limit. Each one goes ahead only when the Director allows it.",
     "statuses": {
       "waiting": "Waiting for the Director",
       "allowed": "Allowed"

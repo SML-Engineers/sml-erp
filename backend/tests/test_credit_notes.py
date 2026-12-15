@@ -329,12 +329,22 @@ def test_the_invoice_says_how_far_it_is_paid_or_credited(invoice, executive, dir
     waiting = credit_notes.submit(executive, price(executive, invoice, "1000"))
     assert state() == "unpaid"  # a credit note counts only once approved
     credit_notes.approve(director, waiting)
-    assert state() == "part"
+    # Owner's retest (15 Dec 2026): a credit note alone is not a payment.
+    assert state() == "unpaid"
     rest = invoice.lines.get().net - D("1000")
     credit_notes.approve(
         director, credit_notes.submit(executive, price(executive, invoice, str(rest)))
     )
     assert state() == "credited"
+
+
+def test_a_credit_note_alone_does_not_make_the_invoice_partly_paid(invoice, executive, director):
+    """Owner's retest (15 Dec 2026): the invoice said "Partly paid" with no money received."""
+    from apps.sales import tracking
+
+    note = credit_notes.submit(executive, price(executive, invoice, "1000"))
+    credit_notes.approve(director, note)
+    assert tracking.history(invoice)["state"] in ("open", "overdue")
 
 
 def test_a_draft_invoice_has_no_paid_state(executive, director, stores):
@@ -358,6 +368,8 @@ def test_a_draft_invoice_has_no_paid_state(executive, director, stores):
     [
         ("0", "0", "0", "0", "unpaid"),
         ("0", "40", "0", "0", "part"),
+        ("40", "0", "0", "0", "unpaid"),  # a credit note alone is not a payment
+        ("40", "20", "0", "0", "part"),
         ("0", "0", "0", "40", "part"),
         ("0", "0", "40", "0", "part"),
         ("0", "60", "0", "40", "paid"),

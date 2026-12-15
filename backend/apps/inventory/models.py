@@ -484,6 +484,8 @@ class StockMovement(models.Model):
         COSTED = "costed", "Production cost added"
         DELIVERED = "delivered", "Delivered to the customer"
         UNDELIVERED = "undeliver", "Delivery cancelled"
+        # Owner's retest (15 Dec 2026): goods the customer returned, on a credit note.
+        CUSTOMER_RETURN = "cust_ret", "Returned by the customer"
 
     item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="movements")
     store = models.ForeignKey(Store, on_delete=models.PROTECT, related_name="movements")

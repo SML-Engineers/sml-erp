@@ -8,7 +8,7 @@ import { allowCreditHold, listCreditHolds, receivablesKey, type CreditHold } fro
 import { formatDecimal } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 
-/** Sales orders and tax invoices stopped by credit control (P2-08): the Director allows each
+/** Sales orders, delivery notes and tax invoices stopped by credit control (P2-08): the Director allows each
  * one, with a note. */
 export default function CreditHoldsPage() {
   const { t } = useTranslation();

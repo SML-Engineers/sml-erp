@@ -129,6 +129,9 @@ test("an issued note is printed, then the signed copy is recorded", async () => 
   expect(within(lines).queryByText("Cap mould")).not.toBeInTheDocument(); // not on this note
   expect(within(lines).getByRole("row", { name: /Cap, PP, white/ })).toHaveTextContent("CAP-PP-W778.57"); // stock value taken out
   expect(screen.getByRole("link", { name: "Print for the customer to sign" })).toHaveAttribute("href", "/api/v1/delivery-notes/8/pdf/");
+  // Retest Round 2: the row is titled "Issued by", never with a {{person}} placeholder.
+  expect(screen.getByText("Issued by").nextElementSibling).toHaveTextContent("Sunil");
+  expect(screen.queryByText(/\{\{person\}\}/)).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Received by (name)"), { target: { value: "N. Perera" } });
   fireEvent.click(screen.getByRole("button", { name: "Record the customer's signature" }));
   await waitFor(() =>
@@ -210,6 +213,25 @@ test("asks before cancelling an issued delivery note (testing T49)", async () =>
   const dialog = await screen.findByRole("alertdialog", { name: "Cancel delivery note DN26110301 (Unilever Sri Lanka)?" });
   fireEvent.click(within(dialog).getByRole("button", { name: "No, go back" }));
   expect(calls).not.toHaveBeenCalledWith("/api/v1/delivery-notes/8/cancel/", expect.anything());
+});
+
+// Retest Round 2 (15 Dec 2026): a cancelled note is not printed for the customer to sign.
+test("a cancelled delivery note has no print button", async () => {
+  const cancelled: DNDetail = {
+    ...draft,
+    status: "cancelled",
+    status_label: "Cancelled",
+    issued_by: "Sunil",
+    cancel_reason: "Customer asked to wait",
+    can_edit: false,
+    can_receive: false,
+    can_cancel: false,
+  };
+  mockApi({ "GET /api/v1/delivery-notes/8/": { body: cancelled } });
+  renderAt("/delivery-notes/8", <DeliveryNotePage />, "/delivery-notes/:id");
+  expect(await screen.findByText("Issued by")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Print for the customer to sign" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Preview (draft)" })).not.toBeInTheDocument();
 });
 
 // Testing T14 (20 Nov 2026): the drawing revision decides what is made; it was missing.

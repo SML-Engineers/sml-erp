@@ -139,7 +139,7 @@ def test_the_margin_is_on_the_price_after_the_discount(executive, rhino, account
     (row,) = costing.results(line.costing, line, q.exchange_rate)
     assert row["cost"] == Decimal("1150.00")
     assert row["quoted_price"] == Decimal("1455.00")  # 1,500 less 3%
-    assert row["quoted_margin_pct"] == Decimal("26.52")
+    assert row["quoted_margin_pct"] == Decimal("20.96")
 
 
 def test_the_printed_quotation_shows_the_discount_line(executive, rhino, vat_sscl):

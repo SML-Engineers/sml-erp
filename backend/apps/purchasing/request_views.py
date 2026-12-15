@@ -222,7 +222,14 @@ def _input(data: dict) -> tuple[list, dict]:
     return lines, values
 
 
-class RequestListView(_Requests):
+class _RaisedRequests(_Requests):
+    # Raising, changing, sending and cancelling a request is checked by the service: whoever
+    # the Admin gives "raise_purchase_requests" (by default the planner too, who only views
+    # stores and purchasing).
+    access_write_level = "view"
+
+
+class RequestListView(_RaisedRequests):
     def get(self, request):
         rows = service.visible(request.user).select_related(
             "division", "store", "supplier", "created_by", "purchase_order"
@@ -260,7 +267,7 @@ class RequestListView(_Requests):
         return Response(_detail(made, request.user), status=status.HTTP_201_CREATED)
 
 
-class RequestDetailView(_Requests):
+class RequestDetailView(_RaisedRequests):
     def get(self, request, pk):
         return Response(_detail(_get(request.user, pk), request.user))
 
@@ -284,8 +291,9 @@ class RequestActionView(_Requests):
     action = "submit"
 
     def get_permissions(self):
-        # The approver decides; the service checks they are the one waited for.
-        if self.action in ("approve", "return", "reject"):
+        # The approver decides; the service checks they are the one waited for. Whoever raised
+        # a request sends or cancels it; the service checks that too.
+        if self.action in ("approve", "return", "reject", "submit", "cancel"):
             self.access_write_level = "view"
         return super().get_permissions()
 

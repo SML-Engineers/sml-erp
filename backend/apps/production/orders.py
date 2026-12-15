@@ -561,9 +561,9 @@ def requirements(order: ProductionOrder) -> list[dict]:
 
 def raise_request(user: User, order: ProductionOrder):
     """A draft purchase request for the bought materials the order is short of, raised by
-    the stores person or purchasing and approved as usual."""
+    whoever may raise purchase requests and approved as usual."""
     if not purchase_requests.can_raise(user):
-        raise OrderError("The stores person or purchasing raises purchase requests.")
+        raise OrderError("You may not raise purchase requests: the Admin gives this in Roles.")
     if not visible(user).filter(pk=order.pk).exists():
         raise OrderError("You do not work in this order's division.")
     if order.status not in OPEN:

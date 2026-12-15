@@ -96,8 +96,13 @@ test("only someone who may raise requests sees the New purchase request form", a
   expect(screen.queryByRole("form", { name: "New purchase request" })).not.toBeInTheDocument();
   unmount();
 
-  const stores: CurrentUser = { ...sampleUser, access: { areas: { stores: ["enter", "view"] }, actions: [], divisions: "all" } };
-  renderAt("/purchase-requests", <PurchaseRequestsPage me={stores} />);
+  // Retest round 3 (owner): the Admin chooses who raises requests ("raise_purchase_requests"),
+  // so a planner who only views purchasing can have the form.
+  const planner: CurrentUser = {
+    ...sampleUser,
+    access: { areas: { purchasing: ["view"] }, actions: ["raise_purchase_requests"], divisions: "all" },
+  };
+  renderAt("/purchase-requests", <PurchaseRequestsPage me={planner} />);
   expect(await screen.findByRole("form", { name: "New purchase request" })).toBeInTheDocument();
 });
 

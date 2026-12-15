@@ -282,3 +282,50 @@ def test_the_list_says_who_a_request_waits_for_and_who_decided(level, storeman, 
     refused = pr.submit(storeman, pr.from_level(storeman, level))
     pr.reject(director, refused, "Enough in the other store")
     assert people(refused)["last"] == {"action": "reject", "by": director.full_name}
+
+
+# --- Who raises requests (retest round 3) -------------------------------------------------
+
+
+def test_the_admin_chooses_who_raises_purchase_requests(storeman, buyer, director, masterbatch):
+    """Owner, 15 Dec 2026: "Raise purchase requests" is a special action the Admin gives in
+    Roles; by default the stores person, purchasing and the Production Planner have it."""
+    from apps.core import access_admin
+    from apps.core.models import Role
+
+    for code in ("store_supervisor", "purchasing_officer", "production_planner"):
+        assert Role.objects.get(code=code).actions.filter(action="raise_purchase_requests")
+    assert not Role.objects.get(code="production_manager").actions.filter(
+        action="raise_purchase_requests"
+    )
+
+    # The planner only views stores and purchasing, and still raises and sends a request.
+    planner = person("planner@sml.lk", "production_planner", all_divisions=True)
+    client = as_user(planner)
+    body = {"lines": [{"item": masterbatch.pk, "quantity": "25"}], "reason": "For MO1"}
+    made = client.post("/api/v1/purchase-requests/", {**body, "division": "IM"}, format="json")
+    assert made.status_code == 201, made.content
+    pk = made.json()["id"]
+    assert client.post(f"/api/v1/purchase-requests/{pk}/submit/").status_code == 200
+    # Approving is still the approvers' alone, and reorder levels stay with stores/purchasing.
+    assert client.post(f"/api/v1/purchase-requests/{pk}/approve/").status_code == 400
+    with pytest.raises(PurchasingError, match="stores person or purchasing"):
+        pr.set_level(planner, item=masterbatch, store=main(), level="1", quantity="5")
+
+    # The Admin takes it away from one person: they can no longer raise one.
+    admin = person("admin@sml.lk", "system_admin", all_divisions=True)
+    access_admin.create_override(
+        admin,
+        storeman,
+        effect="remove",
+        reason="Only purchasing raises requests this month",
+        action="raise_purchase_requests",
+    )
+    refused = as_user(storeman).post(
+        "/api/v1/purchase-requests/", {**body, "division": "IM"}, format="json"
+    )
+    assert refused.status_code == 400
+    assert "the Admin gives this" in refused.json()["detail"]
+    # Anyone else (here a clerk) does not have it.
+    clerk = person("clerk2@sml.lk", "clerk", all_divisions=True)
+    assert not pr.can_raise(clerk)

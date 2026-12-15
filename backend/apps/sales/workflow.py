@@ -129,10 +129,16 @@ def review(quotation: Quotation) -> dict:
                     f"Line {line.line_no}: the price for {row['quantity'].normalize():f} is "
                     "below cost."
                 )
+    # The margin is on the selling price (owner, retest round 3), the tooling share being
+    # passed on as it is. Prices that do not even cover the tooling are below cost: shown as
+    # a margin of -100%.
     margin = None
+    selling = revenue - tooling_total
     if cost_total > 0:
-        margin = ((revenue - tooling_total - cost_total) / cost_total * 100).quantize(
-            CENT, ROUND_HALF_UP
+        margin = (
+            ((selling - cost_total) / selling * 100).quantize(CENT, ROUND_HALF_UP)
+            if selling > 0
+            else Decimal("-100.00")
         )
     value_lkr = (quotation.subtotal * quotation.exchange_rate).quantize(CENT, ROUND_HALF_UP)
     # With no confirmed limits the defaults apply: 1% minimum margin, no maximum value.

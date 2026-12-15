@@ -149,7 +149,7 @@ def test_an_order_shows_its_estimate_actual_and_forecast(accountant, half_done):
     assert (f["forecast_cost"], f["forecast_margin"], f["margin_pct"]) == (
         D("6080.00"),
         D("1920.00"),
-        D("31.58"),
+        D("24.00"),
     )
     assert (f["status"], f["flags"]) == ("green", [])
     body = as_user(accountant).get(f"/api/v1/job-orders/{half_done.pk}/").json()
@@ -199,7 +199,7 @@ def test_alerts_go_to_the_production_manager_and_director_once(
     assert (f["status"], f["flags"], f["min_margin_pct"]) == ("amber", ["margin"], D("40"))
     with django_capture_on_commit_callbacks(execute=True):
         [alert] = profit.check_alerts(half_done)
-    assert alert.detail == "Forecast margin 1,920.00 (31.58%) is below the minimum of 40.00%."
+    assert alert.detail == "Forecast margin 1,920.00 (24.00%) is below the minimum of 40.00%."
     told = Notification.objects.filter(event="order_profit_alert")
     assert sorted(n.user.email for n in told) == ["director@sml.lk", "pm@sml.lk"]
     assert told.first().link == f"/job-orders?job={half_done.pk}"

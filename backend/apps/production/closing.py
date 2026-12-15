@@ -264,7 +264,8 @@ def report(order) -> dict:
         "revenue_basis": income_basis,
         "cost": _m(cost),
         "margin": _m(margin),
-        "margin_pct": _m(margin / cost * HUNDRED) if margin is not None and cost else None,
+        # Retest round 3 (owner): the margin % is of the selling price, not of the cost.
+        "margin_pct": _m(margin / income * HUNDRED) if margin is not None and income else None,
         "estimate_cost": _m(estimate_total),
         "variance": _m(cost - estimate_total) if estimate_total is not None else None,
         "rows": rows,
@@ -469,7 +470,7 @@ def margins(user: User, start, end, by: str = "customer") -> dict:
                 "revenue": _m(g["revenue"]),
                 "cost": _m(g["cost"]),
                 "margin": _m(margin),
-                "margin_pct": _m(margin / g["cost"] * HUNDRED) if g["cost"] else None,
+                "margin_pct": _m(margin / g["revenue"] * HUNDRED) if g["revenue"] else None,
             }
         )
     rows.sort(key=lambda r: (-Decimal(r["margin"]), r["key"]))
@@ -482,7 +483,7 @@ def margins(user: User, start, end, by: str = "customer") -> dict:
             "revenue": _m(revenue),
             "cost": _m(cost),
             "margin": _m(revenue - cost),
-            "margin_pct": _m((revenue - cost) / cost * HUNDRED) if cost else None,
+            "margin_pct": _m((revenue - cost) / revenue * HUNDRED) if revenue else None,
         },
         "without_revenue": without,
     }

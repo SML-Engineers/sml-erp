@@ -8,7 +8,8 @@ For every job order and moulding production order, three figures:
   pieces (good quantity × the sales line's net price in LKR at the order's rate).
 - **Forecast at completion**: actual cost + remaining quantity × the standard cost per piece
   (the estimate's, or the actual cost per good piece so far when there is no estimate).
-  Forecast margin = forecast revenue − forecast cost; margin % is on cost, as on quotations.
+  Forecast margin = forecast revenue − forecast cost; margin % is of the selling price (owner,
+  retest round 3).
 
 Status: **red** for a forecast loss or a cost overrun over the limit; **amber** for a margin
 below the minimum or rejects over the limit; otherwise **green**. The limits come from the
@@ -172,8 +173,9 @@ def figures(order, setting=None) -> dict:
     margin = margin_pct = None
     if revenue is not None and forecast is not None:
         margin = revenue - forecast
-        if forecast > 0:
-            margin_pct = margin / forecast * HUNDRED
+        # Retest round 3 (owner): the margin % is of the selling price, not of the cost.
+        if revenue > 0:
+            margin_pct = margin / revenue * HUNDRED
     overrun = None
     if unit is not None and good > 0:
         overrun = (actual / (unit * good) - 1) * HUNDRED

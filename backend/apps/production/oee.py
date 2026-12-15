@@ -14,8 +14,9 @@ For each moulding machine and shift, from approved shift reports and the roster:
 - **OEE** = availability × performance × quality.
 
 Days, months and the whole range add the minutes and pieces first, then work out the ratios.
-A night shift belongs to the day it starts. Figures over 100% (a mould running faster than
-its standard) are shown as they are, so a wrong standard is visible."""
+A night shift belongs to the day it starts. Performance stops at 100% (owner, retest round
+3); a mould running faster than its standard is flagged instead, so a wrong standard is still
+visible."""
 
 from __future__ import annotations
 
@@ -92,7 +93,8 @@ def _pct(value: Decimal | None) -> str | None:
 def ratios(c: dict) -> dict:
     available = c["planned"] - c["planned_stops"]
     a = c["run"] / available if available > 0 else None
-    p = c["ideal"] / c["run"] if c["run"] > 0 else None
+    raw = c["ideal"] / c["run"] if c["run"] > 0 else None
+    p = min(raw, Decimal(1)) if raw is not None else None
     q = c["good"] / c["made"] if c["made"] else None
     oee = a * p * q if None not in (a, p, q) else (ZERO if a == 0 else None)
     return {
@@ -108,6 +110,8 @@ def ratios(c: dict) -> dict:
         "made": c["made"],
         "availability": _pct(a),
         "performance": _pct(p),
+        # Faster than the mould's standard cycle: the standard may be wrong.
+        "faster_than_standard": raw is not None and raw > 1,
         "quality": _pct(q),
         "oee": _pct(oee),
     }

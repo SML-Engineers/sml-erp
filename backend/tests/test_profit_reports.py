@@ -54,7 +54,7 @@ def test_margins_of_closed_orders_by_customer_part_and_division(accountant, clos
         "3080.00",
         "4120.00",
     )
-    assert row["margin_pct"] == "133.77" and found["total"]["margin"] == "4120.00"
+    assert row["margin_pct"] == "57.22" and found["total"]["margin"] == "4120.00"
     assert closing.margins(accountant, TODAY, TODAY, "part")["rows"][0]["key"] == "SH-100"
     assert closing.margins(accountant, TODAY, TODAY, "division")["rows"][0]["key"] == "WS"
     assert closing.margins(accountant, TODAY, TODAY, "mould")["rows"] == []  # a machining job

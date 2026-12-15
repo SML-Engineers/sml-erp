@@ -5595,7 +5595,8 @@
     "shiftTable": "{{machine}} by shift",
     "month": "Month",
     "day": "Day",
-    "shift": "Shift"
+    "shift": "Shift",
+    "faster": "Faster than the mould's standard: check the standard cycle"
   },
   "prodReports": {
     "title": "Production reports",

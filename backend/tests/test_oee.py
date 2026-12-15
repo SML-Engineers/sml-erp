@@ -132,3 +132,24 @@ def test_the_oee_page_is_for_production(manager, planner, week):  # noqa: F811
     assert client.get(f"/api/v1/oee/?start={TODAY}&end={YESTERDAY}").status_code == 400
     assert client.get("/api/v1/oee/?start=nope").status_code == 400
     assert as_user(planner).get("/api/v1/oee/").status_code == 200  # planners view reports
+
+
+def test_performance_stops_at_100_and_a_faster_mould_is_flagged():
+    """Retest round 3 (owner): 103% performance showed; it stops at 100% and is flagged."""
+    from decimal import Decimal as D
+
+    from apps.production.oee import ratios
+
+    found = ratios(
+        {
+            "planned": D("480"),
+            "planned_stops": D("0"),
+            "unplanned_stops": D("15"),
+            "run": D("465"),
+            "ideal": D("480"),  # the standard would take 480 minutes for these shots
+            "good": D("19080"),
+            "made": 19200,
+        }
+    )
+    assert found["performance"] == "100.0" and found["faster_than_standard"] is True
+    assert found["oee"] == "96.3"  # 96.9% × 100% × 99.4%

@@ -167,7 +167,7 @@ def test_the_last_delivery_closes_the_job_with_its_variances(
         "7200.00",
         "order",
         "4120.00",
-        "133.77",
+        "57.22",
     )
     rows = {x["key"]: (x["estimate"], x["actual"], x["variance"]) for x in r["rows"]}
     assert rows == {

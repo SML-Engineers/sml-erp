@@ -11,6 +11,8 @@ export interface OeeFigures {
   made: number;
   availability: string | null;
   performance: string | null;
+  /** Ran faster than the mould's standard cycle (performance is capped at 100%). */
+  faster_than_standard?: boolean;
   quality: string | null;
   oee: string | null;
 }

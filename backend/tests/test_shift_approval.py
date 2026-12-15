@@ -293,12 +293,12 @@ def test_the_list_says_who_a_report_waits_for_and_who_returned_it(ready, manager
     assert people()["last"] == {"action": "return", "by": manager.full_name}
 
 
-def test_a_run_uses_its_bag_first_then_the_oldest_bags(  # noqa: F811
-    clock,
-    planner,
-    manager,
-    cap,
-    supervisor,
+def test_a_run_uses_its_bag_first_then_the_oldest_bags(
+    clock,  # noqa: F811
+    planner,  # noqa: F811
+    manager,  # noqa: F811
+    cap,  # noqa: F811
+    supervisor,  # noqa: F811
     press,  # noqa: F811
 ):
     """Retest round 3: the shift's resin is more than the one 25 kg bag the supervisor named,

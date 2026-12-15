@@ -99,6 +99,8 @@ const job: JobOrder = {
   can_edit: false,
   can_release: false,
   can_complete: true,
+  in_work: "0",
+  choices: null,
   can_close: false,
   can_cancel: true,
   can_issue: true,
@@ -218,6 +220,14 @@ test("the Planner makes a mould repair job and changes its operations while a dr
     can_ask_more: false,
     progress: [],
     can_print_cards: false,
+    choices: {
+      sections: [
+        { code: "M-BSW", name: "Manual Bandsaw", machines: [{ code: "M-BSW-01", name: "Bandsaw 1" }] },
+        { code: "M-LAT", name: "Manual Lathe", machines: [{ code: "M-LAT-01", name: "Lathe 1" }] },
+      ],
+      line_types: [{ value: "raw", label: "Raw material" }],
+      suppliers: [],
+    },
   };
   const calls = mockApi({
     "GET /api/v1/job-orders/waiting/": { body: { results: [] } },
@@ -244,11 +254,15 @@ test("the Planner makes a mould repair job and changes its operations while a dr
   fireEvent.click(within(panel).getAllByRole("button", { name: "Add a line" })[0]);
   fireEvent.change(within(panel).getByLabelText("Operation 1"), { target: { value: "Weld and polish" } });
   fireEvent.change(within(panel).getByLabelText("Section 1"), { target: { value: "M-LAT" } });
+  // Retest round 3: the machines offered are the chosen section's.
+  const machine = within(panel).getByLabelText("Machine 1");
+  expect(within(machine).getAllByRole("option").map((o) => o.textContent)).toEqual(["Choose…", "M-LAT-01 Lathe 1"]);
+  fireEvent.change(machine, { target: { value: "M-LAT-01" } });
   fireEvent.click(within(panel).getByRole("button", { name: "Save changes" }));
   await waitFor(() =>
     expect(calls).toHaveBeenCalledWith(
       "/api/v1/job-orders/7/",
-      expect.objectContaining({ method: "PATCH", body: expect.stringContaining('"name":"Weld and polish","section":"M-LAT"') }),
+      expect.objectContaining({ method: "PATCH", body: expect.stringContaining('"name":"Weld and polish","section":"M-LAT","machine":"M-LAT-01"') }),
     ),
   );
 });
@@ -490,4 +504,27 @@ test("asking to issue more: the material is chosen from the job's list, or typed
       expect.objectContaining({ body: JSON.stringify({ item: "en8-45", quantity: "2", reason: "Spare bar" }) }),
     ),
   );
+});
+
+// Retest round 3: a sales-order job with pieces still in work is completed only with a reason.
+test("completing a job with pieces still in work asks for the reason", async () => {
+  const calls = mockApi({
+    "GET /api/v1/job-orders/waiting/": { body: { results: [] } },
+    "GET /api/v1/job-orders/?q=&status=open&purpose=": { body: list },
+    "GET /api/v1/job-orders/7/": { body: { ...job, in_work: "11" } },
+    "POST /api/v1/job-orders/7/complete/": { body: { ...job, status: "completed", status_label: "Completed", can_complete: false, end_reason: "Customer cut the order" } },
+  });
+  renderAt("/job-orders?job=7", <JobOrdersPage />, "/job-orders");
+  const panel = await screen.findByRole("region", { name: "Job JO26110001" });
+  const button = within(panel).getByRole("button", { name: "Mark completed" });
+  expect(button).toBeDisabled();
+  fireEvent.change(within(panel).getByLabelText("Reason for completing it short (11 still in work)"), { target: { value: "Customer cut the order" } });
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(calls).toHaveBeenCalledWith(
+      "/api/v1/job-orders/7/complete/",
+      expect.objectContaining({ body: expect.stringContaining('"reason":"Customer cut the order"') }),
+    ),
+  );
+  expect(await within(panel).findByText("Completed short: Customer cut the order")).toBeInTheDocument();
 });

@@ -174,7 +174,7 @@ def test_the_build_up_gives_the_suggested_price_and_the_margin_quoted(costed):
     assert at_10["cost"] == Decimal("2476.27")
     assert at_10["margin"] == Decimal("495.25")  # 20% on the cost
     assert at_10["suggested_price_lkr"] == Decimal("2971.52")
-    assert at_10["quoted_margin_pct"] == Decimal("21.15")  # quoted at 3,000
+    assert at_10["quoted_margin_pct"] == Decimal("17.46")  # quoted at 3,000
     assert at_10["below_cost"] is False
 
 
@@ -184,7 +184,7 @@ def test_each_quantity_break_shares_setup_and_transport_over_its_own_quantity(co
     assert (at_50["setup"], at_50["subcontract"]) == (Decimal("60.00"), Decimal("125.00"))
     assert at_50["cost"] == Decimal("2016.27")
     assert at_50["suggested_price_lkr"] == Decimal("2419.52")
-    assert at_50["quoted_margin_pct"] == Decimal("33.91")  # quoted at 2,700
+    assert at_50["quoted_margin_pct"] == Decimal("25.32")  # quoted at 2,700
 
 
 def test_a_price_below_cost_is_flagged(executive, unilever, rates, lathe, mill):
@@ -216,7 +216,7 @@ def test_an_export_quotation_is_costed_in_lkr_and_priced_in_its_currency(
     assert at_10["cost"] == Decimal("2476.27")  # LKR
     assert at_10["suggested_price"] == Decimal("9.13")  # 2,971.52 ÷ 325.40, in EUR
     assert at_10["quoted_price_lkr"] == Decimal("3091.30")
-    assert at_10["quoted_margin_pct"] == Decimal("24.84")
+    assert at_10["quoted_margin_pct"] == Decimal("19.90")
 
 
 @pytest.mark.parametrize(

@@ -57,5 +57,5 @@ test("a completed job says what moved into finished goods", () => {
     ledger: { posted: true, note: "completed", wip: "0.00", finished: "18", finished_value: "26524.00" },
   };
   renderAt("/", <OrderCostsPanel costs={done} />);
-  expect(screen.getByText(/Completed: 18 finished, 26,524.00 moved from work in progress into finished goods/)).toBeInTheDocument();
+  expect(screen.getByText(/Completed: 18 finished, 26,524.00 moved from work in progress into their value in finished goods/)).toBeInTheDocument();
 });

@@ -10,7 +10,8 @@ Machining, for one piece, in LKR (spec 5.5):
 - Subcontract: heat treatment, plating, transport and so on, per piece, or for the whole
   order and then shared over the quantity.
 - Overhead: the overhead % on the direct cost above. Cost = direct cost + overhead.
-- Margin: the margin % on the cost. Suggested price = cost + margin (spec 5.1).
+- Markup: the margin % entered on the costing is a markup on the cost. Suggested price =
+  cost + markup (spec 5.1).
 
 Moulding, for one piece: material = (part weight + runner weight ÷ cavities) × resin price,
 plus masterbatch as a % of that weight on top; machine = cycle time ÷ cavities × the press's
@@ -21,9 +22,11 @@ Tooling (the mould): charged once on its own line (a line marked as tooling), sp
 quantity (cost ÷ quantity added to the price as it is, without overhead or margin), or owned
 by the customer.
 
-The margin of the price actually quoted is (quoted price in LKR − tooling share − cost) ÷
-cost. Setup and per-order costs depend on the quantity, so the figures are worked out for
-the line's quantity and for every quantity break.
+The margin of the price actually quoted is on the selling price (owner, retest round 3,
+15 Dec 2026): (quoted price in LKR − tooling share − cost) ÷ (quoted price in LKR − tooling
+share), the tooling share being passed on as it is. Setup and per-order costs depend on
+the quantity, so the figures are worked out for the line's quantity and for every quantity
+break.
 
 Rates come from the tables in force on the quotation's date and are copied onto the costing
 when it is saved, so a later change of rate never alters it (rule 11). Money is Decimal,
@@ -235,8 +238,13 @@ def figures(costing: QuotationCosting, quantity: Decimal, unit_price, exchange_r
     suggested = cost + margin + tooling
     quoted_lkr = _cent(Decimal(unit_price) * exchange_rate)
     achieved = None
+    selling = quoted_lkr - tooling
     if cost > 0:
-        achieved = ((quoted_lkr - tooling - cost) / cost * HUNDRED).quantize(CENT, ROUND_HALF_UP)
+        achieved = (
+            ((selling - cost) / selling * HUNDRED).quantize(CENT, ROUND_HALF_UP)
+            if selling > 0
+            else Decimal("-100.00")
+        )
     return {
         "quantity": quantity,
         "material": material,

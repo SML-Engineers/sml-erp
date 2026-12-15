@@ -237,6 +237,12 @@ def test_an_order_for_a_sales_order_line_takes_its_delivery_schedule(
     ]
     with pytest.raises(OrderError, match="has 3000 pcs left to plan; make the rest for stock"):
         for_stock(planner, quantity="4000", purpose="sales", sales_line=line.pk)
+    # Retest round 3: a second order takes the deliveries the first does not cover.
+    rest = for_stock(planner, quantity="3000", purpose="sales", sales_line=line.pk)
+    assert [(d.due_date, d.quantity) for d in rest.dues.all()] == [
+        (TODAY + timedelta(days=28), D("3000"))
+    ]
+    orders.cancel(planner, rest, "Planned again below")
     listed = as_user(planner).get(f"{URL}sales-lines/").json()["results"]
     assert (listed[0]["order"], listed[0]["planned"], listed[0]["left"]) == (
         from_quote.number,
@@ -263,7 +269,7 @@ def test_an_order_for_a_sales_order_line_takes_its_delivery_schedule(
 
 
 def test_shortages_are_shown_told_and_requested(
-    planner, cap, storeman, django_capture_on_commit_callbacks
+    planner, manager, cap, storeman, django_capture_on_commit_callbacks
 ):
     stock("PP-H", "60", storeman)
     stock("BAG-1K", "100", storeman)
@@ -282,11 +288,20 @@ def test_shortages_are_shown_told_and_requested(
     with django_capture_on_commit_callbacks(execute=True):
         orders.release(planner, second)
     assert told.filter(user=storeman, title__contains=second.number).exists()
+    # Retest round 3 (owner): the earlier order keeps the first claim on the material, so a
+    # later order never makes it look short.
+    first.refresh_from_db()
+    assert need(first)["PP-H"]["other_orders"] == D("0")
+    assert need(first)["PP-H"]["shortage"] == D("0")
+    assert need(second)["PP-H"]["other_orders"] == D("47.25")
 
-    # The planner cannot raise purchase requests; the stores person can, from the order.
-    refused = as_user(planner).post(f"{URL}{second.pk}/purchase-request/")
-    assert refused.status_code == 400 and "stores person or purchasing" in refused.json()["detail"]
-    made = as_user(storeman).post(f"{URL}{second.pk}/purchase-request/")
+    # Retest round 3 (owner): whoever the Admin gives "raise_purchase_requests" raises one
+    # from the order; by default the planner too. The Production Manager does not have it.
+    assert as_user(manager).get(f"{URL}{second.pk}/").json()["can_request"] is False
+    refused = as_user(manager).post(f"{URL}{second.pk}/purchase-request/")
+    assert refused.status_code == 400 and "the Admin gives this" in refused.json()["detail"]
+    assert as_user(planner).get(f"{URL}{second.pk}/").json()["can_request"] is True
+    made = as_user(planner).post(f"{URL}{second.pk}/purchase-request/")
     assert made.status_code == 200, made.json()
     request = PurchaseRequest.objects.get(number=made.json()["purchase_request"]["number"])
     assert request.status == "draft" and request.division.code == "IM"

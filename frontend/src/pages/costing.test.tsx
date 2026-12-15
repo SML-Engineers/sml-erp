@@ -78,7 +78,7 @@ test("the Accountant adds division rates from a date", async () => {
   await within(form).findByRole("option", { name: "IM Moulding" });
   fireEvent.change(within(form).getByLabelText("Division"), { target: { value: "IM" } });
   fireEvent.change(within(form).getByLabelText("Overhead %"), { target: { value: "18" } });
-  fireEvent.change(within(form).getByLabelText("Default margin %"), { target: { value: "22.5" } });
+  fireEvent.change(within(form).getByLabelText("Default markup % on cost"), { target: { value: "22.5" } });
   fireEvent.change(within(form).getByLabelText("Setup rate per hour (LKR)"), { target: { value: "1200" } });
   fireEvent.click(within(form).getByRole("button", { name: "Add" }));
   await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/costing/division-rates/", expect.objectContaining({ method: "POST" })));

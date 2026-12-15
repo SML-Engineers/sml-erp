@@ -44,7 +44,9 @@ export default function OrderCostsPanel({ costs, onRefresh, busy }: { costs: Ord
         <p className="muted">
           {costs.ledger.note === "wip" && t("costs.ledger.wip", { amount: formatDecimal(costs.ledger.wip ?? "0") })}
           {costs.ledger.note === "completed" &&
-            t("costs.ledger.completed", { quantity: costs.ledger.finished, amount: formatDecimal(costs.ledger.finished_value ?? "0") })}
+            (Number(costs.ledger.finished ?? "0") > 0
+              ? t("costs.ledger.completed", { quantity: costs.ledger.finished, amount: formatDecimal(costs.ledger.finished_value ?? "0") })
+              : t("costs.ledger.nothingFinished", { amount: formatDecimal(costs.ledger.finished_value ?? "0") }))}
           {costs.ledger.note === "into_stock" && t("costs.ledger.intoStock")}
           {costs.ledger.note === "not_posted" && t("costs.ledger.notPosted")}
         </p>

@@ -235,7 +235,14 @@ function NewJob({
             </label>
             <label className="wide">
               {t("job.salesLine")}
-              <select value={values.sales_line ?? ""} onChange={set("sales_line")}>
+              <select
+                value={values.sales_line ?? ""}
+                onChange={(e) => {
+                  // Retest round 3: the line's part fills the part code (it can still be changed).
+                  const chosen = lines.data?.results.find((l) => String(l.id) === e.target.value);
+                  setValues({ ...values, sales_line: e.target.value, item: chosen?.part || values.item || "" });
+                }}
+              >
                 <option value="">{t("job.choose")}</option>
                 {lines.data?.results.map((l) => (
                   <option key={l.id} value={l.id}>
@@ -295,6 +302,7 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
   const key = ["job-order", id];
   const found = useQuery({ queryKey: key, queryFn: () => getJob(id) });
   const [reason, setReason] = useState("");
+  const [shortReason, setShortReason] = useState("");
   const [done, setDone] = useState("");
   const saved = (j: JobOrder) => {
     if (j.stock_issue) setDone(j.stock_issue);
@@ -307,6 +315,7 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
   });
   const j = found.data;
   if (!j) return <ErrorLine error={found.error} />;
+  const short = Number(j.in_work ?? "0") > 0;
   return (
     <section className="panel" aria-label={t("job.panel", { number: j.number })}>
       <h2>
@@ -327,7 +336,9 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
         {j.routing ? t("job.routingRev", { revision: j.routing.revision }) : t("job.noRouting")}
         {j.bom && <> · {t("job.bomRev", { revision: j.bom.revision })}</>}
       </p>
-      {j.end_reason && <p className="notice">{t("prodOrder.cancelled", { reason: j.end_reason })}</p>}
+      {j.end_reason && (
+        <p className="notice">{j.status === "cancelled" ? t("prodOrder.cancelled", { reason: j.end_reason }) : t("job.completedShort", { reason: j.end_reason })}</p>
+      )}
       {j.on_hold && (
         <p className="notice form-error" role="status">
           {t("job.onHold")}
@@ -355,7 +366,7 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
             {t("job.release")}
           </button>
         )}
-        {j.can_complete && (
+        {j.can_complete && !short && (
           <button type="button" disabled={act.isPending} onClick={() => void sure(t("confirm.completeOrder", { doc: j.number, item: j.description || j.item, quantity: formatQuantity(j.quantity), unit: j.unit }), t("job.complete"), () => act.mutate({ action: "complete" }))}>
             {t("job.complete")}
           </button>
@@ -369,6 +380,23 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
           {t("job.close")}
         </button>
       </div>
+      {j.can_complete && short && (
+        // Retest round 3: pieces still in work; completing short needs a reason.
+        <div className="inline-form">
+          <label>
+            {t("job.shortReason", { count: formatQuantity(j.in_work) })}
+            <input value={shortReason} onChange={(e) => setShortReason(e.target.value)} />
+          </label>
+          <button
+            type="button"
+            className="secondary"
+            disabled={act.isPending || !shortReason.trim()}
+            onClick={() => void sure(t("confirm.completeShort", { doc: j.number, count: formatQuantity(j.in_work), quantity: formatQuantity(j.quantity) }), t("job.complete"), () => act.mutate({ action: "complete", body: { reason: shortReason } }), true)}
+          >
+            {t("job.complete")}
+          </button>
+        </div>
+      )}
       {j.can_cancel && (
         <div className="inline-form">
           <label>
@@ -541,7 +569,19 @@ function EditLines({ job, onSaved }: { job: JobOrder; onSaved: (j: JobOrder) => 
     },
   });
   const edit = (rows: Row[], set: (r: Row[]) => void, i: number, f: string, v: string) =>
-    set(rows.map((r, n) => (n === i ? { ...r, [f]: v } : r)));
+    set(rows.map((r, n) => (n === i ? { ...r, [f]: v, ...(f === "section" ? { machine: "" } : {}) } : r)));
+  // Retest round 3: sections, machines (of the line's section), material types and suppliers
+  // are chosen from lists, not typed as codes.
+  const choices = job.choices;
+  const pick = (f: string, r: Row): { value: string; label: string }[] | null => {
+    if (!choices) return null;
+    if (f === "section") return choices.sections.map((x) => ({ value: x.code, label: `${x.code} ${x.name}` }));
+    if (f === "machine")
+      return (choices.sections.find((x) => x.code === r.section)?.machines ?? []).map((m) => ({ value: m.code, label: `${m.code} ${m.name}` }));
+    if (f === "line_type") return choices.line_types;
+    if (f === "supplier") return choices.suppliers.map((x) => ({ value: x.code, label: `${x.code} ${x.name}` }));
+    return null;
+  };
   const send = () =>
     save.mutate({
       quantity,
@@ -565,15 +605,28 @@ function EditLines({ job, onSaved }: { job: JobOrder; onSaved: (j: JobOrder) => 
           <tbody>
             {rows.map((r, i) => (
               <tr key={i}>
-                {fields.map((f) => (
-                  <td key={f}>
-                    <input
-                      aria-label={`${t(`job.fields.${f}`)} ${i + 1}`}
-                      value={r[f] ?? ""}
-                      onChange={(e) => edit(rows, set, i, f, e.target.value)}
-                    />
-                  </td>
-                ))}
+                {fields.map((f) => {
+                  const label = `${t(`job.fields.${f}`)} ${i + 1}`;
+                  const options = pick(f, r);
+                  return (
+                    <td key={f}>
+                      {options ? (
+                        <select aria-label={label} value={r[f] ?? ""} onChange={(e) => edit(rows, set, i, f, e.target.value)}>
+                          <option value="">{t("job.choose")}</option>
+                          {/* A code typed before, or from a copied routing, stays choosable. */}
+                          {r[f] && !options.some((o) => o.value === r[f]) && <option value={r[f]}>{r[f]}</option>}
+                          {options.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input aria-label={label} value={r[f] ?? ""} onChange={(e) => edit(rows, set, i, f, e.target.value)} />
+                      )}
+                    </td>
+                  );
+                })}
                 <td>
                   <button type="button" className="secondary small" onClick={() => set(rows.filter((_, n) => n !== i))}>
                     {t("job.remove")}

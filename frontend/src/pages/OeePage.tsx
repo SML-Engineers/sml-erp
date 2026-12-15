@@ -23,10 +23,19 @@ function Bar({ value }: { value: string | null }) {
 }
 
 function Cells({ f }: { f: OeeFigures }) {
+  const { t } = useTranslation();
   return (
     <>
       <td className="num">{pct(f.availability)}</td>
-      <td className="num">{pct(f.performance)}</td>
+      <td className="num">
+        {pct(f.performance)}
+        {f.faster_than_standard && (
+          <>
+            <br />
+            <span className="muted small">{t("oee.faster")}</span>
+          </>
+        )}
+      </td>
       <td className="num">{pct(f.quality)}</td>
       <td className="num">
         <strong>{pct(f.oee)}</strong> <Bar value={f.oee} />

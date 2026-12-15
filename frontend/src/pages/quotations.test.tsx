@@ -399,7 +399,7 @@ test("the creator costs a line: material by size, operations and subcontract", a
   fireEvent.change(within(form).getByLabelText("Subcontract cost 1"), { target: { value: "Transport" } });
   fireEvent.change(within(form).getByLabelText("Amount, subcontract cost 1"), { target: { value: "2000" } });
   fireEvent.click(within(form).getByLabelText("Whole order"));
-  expect(within(form).getByLabelText("Margin %")).toHaveAttribute("placeholder", "20.00");
+  expect(within(form).getByLabelText("Markup % on cost")).toHaveAttribute("placeholder", "20.00");
   fireEvent.click(within(form).getByRole("button", { name: "Save costing" }));
 
   await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/quotations/12/costing/1/", expect.objectContaining({ method: "PUT" })));
@@ -421,7 +421,7 @@ test("the creator costs a line: material by size, operations and subcontract", a
   const suggested = within(table).getByRole("row", { name: /Suggested price/ });
   expect(suggested).toHaveTextContent("2,971.52");
   expect(suggested).toHaveTextContent("2,419.52");
-  expect(within(table).getByRole("row", { name: /Margin on cost of the price quoted/ })).toHaveTextContent("21.15%");
+  expect(within(table).getByRole("row", { name: /Margin of the price quoted \(% of the price\)/ })).toHaveTextContent("21.15%");
   expect(screen.getByText(/below cost for 50/)).toBeInTheDocument();
   // Testing T2 (20 Nov 2026): "EN8 EN8 steel bar", and "0.5" typed as the operation.
   expect(document.body).not.toHaveTextContent("EN8 EN8");
@@ -675,7 +675,7 @@ test("the margin says when it counts the costed lines only", async () => {
   mockApi({ "GET /api/v1/quotations/12/": { body: partial } });
   renderAt("/quotations/12", <QuotationPage />, "/quotations/:id");
   const panel = await screen.findByRole("region", { name: "Approval and status" });
-  expect(within(panel).getByText(/Margin on cost of the prices quoted \(costed lines only\)/)).toBeInTheDocument();
+  expect(within(panel).getByText(/Margin of the prices quoted \(% of the price; costed lines only\)/)).toBeInTheDocument();
   expect(within(panel).getByRole("list", { name: "Warnings for the Director" })).toHaveTextContent("Line 2 has no costing.");
 });
 

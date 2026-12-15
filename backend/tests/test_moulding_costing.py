@@ -149,7 +149,7 @@ def test_a_moulded_part_is_costed(costed):
     assert at_10k["margin"] == Decimal("2.85")
     assert at_10k["tooling"] == Decimal("3.00")  # 900,000 ÷ 300,000, no overhead or margin
     assert at_10k["suggested_price_lkr"] == Decimal("17.24")
-    assert at_10k["quoted_margin_pct"] == Decimal("31.69")  # (18.00 − 3.00 − 11.39) ÷ 11.39
+    assert at_10k["quoted_margin_pct"] == Decimal("24.07")  # (18.00 − 3.00 − 11.39) ÷ 15.00
 
 
 def test_quantity_breaks_of_a_moulded_part(costed):
@@ -157,7 +157,7 @@ def test_quantity_breaks_of_a_moulded_part(costed):
     assert at_50k["setup"] == Decimal("0.07")
     assert at_50k["cost"] == Decimal("11.07")
     assert at_50k["suggested_price_lkr"] == Decimal("16.84")
-    assert at_50k["quoted_margin_pct"] == Decimal("30.98")
+    assert at_50k["quoted_margin_pct"] == Decimal("23.66")
 
 
 def test_packing_per_piece_and_no_masterbatch(executive, unilever, pp, press):

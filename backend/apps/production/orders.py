@@ -188,27 +188,54 @@ def planned_for(
     line: SalesOrderLine, *, but: ProductionOrder | None = None, but_job=None
 ) -> Decimal:
     """What the line's production orders and job orders (P3-11), not cancelled, already
-    make."""
+    make. An order or job that was completed counts what it really made (retest round 3: a
+    job completed with 9 of 30 finished leaves 21 to make on a new job)."""
+    from . import job_cards
+
     found = ProductionOrder.objects.filter(sales_line=line).exclude(status=St.CANCELLED)
     if but is not None:
         found = found.exclude(pk=but.pk)
     jobs = JobOrder.objects.filter(sales_line=line).exclude(status=JobOrder.Status.CANCELLED)
     if but_job is not None:
         jobs = jobs.exclude(pk=but_job.pk)
-    return (found.aggregate(total=Sum("quantity"))["total"] or ZERO) + (
-        jobs.aggregate(total=Sum("quantity"))["total"] or ZERO
+    ended = (St.COMPLETED, St.CLOSED)
+    total = found.exclude(status__in=ended).aggregate(total=Sum("quantity"))["total"] or ZERO
+    for order in found.filter(status__in=ended):
+        total += made_of(order)
+    job_ended = (JobOrder.Status.COMPLETED, JobOrder.Status.CLOSED)
+    total += jobs.exclude(status__in=job_ended).aggregate(total=Sum("quantity"))["total"] or ZERO
+    for job in jobs.filter(status__in=job_ended):
+        total += job_cards.finished(job)
+    return total
+
+
+def made_of(order: ProductionOrder) -> Decimal:
+    """Good pieces of the order's part from approved shift reports (P3-09)."""
+    return (
+        order.receipts.filter(undone=False, item=order.item).aggregate(total=Sum("quantity"))[
+            "total"
+        ]
+        or ZERO
     )
 
 
-def _dues(values: dict, quantity: Decimal, line: SalesOrderLine | None) -> list[tuple]:
+def _dues(
+    values: dict, quantity: Decimal, line: SalesOrderLine | None, already: Decimal = ZERO
+) -> list[tuple]:
     rows = values.get("dues")
     if not rows and line is not None:
-        # The line's delivery schedule, as far as the order's quantity goes.
-        rows, left = [], quantity
+        # The line's delivery schedule, as far as the order's quantity goes, after what the
+        # line's other orders and jobs already make (retest round 3: a second order for the
+        # line takes the later deliveries, not the first one again).
+        rows, left, skip = [], quantity, already
         for s in line.schedule.all():
             if left <= 0:
                 break
-            take = min(s.quantity, left)
+            open_ = s.quantity - min(skip, s.quantity)
+            skip -= s.quantity - open_
+            if open_ <= 0:
+                continue
+            take = min(open_, left)
             rows.append({"due_date": s.due_date, "quantity": take})
             left -= take
         if left > 0 and rows:
@@ -237,7 +264,7 @@ def _fields(user: User, values: dict, current: ProductionOrder | None) -> dict:
     code = _text(values.get("item", current.item.code if current else "")).upper()
     item = Item.objects.filter(code=code).first()
     if item is None:
-        raise OrderError(f"There is no item {code or '(blank)'}.")
+        raise OrderError(f"There is no item {code}." if code else "Enter the part code.")
     if item.category != Item.Category.FINISHED or not item.is_active:
         raise OrderError(f"{item.code} is not an active finished part.")
     bom, _ = _bom_for(item)
@@ -250,12 +277,13 @@ def _fields(user: User, values: dict, current: ProductionOrder | None) -> dict:
         raise OrderError(f"{item.code} is made in another division: make a new order.")
     quantity = _quantity(values.get("quantity", current.quantity if current else ""), "quantity")
     purpose = _text(values.get("purpose", current.purpose if current else "stock")).lower()
-    line = None
+    line, already = None, ZERO
     if purpose == ProductionOrder.Purpose.SALES:
         line = _sales_line(
             user, values.get("sales_line", current.sales_line_id if current else ""), division
         )
-        left = line.quantity - planned_for(line, but=current)
+        already = planned_for(line, but=current)
+        left = line.quantity - already
         if quantity > left:
             raise OrderError(
                 f"Sales order {line.order.number} line {line.line_no} has {_n(left)} {line.unit} "
@@ -264,7 +292,7 @@ def _fields(user: User, values: dict, current: ProductionOrder | None) -> dict:
     elif purpose != ProductionOrder.Purpose.STOCK:
         raise OrderError("The order is for a sales order or for stock.")
     if "dues" in values or "due_date" in values or current is None or "quantity" in values:
-        dues = _dues(values, quantity, line)
+        dues = _dues(values, quantity, line, already)
     else:
         dues = None
     return {
@@ -456,7 +484,7 @@ def _lines(order: ProductionOrder) -> list[dict]:
 
 def requirements(order: ProductionOrder) -> list[dict]:
     """Per line: needed, in the division's main stores, coming (open purchase orders and
-    requests), needed by the other released orders, and the shortage."""
+    requests), needed by the orders released before it, and the shortage."""
     lines = [x for x in _lines(order) if x["component"] is not None]
     items = {x["component"].pk for x in lines}
     division = order.division_id
@@ -488,12 +516,18 @@ def requirements(order: ProductionOrder) -> list[dict]:
         .annotate(total=Sum("quantity"))
         .values_list("item_id", "total")
     )
-    others = dict(
-        OrderBomLine.objects.filter(
-            component_id__in=items, order__division_id=division, order__status=St.RELEASED
+    # Retest round 3 (owner): earlier orders have the first claim on the material, so only
+    # the orders released before this one count against it (a draft comes after them all).
+    before = OrderBomLine.objects.filter(
+        component_id__in=items, order__division_id=division, order__status=St.RELEASED
+    ).exclude(order=order)
+    if order.status == St.RELEASED and order.released_at is not None:
+        before = before.filter(
+            Q(order__released_at__lt=order.released_at)
+            | Q(order__released_at=order.released_at, order__pk__lt=order.pk)
         )
-        .exclude(order=order)
-        .values("component_id")
+    others = dict(
+        before.values("component_id")
         .annotate(total=Sum("required"))
         .values_list("component_id", "total")
     )
@@ -527,9 +561,9 @@ def requirements(order: ProductionOrder) -> list[dict]:
 
 def raise_request(user: User, order: ProductionOrder):
     """A draft purchase request for the bought materials the order is short of, raised by
-    the stores person or purchasing and approved as usual."""
+    whoever may raise purchase requests and approved as usual."""
     if not purchase_requests.can_raise(user):
-        raise OrderError("The stores person or purchasing raises purchase requests.")
+        raise OrderError("You may not raise purchase requests: the Admin gives this in Roles.")
     if not visible(user).filter(pk=order.pk).exists():
         raise OrderError("You do not work in this order's division.")
     if order.status not in OPEN:
@@ -619,12 +653,7 @@ def payload(order: ProductionOrder, user: User) -> dict:
     shots = _factor(bom, cavities, order.quantity)[1] if bom is not None else None
     mould = order.mould or (bom.mould if bom else None)
     needs = requirements(order)
-    made = (
-        order.receipts.filter(undone=False, item=order.item).aggregate(total=Sum("quantity"))[
-            "total"
-        ]
-        or ZERO
-    )
+    made = made_of(order)
     return row(order) | {
         "made": _n(made),  # good pieces from approved shift reports (P3-09)
         "sales_line": _sales(order.sales_line),
@@ -707,6 +736,30 @@ def where_used(user: User, item: Item) -> dict:
     }
 
 
+def part_for_line(line: SalesOrderLine) -> Item | None:
+    """The finished part a sales line is for, when it can be told (retest round 3: the job
+    form left the part code blank and said "There is no item (blank)"): the part of an earlier
+    order or job for the line, else the one finished part whose name is the line's description
+    or whose code is a word of it."""
+    for model in (ProductionOrder, JobOrder):
+        earlier = (
+            model.objects.filter(sales_line=line, item__isnull=False)
+            .select_related("item")
+            .order_by("-pk")
+            .first()
+        )
+        if earlier is not None:
+            return earlier.item
+    finished = Item.objects.filter(category=Item.Category.FINISHED, is_active=True)
+    text = " ".join(line.description.split())
+    named = list(finished.filter(name__iexact=text)[:2])
+    if len(named) == 1:
+        return named[0]
+    words = {w.strip(",.;:()").upper() for w in text.split()}
+    coded = list(finished.filter(code__in=words)[:2])
+    return coded[0] if len(coded) == 1 else None
+
+
 def sales_lines(user: User, q: str = "") -> list[dict]:
     """Open sales order lines (not tooling) of the user's divisions, with what is planned."""
     found = (
@@ -732,6 +785,7 @@ def sales_lines(user: User, q: str = "") -> list[dict]:
             _sales(line)
             | {
                 "division": line.order.division.code,
+                "part": getattr(part_for_line(line), "code", ""),
                 "planned": _n(planned),
                 "left": _n(max(line.quantity - planned, ZERO)),
                 "schedule": [

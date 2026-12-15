@@ -209,8 +209,12 @@ export interface JobOrder extends JobRow {
   created_by: string;
   released_by: string;
   can_edit: boolean;
+  /** A draft's pick lists (retest round 3): sections with their machines, material types, suppliers. */
+  choices: JobChoices | null;
   can_release: boolean;
   can_complete: boolean;
+  /** Pieces neither finished nor rejected (a sales-order job): completing it then needs a reason. */
+  in_work: string;
   can_close: boolean;
   can_cancel: boolean;
   can_issue: boolean;
@@ -236,6 +240,12 @@ export interface WaitingExcess {
   unit: string;
   reason: string;
   by: string;
+}
+
+export interface JobChoices {
+  sections: { code: string; name: string; machines: { code: string; name: string }[] }[];
+  line_types: { value: string; label: string }[];
+  suppliers: { code: string; name: string }[];
 }
 
 export type JobValues = Record<string, unknown>;

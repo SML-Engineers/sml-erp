@@ -221,9 +221,9 @@ def test_the_director_is_warned_but_not_blocked(executive, director, unilever, l
         LineInput(description="Shaft", quantity="10", unit_price="1300"),
         LineInput(description="Bush", quantity="5", unit_price="800"),
     )
-    cost(executive, q)  # cost 1,150 a piece; quoted 1,300: margin 13.04%
+    cost(executive, q)  # cost 1,150 a piece; quoted 1,300: margin 11.54% of the price
     found = workflow.review(q)
-    assert found["margin_pct"] == Decimal("13.04")
+    assert found["margin_pct"] == Decimal("11.54")
     assert "Line 2 has no costing." in found["warnings"]
     # No limits confirmed: the defaults (1% minimum, no maximum) raise no warning here.
     assert found["min_margin_pct"] == Decimal("1.00") and found["limit_lkr"] is None
@@ -239,7 +239,7 @@ def test_the_director_is_warned_but_not_blocked(executive, director, unilever, l
     )
     limits.confirm(director, limit)
     found = workflow.review(q)
-    assert "Margin 13.04% is below the minimum of 20.00%." in found["warnings"]
+    assert "Margin 11.54% is below the minimum of 20.00%." in found["warnings"]
     assert "Value LKR 17,000.00 is above the limit of LKR 15,000.00." in found["warnings"]
     workflow.submit(executive, q)
     assert workflow.approve(director, q).status == S.APPROVED  # warnings never block
@@ -403,7 +403,7 @@ def test_the_api_takes_a_quotation_from_draft_to_won(
     base = f"/api/v1/quotations/{q.pk}/"
     detail = sales.get(base).json()
     assert (detail["can_submit"], detail["is_final"], detail["approval"]) == (True, False, None)
-    assert detail["review"]["margin_pct"] == "30.43"
+    assert detail["review"]["margin_pct"] == "23.33"
     assert sales.post(f"{base}submit/", {"comment": "Urgent"}, format="json").status_code == 200
 
     boss = as_user(director)

@@ -167,7 +167,7 @@ def test_the_last_delivery_closes_the_job_with_its_variances(
         "7200.00",
         "order",
         "4120.00",
-        "133.77",
+        "57.22",
     )
     rows = {x["key"]: (x["estimate"], x["actual"], x["variance"]) for x in r["rows"]}
     assert rows == {
@@ -252,7 +252,7 @@ def test_a_job_completed_after_the_last_delivery_closes_on_completion(
     deliver(executive, shaft_order, "20")
     job.refresh_from_db()
     assert job.status == "released"  # not made yet: it stays open
-    job = jobs.complete(planner, job)
+    job = jobs.complete(planner, job, "Delivered from old stock")
     assert job.status == "closed" and OrderClose.objects.get(job=job).automatic
 
 

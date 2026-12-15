@@ -8,9 +8,11 @@ supervisor corrects it and submits again. Final approval, in one transaction:
    division's main store on one stock issue to the section, at their lot cost (weighted
    average): resin and masterbatch for everything moulded (good and rejected: shots ×
    cavities, or the shots for a family mould's BOM), without the BOM's reject allowance as
-   the actual rejects are counted; packing and bought parts for the good pieces only. The
-   run's material batch is used for its material. Customer-supplied material and services
-   are not taken from stock. Dr Raw materials used, Cr inventory.
+   the actual rejects are counted; packing and bought parts for the good pieces only,
+   rounded up to whole bags, cartons or pieces. The run's material batch is used first for
+   its material, then the other lots oldest first (a shift uses several 25 kg bags).
+   Customer-supplied material and services are not taken from stock. Dr Raw materials used,
+   Cr inventory.
 2. **Regrind** made goes into the main store (lot "RG" + the report) at its credit value
    (P3-05: 100% of the material's cost unless the Accountant set one).
 3. **Good pieces** go into the main store (lot = the production order's number), valued at
@@ -35,7 +37,7 @@ shot counts) and returns the report to the supervisor, to correct and submit aga
 
 from collections import defaultdict
 from datetime import timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 
 from django.db import transaction
 from django.db.models import F, Sum
@@ -72,6 +74,8 @@ QTY = Decimal("0.001")
 K = StockMovement.Kind
 MOULDED = (T.RAW, T.MASTERBATCH)  # used for every piece moulded, good or rejected
 FOR_GOOD = (T.PACKING, T.BOUGHT, T.SUB_ASSEMBLY)  # used for good pieces only
+# Counted in whole units: a part-filled polybag or carton still uses a whole one.
+WHOLE_UNITS = ("pcs", "set", "box", "roll", "sheet", "pair")
 
 
 def _money(value: Decimal) -> Decimal:
@@ -132,6 +136,8 @@ def _needs(report: ShiftReport) -> dict[int, list[tuple]]:
                 quantity = line.per_base * moulded / allowance
             elif line.line_type in FOR_GOOD:
                 quantity = line.per_base * moulded * good
+                if line.component.unit in WHOLE_UNITS:
+                    quantity = quantity.quantize(Decimal(1), ROUND_CEILING)
             else:
                 continue
             quantity = quantity.quantize(QTY, ROUND_HALF_UP)
@@ -217,7 +223,7 @@ def _post(user: User, report: ShiftReport) -> None:
                     purpose=f"Backflush, shift report {report.section.code} {report.day} "
                     f"{report.shift.name}",
                     lines=[
-                        issues.IssueLine(item=items[pk], quantity=q, lot_no=lot)
+                        issues.IssueLine(item=items[pk], quantity=q, lot_no=lot, then_oldest=True)
                         for (pk, lot), q in grouped.items()
                     ],
                 )

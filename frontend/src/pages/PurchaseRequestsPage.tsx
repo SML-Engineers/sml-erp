@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
-import { can } from "../api/access";
+import { canDo } from "../api/access";
 import { listDivisions } from "../api/admin";
 import type { CurrentUser } from "../api/auth";
 import { ApiError } from "../api/client";
@@ -78,9 +78,9 @@ export default function PurchaseRequestsPage({ me }: { me: CurrentUser }) {
           </table>
         </div>
       )}
-      {/* Owner, 18 Nov 2026: only those who may raise requests (stores or purchasing, enter)
-          see the form; others only see the list. */}
-      {(can(me.access, "stores", "enter") || can(me.access, "purchasing", "enter")) && <NewRequest />}
+      {/* Only those the Admin lets raise requests ("raise_purchase_requests": by default stores,
+          purchasing and the planner) see the form; others only see the list. */}
+      {canDo(me.access, "raise_purchase_requests") && <NewRequest />}
     </main>
   );
 }

@@ -1595,12 +1595,12 @@
     "title": "Costing rates",
     "help": "The rates quotation costing uses: each material's price per kg, and each division's overhead, default margin and setup rate. Machine hourly rates are kept with each machine. A rate starts today or later, so a quotation keeps the rates of its date. Kept by the Accountant.",
     "divisionRates": "Division rates",
-    "divisionHelp": "Overhead is added to the direct cost (material, machine, setup, subcontract); the margin is then added to give the suggested price.",
+    "divisionHelp": "Overhead is added to the direct cost (material, machine, setup, subcontract); the markup on cost is then added to give the suggested price.",
     "noDivisionRates": "No division rates yet.",
     "addDivisionRates": "New division rates",
     "from": "From",
     "overhead": "Overhead %",
-    "margin": "Default margin %",
+    "margin": "Default markup % on cost",
     "setupRate": "Setup rate per hour (LKR)",
     "inForce": "In force",
     "replaced": "Replaced",
@@ -1708,7 +1708,7 @@
     "waitingWith": "Waiting for approval by the {{role}}.",
     "notApprovedYet": "Not yet approved by the Director: it cannot be printed as final or sent to the customer.",
     "reviewLabel": "For the Director",
-    "overallMargin": "Margin on cost of the prices quoted",
+    "overallMargin": "Margin of the prices quoted (% of the price)",
     "minimum": "minimum {{pct}}%",
     "valueLkr": "Value before tax (LKR)",
     "warnings": "Warnings for the Director",
@@ -1771,7 +1771,7 @@
     "printsNotValid": "Prints marked NOT VALID: the customer did not accept it.",
     "printsReplaced": "Prints marked REPLACED BY A REVISION.",
     "expiredNote": "Expired: it was valid until {{date}}. To offer it again, make a revision with a new validity date.",
-    "overallMarginCostedOnly": "Margin on cost of the prices quoted (costed lines only)",
+    "overallMarginCostedOnly": "Margin of the prices quoted (% of the price; costed lines only)",
     "freshValidity": "Give the revision a fresh validity period",
     "reviseKeepValidity": "A new draft with the same number and the next Rev, still valid until {{date}} (that date must not have passed); this one is kept as it was offered."
   },
@@ -1781,7 +1781,7 @@
     "title": "Costing of quotation",
     "internalOnly": "Internal only: the costing is never shown to the customer.",
     "ratesOf": "Rates in force on the quotation's date, {{date}}.",
-    "divisionDefaults": "{{division}}: overhead {{overhead}}%, margin {{margin}}%, setup LKR {{setup}} per hour.",
+    "divisionDefaults": "{{division}}: overhead {{overhead}}%, markup {{margin}}%, setup LKR {{setup}} per hour.",
     "inLkr": "Costing is in LKR; prices in {{currency}} use 1 {{currency}} = LKR {{rate}}.",
     "noDefaults": "There are no costing rates for {{division}} on the quotation's date. Ask the Accountant to enter them (Sales → Costing rates).",
     "savedLines": "The costing uses the quotation's saved lines: save the quotation first after changing quantities or prices.",
@@ -1826,15 +1826,15 @@
     "perOrder": "Whole order",
     "perOrderShort": "per order",
     "addSubcontract": "Add a subcontract cost",
-    "overheadAndMargin": "Overhead and margin",
+    "overheadAndMargin": "Overhead and markup",
     "overhead": "Overhead %",
-    "margin": "Margin %",
+    "margin": "Markup % on cost",
     "save": "Save costing",
     "remove": "Remove costing",
     "materialUsed": "{{material}}: {{kg}} kg per piece at LKR {{rate}} per kg.",
     "minutesAt": "{{minutes}} min at LKR {{rate}}/h",
     "setupSummary": "Setup {{hours}} h at LKR {{rate}}/h",
-    "pctSummary": "overhead {{overhead}}%, margin {{margin}}%",
+    "pctSummary": "overhead {{overhead}}%, markup {{margin}}%",
     "updatedBy": "Costed by {{name}}.",
     "resultsOf": "Price build-up, line {{n}}",
     "perPiece": "Per piece (LKR)",
@@ -1846,11 +1846,11 @@
       "directCost": "Direct cost",
       "overheadAmount": "Overhead",
       "cost": "Cost",
-      "marginAmount": "Margin",
+      "marginAmount": "Markup",
       "suggested": "Suggested price",
       "suggestedIn": "Suggested price in {{currency}}",
       "quoted": "Price quoted",
-      "quotedMargin": "Margin on cost of the price quoted",
+      "quotedMargin": "Margin of the price quoted (% of the price)",
       "machine": "Machine",
       "rejects": "Rejects",
       "packing": "Packing",
@@ -2057,7 +2057,9 @@
     "makeAgain_quotation_other": "{{numbers}} already exist for this quotation. Make another sales order?",
     "makeAgain_proforma_one": "{{numbers}} already exists for quotation {{quotation}}. Make another sales order?",
     "makeAgain_proforma_other": "{{numbers}} already exist for quotation {{quotation}}. Make another sales order?",
-    "makeAgainYes": "Yes, make another sales order"
+    "makeAgainYes": "Yes, make another sales order",
+    "production": "In production",
+    "productionMade": "{{status}}, {{made}} of {{quantity}} made"
   },
   "dn": {
     "title": "Delivery notes",
@@ -3284,7 +3286,7 @@
   },
   "prq": {
     "title": "Purchase requests",
-    "help": "Requests to buy, raised by the stores person or purchasing. Once approved, purchasing makes each one into a draft purchase order, which goes for its own approval.",
+    "help": "Requests to buy, raised by the stores person, purchasing or the production planner (the Admin chooses who, in Roles). Once approved, purchasing makes each one into a draft purchase order, which goes for its own approval.",
     "statuses": {
       "draft": "Draft",
       "awaiting_approval": "Awaiting approval",
@@ -4971,7 +4973,7 @@
     "required": "Needed",
     "onHand": "In stores",
     "coming": "Ordered or requested",
-    "otherOrders": "For other orders",
+    "otherOrders": "For earlier orders",
     "shortage": "Short",
     "customerSupplied": "(customer supplies)",
     "shortCanRequest": "The order is short of material. Raise a purchase request for it.",
@@ -5167,7 +5169,8 @@
     "mtBy": "by {{name}}",
     "mtAdd": "Add",
     "mtAddAll": "Add all {{n}}",
-    "mtRejected": "Team Leader: {{n}} rejected, give the reasons"
+    "mtRejected": "Team Leader: {{n}} rejected, give the reasons",
+    "approvedByWorkshop": "Approved by {{name}}: the jobs' progress and costs have been updated."
   },
   "mouldMaint": {
     "title": "Mould maintenance",
@@ -5248,7 +5251,7 @@
     "bomRev": "BOM rev {{revision}}",
     "posted": "{{number}} posted.",
     "release": "Release",
-    "complete": "Completed",
+    "complete": "Mark completed",
     "closeJob": "Close the job",
     "cancelReason": "Reason for cancelling",
     "cancel": "Cancel the job",
@@ -5284,7 +5287,7 @@
     "remove": "Remove",
     "addLine": "Add a line",
     "change": "Change the job",
-    "typesHelp": "Types: raw, bought, sub_assembly, packing, masterbatch. The quantity per piece includes the scrap allowance.",
+    "typesHelp": "The quantity per piece includes the scrap allowance.",
     "saveChanges": "Save changes",
     "copyAgain": "Copy the routing and BOM again",
     "issue": "Issue material",
@@ -5404,7 +5407,9 @@
     "transferIt": "Post the transfer",
     "transferred": "Transferred on {{date}}: journal {{journal}}",
     "assetMade": "Fixed asset {{asset}} registered; its depreciation terms are waiting for the Director.",
-    "otherItem": "Another item…"
+    "otherItem": "Another item…",
+    "shortReason": "Reason for completing it short ({{count}} still in work)",
+    "completedShort": "Completed short: {{reason}}"
   },
   "costs": {
     "title": "Costs so far",
@@ -5437,9 +5442,10 @@
     },
     "ledger": {
       "wip": "In the accounts as work in progress: {{amount}}.",
-      "completed": "Completed: {{quantity}} finished, {{amount}} moved from work in progress into finished goods (anything not finished went to cost of sales).",
+      "completed": "Completed: {{quantity}} finished, {{amount}} moved from work in progress into their value in finished goods.",
       "intoStock": "In the accounts: these costs are added to the stock value of the parts made (material is already there).",
-      "notPosted": "Not posted to the accounts: this job has no stock part, or makes a mould or tool. The costs are for information."
+      "notPosted": "Not posted to the accounts: this job has no stock part, or makes a mould or tool. The costs are for information.",
+      "nothingFinished": "Completed with nothing finished: {{amount}} went from work in progress to cost of sales."
     },
     "document": "Source document"
   },
@@ -5591,7 +5597,8 @@
     "shiftTable": "{{machine}} by shift",
     "month": "Month",
     "day": "Day",
-    "shift": "Shift"
+    "shift": "Shift",
+    "faster": "Faster than the mould's standard: check the standard cycle"
   },
   "prodReports": {
     "title": "Production reports",
@@ -6155,7 +6162,8 @@
     "deleteAccount": "Delete {{name}}?",
     "mergeAccount": "Merge {{name}} into {{into}}? Its history and sub-accounts move to {{into}}. A merge cannot be undone.",
     "importChart": "Import the chart of accounts from {{file}}?",
-    "removeCreditNote": "Remove the supplier's credit note {{credit}} from debit note {{number}}? It can then be recorded again."
+    "removeCreditNote": "Remove the supplier's credit note {{credit}} from debit note {{number}}? It can then be recorded again.",
+    "completeShort": "Mark job {{doc}} as completed with {{count}} of {{quantity}} pieces still in work? They will not be made on this job."
   },
   "totals": {
     "title": "Totals",

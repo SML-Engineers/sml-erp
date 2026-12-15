@@ -37,7 +37,7 @@ from apps.core.numbering import NumberSeriesError, allocate
 from apps.inventory import issues
 from apps.inventory.models import Item, StockIssue, StockIssueLine, StockMovement, Store
 from apps.inventory.stock import StockError
-from apps.masters.models import Supplier
+from apps.masters.models import Machine, Section, Supplier
 from apps.sales.models import SalesOrderLine
 
 from . import (
@@ -144,7 +144,7 @@ def _item(code, *, finished: bool) -> Item:
     code = _text(code).upper()
     item = Item.objects.filter(code=code).first()
     if item is None:
-        raise JobError(f"There is no item {code or '(blank)'}.")
+        raise JobError(f"There is no item {code}." if code else "Enter the part code.")
     if not item.is_active:
         raise JobError(f"{item.code} is not active.")
     if finished and item.category != Item.Category.FINISHED:
@@ -171,9 +171,26 @@ def _sales_line(user: User, value) -> SalesOrderLine:
     return line
 
 
+def work_divisions(user: User) -> list[Division]:
+    """The divisions a job can be made in: the user's production divisions, those with
+    machining sections first (the workshop makes tools, moulds and repairs). Head Office has
+    no sections or stores, so a job there would never reach a shift report (retest round 3)."""
+    found = (
+        division_scope(user)
+        .filter(division_type=Division.Type.PRODUCTION, is_active=True)
+        .order_by("code")
+    )
+    machining = set(
+        Section.objects.filter(
+            section_type=Section.Type.MACHINING, is_active=True, division__in=found
+        ).values_list("division_id", flat=True)
+    )
+    return sorted(found, key=lambda d: (d.pk not in machining, d.code))
+
+
 def _division(user: User, value) -> Division:
     code = _text(value).upper()
-    division = division_scope(user).filter(code=code).first() if code else None
+    division = next((d for d in work_divisions(user) if d.code == code), None) if code else None
     if division is None:
         raise JobError("Choose the division that does the work.")
     return division
@@ -202,6 +219,12 @@ def _fields(user: User, values: dict, current: JobOrder | None) -> dict:
     if purpose == P.SALES:
         line = _sales_line(user, values.get("sales_line", current.sales_line_id if current else ""))
         division = line.order.division
+        if not _text(item_value):
+            # Retest round 3: the part of the sales line, when it can be told.
+            found = orders.part_for_line(line)
+            item_value = found.code if found is not None else ""
+            if not item_value:
+                raise JobError("Enter the part code: the sales order line does not say which part.")
         item = _item(item_value, finished=True)
     else:
         division = _division(user, values.get("division", current.division.code if current else ""))
@@ -445,12 +468,48 @@ def _move(user: User, job: JobOrder, event: str, to: str, before: tuple, **more)
         return job
 
 
-def complete(user: User, job: JobOrder) -> JobOrder:
+def unused_material(job: JobOrder) -> list[tuple[Item, Decimal]]:
+    """Material issued to the job beyond what the pieces started on it could use (per piece
+    × pieces started, plus approved extra): it must go back to stores before the job is
+    completed, or its cost would land on the few pieces made (retest round 3)."""
+    started = job_cards.started(job)
+    could: dict[int, Decimal] = {}
+    for m in job.materials.filter(component__isnull=False):
+        need = (m.per_piece * started).quantize(QTY, ROUND_CEILING)
+        could[m.component_id] = could.get(m.component_id, ZERO) + need
+    for x in job.excess.filter(status=JobExcess.Status.APPROVED):
+        could[x.component_id] = could.get(x.component_id, ZERO) + x.quantity
+    out = []
+    for item_id, issued in net_issued(job).items():
+        extra = issued - could.get(item_id, ZERO)
+        if extra > 0:
+            out.append((Item.objects.get(pk=item_id), extra))
+    return out
+
+
+def complete(user: User, job: JobOrder, reason: str = "") -> JobOrder:
+    """Finished parts into stock. Completing a sales-order job with pieces still in work needs
+    a reason, and material not used by the pieces started goes back to
+    stores first; the rest of a sales line can then be made on a new job (retest round 3)."""
     if job_cards.held(job):
         raise JobError(
             f"{job.number} is on hold after a failed inspection: the Production Manager decides "
             "first."
         )
+    reason = _text(reason)[:300]
+    short = job_cards.in_work(job) if job.status == St.RELEASED and job.sales_line_id else ZERO
+    if short > 0:
+        if not reason:
+            raise JobError(
+                f"{_n(short)} of {_n(job.quantity)} pieces of {job.number} are still in work: "
+                "give the reason for completing it short."
+            )
+        unused = unused_material(job)
+        if unused:
+            listed = ", ".join(f"{_n(q)} {item.unit} of {item.code}" for item, q in unused)
+            raise JobError(
+                f"Return the material the pieces started did not use to stores first: {listed}."
+            )
     with transaction.atomic():
         job = _move(
             user,
@@ -459,6 +518,7 @@ def complete(user: User, job: JobOrder) -> JobOrder:
             St.COMPLETED,
             (St.RELEASED,),
             completed_at=timezone.now(),
+            **({"end_reason": reason} if reason else {}),
         )
         # P3-16: its finished parts into stock at the job's Work in progress.
         steps = job_cards.flow(job)
@@ -830,6 +890,35 @@ def _excess(job: JobOrder, user: User) -> list[dict]:
     return out
 
 
+def _choices(job: JobOrder) -> dict:
+    """The sections of the job's division with their machines (not retired), the material
+    types and the suppliers, for the draft's operation and material lines."""
+    sections = (
+        Section.objects.filter(division=job.division, is_active=True)
+        .prefetch_related("machines")
+        .order_by("code")
+    )
+    return {
+        "sections": [
+            {
+                "code": sec.code,
+                "name": sec.name,
+                "machines": [
+                    {"code": m.code, "name": m.name}
+                    for m in sorted(sec.machines.all(), key=lambda m: m.code)
+                    if m.status != Machine.Status.RETIRED
+                ],
+            }
+            for sec in sections
+        ],
+        "line_types": [{"value": v, "label": x} for v, x in T.choices if v != T.SUBCONTRACT],
+        "suppliers": [
+            {"code": x.code, "name": x.name}
+            for x in Supplier.objects.filter(is_active=True).order_by("name")[:500]
+        ],
+    }
+
+
 def payload(job: JobOrder, user: User) -> dict:
     planner = can_plan(user)
     stores = can_issue(user)
@@ -897,8 +986,14 @@ def payload(job: JobOrder, user: User) -> dict:
         "released_by": job.released_by.full_name if job.released_by_id else "",
         "released_at": job.released_at,
         "can_edit": planner and job.status == St.DRAFT,
+        # Retest round 3: pick lists for a draft's lines instead of typed codes.
+        "choices": _choices(job) if planner and job.status == St.DRAFT else None,
         "can_release": planner and job.status == St.DRAFT,
         "can_complete": planner and job.status == St.RELEASED,
+        # Retest round 3: pieces still in work when a sales-order job is completed need a reason.
+        "in_work": _n(job_cards.in_work(job))
+        if job.status == St.RELEASED and job.sales_line_id
+        else "0",
         "can_close": planner and job.status == St.COMPLETED,
         "can_cancel": planner and job.status in OPEN,
         "can_issue": stores and job.status == St.RELEASED,

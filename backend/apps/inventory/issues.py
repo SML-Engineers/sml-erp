@@ -127,6 +127,9 @@ class IssueLine:
     item: Item | None
     quantity: object
     lot_no: str = ""
+    # True: start with lot_no, then take the rest from the other lots, oldest first (a
+    # moulding run names the bag it started on, and a shift uses several bags).
+    then_oldest: bool = False
 
 
 def _post(user, document: StockIssue, pairs: list[tuple[Item, Decimal]], *, into_stock: bool):
@@ -213,7 +216,12 @@ def issue_for(
                 raise StockError(f"{where}: choose a stock item.")
             quantity = _quantity(wanted.quantity, where)
             available = lots(item, store)
-            if wanted.lot_no:
+            if wanted.lot_no and wanted.then_oldest:
+                first = wanted.lot_no.strip()
+                available = [r for r in available if r[0] == first] + [
+                    r for r in available if r[0] != first
+                ]
+            elif wanted.lot_no:
                 available = [(lot, q) for lot, q in available if lot == wanted.lot_no.strip()]
                 if not available:
                     raise StockError(f"{where}: lot {wanted.lot_no} of {item.code} is not here.")

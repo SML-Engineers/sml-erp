@@ -61,7 +61,13 @@ REQUESTED = (St.DRAFT, St.AWAITING_APPROVAL, St.APPROVED)
 
 
 def can_raise(user: User) -> bool:
-    """The stores person or purchasing."""
+    """Whoever the Admin gives "raise_purchase_requests": by default the stores person,
+    purchasing and the Production Planner."""
+    return effective_access(user).can("raise_purchase_requests")
+
+
+def can_set_levels(user: User) -> bool:
+    """The stores person or purchasing set reorder levels."""
     access = effective_access(user)
     return access.has("stores", "enter") or access.has("purchasing", "enter")
 
@@ -135,7 +141,7 @@ def set_level(
     user: User, *, item, store, level, quantity, usual_supplier: Supplier | None = None
 ) -> ReorderLevel:
     """Add or change the reorder level and quantity of an item in a main store."""
-    if not can_raise(user):
+    if not can_set_levels(user):
         raise PurchasingError("Only the stores person or purchasing sets reorder levels.")
     store = _main_store(user, store)
     item = _stock_item(item, store.division_id)
@@ -157,7 +163,7 @@ def set_level(
 
 
 def remove_level(user: User, row: ReorderLevel) -> None:
-    if not can_raise(user):
+    if not can_set_levels(user):
         raise PurchasingError("Only the stores person or purchasing sets reorder levels.")
     _main_store(user, row.store)
     with audit_context("reorder_level_removed"):
@@ -345,7 +351,7 @@ def create(
     **values,
 ) -> PurchaseRequest:
     if not can_raise(user):
-        raise PurchasingError("Only the stores person or purchasing raises purchase requests.")
+        raise PurchasingError("You may not raise purchase requests: the Admin gives this in Roles.")
     if store is not None:
         store = _main_store(user, store)
         division = store.division

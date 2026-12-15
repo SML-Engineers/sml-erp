@@ -335,3 +335,23 @@ test("the list shows a late delivery in red and one due today", async () => {
   expect(within(table).getByText("2026-12-24")).toBeInTheDocument();
   expect(within(table).queryByText(/2026-12-24 ·/)).not.toBeInTheDocument();
 });
+
+// Retest round 3 (owner): each line shows the production orders and jobs making it.
+test("each line shows what is making it and how many are made", async () => {
+  const open = {
+    ...draft,
+    status: "confirmed",
+    can_edit: false,
+    lines: [
+      {
+        ...draft.lines[0],
+        production: [{ kind: "order" as const, id: 4, number: "MO26120004", status: "released", status_label: "Released", quantity: "10000", made: "9580" }],
+      },
+    ],
+  };
+  mockApi({ "GET /api/v1/sales-orders/50/": { body: open } });
+  renderAt("/sales-orders/50", <SalesOrderPage />, "/sales-orders/:id");
+  const lines = await screen.findByRole("table", { name: "Lines and delivery dates" });
+  expect(within(lines).getByRole("link", { name: "MO26120004" })).toHaveAttribute("href", "/production-orders?order=4");
+  expect(within(lines).getByText(/Released, 9,580 of 10,000 made/)).toBeInTheDocument();
+});

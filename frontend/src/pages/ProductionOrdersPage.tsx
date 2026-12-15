@@ -187,7 +187,11 @@ function NewOrder({ onClose, onSaved }: { onClose: () => void; onSaved: (o: Prod
               {t("prodOrder.salesLine")}
               <select
                 value={values.sales_line ?? ""}
-                onChange={(e) => setValues({ ...values, sales_line: Number(e.target.value) || undefined })}
+                onChange={(e) => {
+                  // Retest round 3: the line's part fills the part code (it can still be changed).
+                  const picked = lines.data?.results.find((l) => l.id === Number(e.target.value));
+                  setValues({ ...values, sales_line: Number(e.target.value) || undefined, item: picked?.part || values.item });
+                }}
               >
                 <option value="">{t("prodOrder.choose")}</option>
                 {lines.data?.results.map((l) => (

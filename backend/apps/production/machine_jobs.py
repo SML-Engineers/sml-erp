@@ -24,7 +24,7 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Max, Q
 from django.utils import timezone
 
 from apps.core.access import division_scope, effective_access
@@ -32,7 +32,7 @@ from apps.core.models import User
 from apps.masters.models import Machine, Section
 from apps.payroll.models import Employee
 
-from .models import JobOperation, JobOrder, MachineJob, Mould, ProductionOrder
+from .models import JobOperation, JobOrder, MachineJob, Mould, MouldingRun, ProductionOrder
 
 AREA = "machine_time"
 SECTION_TYPES = (Section.Type.MOULDING, Section.Type.MACHINING)
@@ -231,6 +231,23 @@ def running(machine: Machine):
 # --- Start and finish --------------------------------------------------------------------
 
 
+def last_counter(machine: Machine, before: datetime | None = None) -> int | None:
+    """The machine's last shot counter reading: the highest end of a shift report run or a
+    finished job on it (before a moment, when given). Retest round 3: Machine time took 100
+    after 2,400."""
+    runs = MouldingRun.objects.filter(machine=machine)
+    done = MachineJob.objects.filter(machine=machine, end_counter__isnull=False)
+    if before is not None:
+        runs = runs.filter(started_at__lt=before)
+        done = done.filter(started_at__lt=before)
+    readings = [
+        runs.aggregate(last=Max("end_counter"))["last"],
+        done.aggregate(last=Max("end_counter"))["last"],
+    ]
+    found = [r for r in readings if r is not None]
+    return max(found) if found else None
+
+
 def start(user: User, values: dict) -> MachineJob:
     if not can_enter(user):
         raise MachineJobError("You cannot start jobs on machines.")
@@ -251,6 +268,12 @@ def start(user: User, values: dict) -> MachineJob:
         order, mould = _order(machine, values.get("order"), values.get("mould"))
         kind = MachineJob.Kind.MOULDING
         start_counter = _counter(values.get("start_counter"), "starting")
+        last = last_counter(machine, started_at)
+        if last is not None and start_counter < last:
+            raise MachineJobError(
+                f"The shot counter at the start ({start_counter}) is below the last reading "
+                f"{last} on {machine.code}."
+            )
         description = description or (order.item.code if order.item_id else order.number)
 
     with transaction.atomic():
@@ -384,6 +407,9 @@ def board(user: User) -> dict:
                 "section_type": m.section.section_type,
                 "status": status,
                 "jobs": [payload(j, now) for j in current],
+                "last_counter": last_counter(m)
+                if m.section.section_type != Section.Type.MACHINING
+                else None,
             }
         )
     return {
@@ -550,6 +576,14 @@ def check_link(report, machine, value, started_at, ended_at) -> MachineJob | Non
         Q(ended_at__gt=started_at) | Q(ended_at__isnull=True)
     )
     return found.first()
+
+
+def clash(machine, started_at, ended_at) -> MachineJob | None:
+    """A Machine time job on this machine during these times, if any."""
+    found = MachineJob.objects.filter(machine=machine, started_at__lt=ended_at).filter(
+        Q(ended_at__gt=started_at) | Q(ended_at__isnull=True)
+    )
+    return found.order_by("started_at").first()
 
 
 # --- The Dashboard: machines now (P3-24 d) -------------------------------------------------

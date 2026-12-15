@@ -176,7 +176,7 @@ function StartForm({ machine, onDone }: { machine: BoardMachine; onDone: () => v
   const [card, setCard] = useState("");
   const [order, setOrder] = useState("");
   const [mould, setMould] = useState("");
-  const [counter, setCounter] = useState("");
+  const [counter, setCounter] = useState(machine.last_counter != null ? String(machine.last_counter) : "");
   const [drawing, setDrawing] = useState<string | null>(null);
   const [description, setDescription] = useState("");
   const [operator, setOperator] = useState("");

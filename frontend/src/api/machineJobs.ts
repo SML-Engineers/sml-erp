@@ -37,6 +37,8 @@ export interface BoardMachine {
   section_type: "moulding" | "machining";
   status: "running" | "idle" | "maintenance";
   jobs: MachineJob[];
+  /** Moulding machines: the last shot counter reading (retest round 3), to start from. */
+  last_counter?: number | null;
 }
 
 export interface MachineBoard {

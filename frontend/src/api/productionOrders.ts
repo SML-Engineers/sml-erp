@@ -88,6 +88,8 @@ export interface OrderList {
 
 export interface OpenSalesLine extends SalesLine {
   division: string;
+  /** The finished part the line is for, when it can be told (blank otherwise). */
+  part: string;
   planned: string;
   left: string;
   schedule: Due[];

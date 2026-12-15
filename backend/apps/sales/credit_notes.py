@@ -35,6 +35,8 @@ from apps.core.approvals import ApprovalError
 from apps.core.audit import audit_context
 from apps.core.models import ApprovalState, User
 from apps.core.numbering import NumberSeriesError, allocate
+from apps.inventory import finished
+from apps.inventory.stock import StockError
 
 from . import invoices, receipts, words
 from .models import CreditNote, CreditNoteLine, CreditNoteTax, TaxInvoice, TaxInvoiceLine
@@ -386,6 +388,11 @@ def approve(user: User, note: CreditNote, comment: str = "") -> CreditNote:
             except AccountingError as error:
                 raise SalesError(str(error)) from None
             note.journal_entry = entry
+            # Owner's retest (15 Dec 2026): returned goods go back into stock.
+            try:
+                finished.take_back(user, note)
+            except StockError as error:
+                raise SalesError(str(error)) from None
             note.status = St.APPROVED
             note.updated_at = timezone.now()
             note.save(

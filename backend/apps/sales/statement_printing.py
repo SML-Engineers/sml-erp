@@ -67,7 +67,8 @@ def render(st) -> bytes:
             p(money(st.closing), s.right_bold),
         ]
     )
-    widths = [0.12, 0.17, 0.32, 0.13, 0.13, 0.13]
+    # The date column fits "16-Sep-2026" on one line (owner's retest, 15 Dec 2026).
+    widths = [0.14, 0.16, 0.31, 0.13, 0.13, 0.13]
     story.append(
         Table(
             rows,

@@ -293,6 +293,34 @@ def test_over_the_credit_limit_stops_the_sales_order(executive, director):
         CreditHold.objects.filter(pk=hold.pk).delete()
 
 
+def test_over_the_credit_limit_stops_the_delivery_note(executive, director, stores):
+    """Owner's retest (15 Dec 2026): the goods left for a customer over its limit, and only
+    the invoice was stopped. The delivery note is stopped now too."""
+    customer = customers.create_customer(executive, {"name": "Abans PLC"}, confirmed=True)
+    order = orders.confirm(executive, order_for(executive, director, customer))
+    Customer.objects.filter(pk=customer.pk).update(credit_limit=D("100000.00"))
+    with pytest.raises(SalesError, match="over its credit limit of LKR 100,000.00"):
+        base.deliver(stores, order, "50")
+    hold = CreditHold.objects.get()
+    assert (hold.document_type, hold.amount_lkr) == ("delivery_note", order.total_lkr)
+    assert receivables.link(hold) == f"/delivery-notes/{hold.document_id}"
+    note = order.deliveries.get()
+    assert note.status == "draft"  # nothing left the store
+    receivables.allow(director, hold, "Paid by cheque at the gate")
+    from apps.sales import deliveries
+
+    assert deliveries.issue(stores, note).status == "issued"
+
+
+def test_goods_delivered_but_not_invoiced_count_towards_the_limit(executive, director, stores):
+    customer = customers.create_customer(executive, {"name": "Abans PLC"}, confirmed=True)
+    order = orders.confirm(executive, order_for(executive, director, customer))
+    Customer.objects.filter(pk=customer.pk).update(credit_limit=D("120000.00"))
+    base.deliver(stores, order, "30")  # 83,692.46: within the limit
+    with pytest.raises(SalesError, match=r"83,692\.46 delivered but not yet invoiced"):
+        base.deliver(stores, order, "20")
+
+
 def test_within_the_limit_nothing_is_stopped(executive, director):
     customer = customers.create_customer(executive, {"name": "Abans PLC"}, confirmed=True)
     Customer.objects.filter(pk=customer.pk).update(credit_limit=D("500000.00"))

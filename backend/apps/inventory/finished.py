@@ -13,7 +13,7 @@
   reverses the journal.
 """
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from apps.accounting import journal
 from apps.accounting.services import AccountingError
@@ -170,5 +170,91 @@ def undeliver(user, note, reason: str) -> None:
             quantity=-m.quantity,
             value=-m.value,
             journal_entry=reversal,
+            created_by=user,
+        )
+
+
+def take_back(user, credit_note) -> None:
+    """Goods returned on an approved credit note come back into the main store of the order's
+    division, at the cost they left at, and that cost comes off cost of sales (owner's
+    retest, 15 Dec 2026). Lines without a part from stock move nothing."""
+    if credit_note.kind != "return":
+        return
+    lines = [
+        x
+        for x in credit_note.lines.select_related(
+            "invoice_line__delivery_line__item", "invoice_line__delivery_line__note"
+        )
+        if x.quantity > 0 and x.invoice_line.delivery_line.item_id
+    ]
+    if not lines:
+        return
+    division = credit_note.division
+    store = Store.objects.filter(division=division, kind=Store.Kind.MAIN, is_active=True).first()
+    if store is None:
+        raise StockError(f"Division {division.code} has no main store for finished parts.")
+    plan = []  # (item, lot, quantity, value)
+    for x in lines:
+        delivered = x.invoice_line.delivery_line
+        item = delivered.item
+        value = ZERO
+        if delivered.cost and delivered.quantity:
+            value = (delivered.cost * x.quantity / delivered.quantity).quantize(
+                Decimal("0.01"), ROUND_HALF_UP
+            )
+        out = (
+            StockMovement.objects.filter(
+                kind=K.DELIVERED, item=item, journal_entry=delivered.note.cost_entry
+            )
+            .order_by("-id")
+            .first()
+            if delivered.note.cost_entry_id
+            else None
+        )
+        lot = out.lot_no if out else f"RET-{credit_note.number}"[:40]
+        plan.append((item, lot, x.quantity, value))
+    total = sum((v for *_, v in plan), ZERO)
+    entry = None
+    if total:
+        rows = [
+            journal.Line(
+                account=issues.system_account("finished_goods_sold", "Cost of finished goods sold"),
+                credit=total,
+                division=division,
+                description=f"{credit_note.number} {credit_note.customer.name}",
+            )
+        ]
+        for item, _, _, value in plan:
+            if value:
+                rows.append(
+                    journal.Line(
+                        account=issues.inventory_account(item),
+                        debit=value,
+                        division=division,
+                        description=f"{credit_note.number} {item.code} {item.name}",
+                    )
+                )
+        try:
+            entry = journal.post(
+                user,
+                entry_date=credit_note.credit_date,
+                narration=f"Goods returned by the customer: credit note {credit_note.number}",
+                lines=rows,
+                source_type="credit_note_return",
+                source_id=credit_note.number,
+            )
+        except AccountingError as error:
+            raise StockError(str(error)) from None
+    for item, lot, quantity, value in plan:
+        StockMovement.objects.create(
+            item=item,
+            store=store,
+            division=store.division,
+            lot_no=lot,
+            kind=K.CUSTOMER_RETURN,
+            movement_date=credit_note.credit_date,
+            quantity=quantity,
+            value=value,
+            journal_entry=entry if value else None,
             created_by=user,
         )

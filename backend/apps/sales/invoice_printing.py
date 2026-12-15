@@ -199,7 +199,8 @@ def _standard(invoice: TaxInvoice, *, compress: bool = True) -> bytes:
         Spacer(1, 4 * mm),
     ]
 
-    widths = [0.13, 0.37, 0.13, 0.13, 0.09, 0.15]
+    # PO No wide enough for "LTM/PO/3310" on one line (owner's retest, 15 Dec 2026).
+    widths = [0.13, 0.33, 0.17, 0.13, 0.09, 0.15]
     rows = [
         [
             p("Product Code", s.head),

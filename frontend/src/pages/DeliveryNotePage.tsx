@@ -229,7 +229,7 @@ function ReadOnly({ note }: { note: DNDetail }) {
         <dd>{note.delivery_address || "–"}</dd>
         {note.issued_by && (
           <>
-            <dt>{t("dn.issuedBy")}</dt>
+            <dt>{t("dn.issuedByLabel")}</dt>
             <dd>{note.issued_by}</dd>
           </>
         )}
@@ -311,11 +311,14 @@ function Actions({ note }: { note: DNDetail }) {
 
   return (
     <section className="panel" aria-label={t("dn.actions")}>
-      <p>
-        <a className="button-link secondary" href={deliveryPdfUrl(note.id)} target="_blank" rel="noreferrer">
-          {note.status === "draft" ? t("dn.printDraft") : t("dn.print")}
-        </a>
-      </p>
+      {/* Retest Round 2: a cancelled note is not given to the customer to sign. */}
+      {note.status !== "cancelled" && (
+        <p>
+          <a className="button-link secondary" href={deliveryPdfUrl(note.id)} target="_blank" rel="noreferrer">
+            {note.status === "draft" ? t("dn.printDraft") : t("dn.print")}
+          </a>
+        </p>
+      )}
       {note.can_edit && (
         <p>
           <button type="button" disabled={act.isPending} onClick={() => void sure(t("confirm.issueDeliveryNote", about), t("dn.issue"), () => act.mutate(() => issueDeliveryNote(note.id)))}>

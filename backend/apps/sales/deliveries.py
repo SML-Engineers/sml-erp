@@ -282,9 +282,47 @@ def delete(user: User, note: DeliveryNote) -> None:
         note.delete()
 
 
+def value_lkr(lines) -> Decimal:
+    """What delivery note lines are worth to the customer in LKR: each its share of the order
+    line's total (after discount, with tax), at the order's exchange rate."""
+    total = Decimal("0")
+    for x in lines:
+        ol = x.order_line
+        if ol.quantity > 0:
+            total += ol.total * x.quantity / ol.quantity * ol.order.exchange_rate
+    return total.quantize(Decimal("0.01"))
+
+
+def not_invoiced_lkr(customer, *, besides: DeliveryNote) -> Decimal:
+    """Goods delivered to the customer that are not yet on an issued invoice."""
+    lines = (
+        DeliveryNoteLine.objects.filter(
+            note__order__customer=customer, note__status__in=(St.ISSUED, St.RECEIVED)
+        )
+        .exclude(note=besides)
+        .exclude(invoice_line__invoice__status="issued")
+        .select_related("order_line__order")
+    )
+    return value_lkr(lines)
+
+
 def issue(user: User, note: DeliveryNote) -> DeliveryNote:
+    """The goods leave. A customer over its credit limit or with overdue invoices is stopped
+    until the Director allows this delivery note (owner's retest, 15 Dec 2026)."""
+    from . import receivables
+
+    try:
+        return _issue(user, note)
+    except receivables.CreditBlocked as blocked:
+        receivables.hold(user, blocked)
+        raise SalesError(str(blocked)) from None
+
+
+def _issue(user: User, note: DeliveryNote) -> DeliveryNote:
     """The goods leave: the order's quantities are checked again (another note may have been
     issued since the draft was made), and the order moves on."""
+    from . import receivables
+
     with audit_context("delivery_note_issued"), transaction.atomic():
         note = DeliveryNote.objects.select_for_update().get(pk=note.pk)
         if not can_edit(user, note):
@@ -302,6 +340,15 @@ def issue(user: User, note: DeliveryNote) -> DeliveryNote:
                 )
         if not note.lines.exists():
             raise SalesError("The delivery note has no lines.")
+        receivables.require(
+            user,
+            kind="delivery_note",
+            document_id=note.pk,
+            label=f"Delivery note {note.number}",
+            customer=order.customer,
+            amount_lkr=value_lkr(note.lines.select_related("order_line__order")),
+            also_lkr=not_invoiced_lkr(order.customer, besides=note),
+        )
         try:
             finished.deliver(user, note)  # P3-16: the parts leave stock, at cost of sales
         except StockError as error:

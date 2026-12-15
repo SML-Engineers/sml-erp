@@ -312,9 +312,10 @@ def exposure(customer: Customer, today: date | None = None) -> Exposure:
     return Exposure(open_total, advances_held(customer), overdue, count, oldest)
 
 
-def check(customer: Customer, amount_lkr: Decimal, today: date | None = None):
+def check(customer: Customer, amount_lkr: Decimal, today: date | None = None, also_lkr=ZERO):
     """Why a new document of `amount_lkr` for the customer would be stopped (empty: it is
-    not), with the figures."""
+    not), with the figures. `also_lkr` is owed on top, not yet invoiced: for a delivery note,
+    the goods already delivered but not on an issued invoice (owner's retest, 15 Dec 2026)."""
     figures = exposure(customer, today)
     reasons = []
     if figures.overdue_lkr > 0:
@@ -324,11 +325,14 @@ def check(customer: Customer, amount_lkr: Decimal, today: date | None = None):
             f"(LKR {figures.overdue_lkr:,.2f}, the oldest {figures.oldest_days} days past due)."
         )
     limit = customer.credit_limit
-    total = figures.owed + amount_lkr
+    total = figures.owed + also_lkr + amount_lkr
     if limit is not None and total > limit:
+        besides = (
+            f" (with LKR {also_lkr:,.2f} delivered but not yet invoiced)" if also_lkr > 0 else ""
+        )
         reasons.append(
-            f"With this document {customer.name} would owe LKR {total:,.2f}, over its credit "
-            f"limit of LKR {limit:,.2f}."
+            f"With this document {customer.name} would owe LKR {total:,.2f}{besides}, over its "
+            f"credit limit of LKR {limit:,.2f}."
         )
     return reasons, figures
 
@@ -336,7 +340,10 @@ def check(customer: Customer, amount_lkr: Decimal, today: date | None = None):
 class CreditBlocked(SalesError):
     """A document stopped by credit control; credit.hold() records it for the Director."""
 
-    def __init__(self, *, kind, document_id, label, customer, amount_lkr, figures, reasons):
+    def __init__(
+        self, *, kind, document_id, label, customer, amount_lkr, figures, reasons, also_lkr=ZERO
+    ):
+        self.also_lkr = also_lkr
         self.kind = kind
         self.document_id = document_id
         self.label = label
@@ -352,12 +359,19 @@ class CreditBlocked(SalesError):
 
 
 def require(
-    user: User, *, kind: str, document_id: int, label: str, customer: Customer, amount_lkr
+    user: User,
+    *,
+    kind: str,
+    document_id: int,
+    label: str,
+    customer: Customer,
+    amount_lkr,
+    also_lkr=ZERO,
 ) -> None:
     """Raise CreditBlocked unless the customer is within its credit, or the Director has
     allowed this document for at least this amount. Called inside the document's saving
     transaction, before anything is saved."""
-    reasons, figures = check(customer, amount_lkr)
+    reasons, figures = check(customer, amount_lkr, also_lkr=also_lkr)
     if not reasons:
         return
     if CreditHold.objects.filter(
@@ -375,6 +389,7 @@ def require(
         amount_lkr=amount_lkr,
         figures=figures,
         reasons=reasons,
+        also_lkr=also_lkr,
     )
 
 
@@ -385,6 +400,8 @@ def allowers() -> list[User]:
 def link(hold: CreditHold) -> str:
     if hold.document_type == CreditHold.Kind.SALES_ORDER:
         return f"/sales-orders/{hold.document_id}"
+    if hold.document_type == CreditHold.Kind.DELIVERY_NOTE:
+        return f"/delivery-notes/{hold.document_id}"
     return f"/tax-invoices/{hold.document_id}"
 
 
@@ -394,7 +411,7 @@ def hold(user: User, blocked: CreditBlocked) -> CreditHold:
     values = {
         "document_label": blocked.label[:100],
         "amount_lkr": blocked.amount_lkr,
-        "exposure_lkr": blocked.figures.owed + blocked.amount_lkr,
+        "exposure_lkr": blocked.figures.owed + blocked.also_lkr + blocked.amount_lkr,
         "credit_limit": blocked.customer.credit_limit,
         "overdue_lkr": blocked.figures.overdue_lkr,
         "reasons": "\n".join(blocked.reasons),

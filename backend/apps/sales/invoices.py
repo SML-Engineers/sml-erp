@@ -292,7 +292,7 @@ def create(user: User, order: SalesOrder, notes: list[DeliveryNote] | None = Non
             raise SalesError("The order has no delivered quantities waiting to be invoiced.")
         waiting = DeliveryNoteLine.objects.filter(
             note__order=order, note__status__in=DELIVERED, invoice_line__isnull=True
-        ).select_related("note", "order_line__tax_code")
+        ).select_related("note", "order_line__tax_code", "item")
         if notes:
             waiting = waiting.filter(note__in=[n.pk for n in notes])
         rows = list(waiting.order_by("note__delivery_date", "note__number", "order_line__line_no"))
@@ -322,7 +322,9 @@ def create(user: User, order: SalesOrder, notes: list[DeliveryNote] | None = Non
                 invoice=invoice,
                 line_no=n,
                 delivery_line=row,
-                product_code=ol.drawing_no,
+                # The customer's drawing number; without one, the part delivered from stock
+                # (owner's retest, 15 Dec 2026: the column was empty).
+                product_code=ol.drawing_no or (row.item.code if row.item_id else ""),
                 description=ol.description,
                 po_no=order.customer_po,
                 unit=ol.unit,

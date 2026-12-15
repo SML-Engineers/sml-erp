@@ -1373,14 +1373,15 @@ class AdvanceSetOff(models.Model):
 
 
 class CreditHold(models.Model):
-    """A sales order or tax invoice stopped because its customer is over the credit limit or
-    has overdue invoices (owner, 3 Nov 2026: block). It waits until the Director allows that
-    one document, with a note. Allowed holds never change and no hold is deleted (database
-    guard), so every release is on record."""
+    """A sales order, delivery note or tax invoice stopped because its customer is over the
+    credit limit or has overdue invoices (owner, 3 Nov 2026: block). It waits until the
+    Director allows that one document, with a note. Allowed holds never change and no hold
+    is deleted (database guard), so every release is on record."""
 
     class Kind(models.TextChoices):
         SALES_ORDER = "sales_order", "Sales order"
         TAX_INVOICE = "tax_invoice", "Tax invoice"
+        DELIVERY_NOTE = "delivery_note", "Delivery note"  # owner's retest, 15 Dec 2026
 
     class Status(models.TextChoices):
         WAITING = "waiting", "Waiting for the Director"

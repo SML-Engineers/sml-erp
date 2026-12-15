@@ -223,3 +223,99 @@ def test_a_line_without_a_stock_part_moves_nothing(executive, ordered):  # noqa:
     deliveries.issue(executive, note)
     note.refresh_from_db()
     assert note.cost_entry is None and not StockMovement.objects.filter(kind="delivered").exists()
+
+
+def _five_shafts_invoiced(executive, accountant, ordered):  # noqa: F811
+    """5 SH-100 delivered from stock (100.00 each) and on a draft invoice."""
+    from apps.sales import invoices
+
+    order_line = ordered.lines.get()
+    shafts = Item.objects.get(code="SH-100")
+    finished = Account.objects.get(system_role="finished_goods")
+    Item.objects.filter(pk=shafts.pk).update(inventory_account=finished)
+    store = Store.objects.get(code="IM-MAIN")
+    StockMovement.objects.create(
+        item=shafts,
+        store=store,
+        division=store.division,
+        lot_no="A",
+        kind="opening",
+        movement_date=TODAY,
+        quantity=D("5"),
+        value=D("500.00"),
+        created_by=accountant,
+    )
+    note = deliveries.create(
+        executive, ordered, lines=[deliveries.LineInput(order_line, "5", shafts)]
+    )
+    deliveries.issue(executive, note)
+    return invoices.create(executive, ordered)
+
+
+def test_the_invoice_shows_the_part_delivered_as_its_product_code(
+    executive,  # noqa: F811
+    shaft,  # noqa: F811
+    accountant,  # noqa: F811
+    ordered,  # noqa: F811
+):  # noqa: F811
+    """Owner's retest (15 Dec 2026): the Product code column was empty. The customer's
+    drawing number comes first; without one, the part delivered from stock."""
+    assert ordered.lines.get().drawing_no == ""  # the customer gave no drawing number
+    invoice = _five_shafts_invoiced(executive, accountant, ordered)
+    assert invoice.lines.get().product_code == "SH-100"
+
+
+def test_goods_returned_on_a_credit_note_go_back_into_stock(
+    executive,  # noqa: F811
+    shaft,  # noqa: F811
+    accountant,  # noqa: F811
+    director,  # noqa: F811
+    ordered,  # noqa: F811
+):  # noqa: F811
+    """Owner's retest (15 Dec 2026): 2 of the 5 shafts come back, at the 100.00 each they
+    left at; a price correction moves nothing."""
+    from apps.core.models import Company, Division
+    from apps.sales import credit_notes, invoices
+    from apps.sales.credit_notes import LineInput
+
+    Company.objects.filter(pk=1).update(tin="134567890")
+    Division.objects.filter(code="IM").update(tax_invoice_code="M1")
+    shafts_invoiced = invoices.issue(
+        accountant, _five_shafts_invoiced(executive, accountant, ordered)
+    )
+    line = shafts_invoiced.lines.get()
+    price = credit_notes.create(
+        executive,
+        shafts_invoiced,
+        lines=[LineInput(line, "1.00")],
+        kind="price",
+        reason="Discount",
+    )
+    credit_notes.approve(director, credit_notes.submit(executive, price))
+    assert not StockMovement.objects.filter(kind="cust_ret").exists()
+    returned = credit_notes.create(
+        executive,
+        shafts_invoiced,
+        lines=[LineInput(line, "4.70", "2")],
+        kind="return",
+        reason="Thread damaged",
+    )
+    returned = credit_notes.approve(director, credit_notes.submit(executive, returned))
+    back = StockMovement.objects.get(kind="cust_ret")
+    assert (back.item.code, back.store.code, back.quantity, back.value) == (
+        "SH-100",
+        "IM-MAIN",
+        D("2"),
+        D("200.00"),
+    )
+    lines = sorted(
+        (x.account.system_role, x.debit, x.credit) for x in back.journal_entry.lines.all()
+    )
+    assert lines == [
+        ("finished_goods", D("200.00"), D("0")),
+        ("finished_goods_sold", D("0"), D("200.00")),
+    ]
+    on_hand = StockMovement.objects.filter(item=back.item, store=back.store).aggregate(
+        q=Sum("quantity")
+    )["q"]
+    assert on_hand == D("2")

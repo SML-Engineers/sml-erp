@@ -208,7 +208,7 @@ def contents(invoice: TaxInvoice, widths: dict[str, float]) -> dict:
         return [
             Table(
                 rows,
-                colWidths=[width * w for w in (0.13, 0.37, 0.13, 0.13, 0.09, 0.15)],
+                colWidths=[width * w for w in (0.13, 0.33, 0.17, 0.13, 0.09, 0.15)],
                 repeatRows=1,
                 style=[
                     ("BOX", (0, 0), (-1, -1), 0.8, GRID),

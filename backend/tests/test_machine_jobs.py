@@ -99,6 +99,17 @@ def test_moulding_by_order_and_shot_counter(clock, leader, press, released):  # 
         machine_jobs.finish(leader, started.pk, {"end_counter": "900"})
     done = machine_jobs.finish(leader, started.pk, {"end_counter": "1600"})
     assert done.end_counter == 1600 and machine_jobs.minutes(done) == 60
+    # Retest round 3: the next job cannot start below the last reading, which is offered.
+    assert next(
+        m for m in machine_jobs.board(leader)["machines"] if m["code"] == "IMM-250"
+    )["last_counter"] == 1600
+    with pytest.raises(MachineJobError, match="below the last reading 1600 on IMM-250"):
+        machine_jobs.start(
+            leader, {"machine": "IMM-250", "order": released.number, "start_counter": "100"}
+        )
+    machine_jobs.start(
+        leader, {"machine": "IMM-250", "order": released.number, "start_counter": "1600"}
+    )
 
 
 def test_one_running_job_per_machine_unless_the_manager_allows_a_second(

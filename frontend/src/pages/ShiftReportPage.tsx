@@ -274,7 +274,9 @@ function Report({ id, onBack }: { id: number; onBack: () => void }) {
       </p>
       {edit && <p className="muted small">{t("shiftReport.closes", { at: formatDateTime(r.closes_at) })}</p>}
       {r.return_reason && r.status === "returned" && <p className="notice">{t("shiftReport.returned", { reason: r.return_reason })}</p>}
-      {r.approved_by && r.status === "approved" && <p className="notice">{t("shiftReport.approvedBy", { name: r.approved_by })}</p>}
+      {r.approved_by && r.status === "approved" && (
+        <p className="notice">{t(r.section_type === "machining" ? "shiftReport.approvedByWorkshop" : "shiftReport.approvedBy", { name: r.approved_by })}</p>
+      )}
       {edit && <FromMachineTime lines={o.machine_time ?? []} values={v} onAdd={put} />}
       {r.section_type === "machining" && (
         <JobCards report={r} rows={v.operations} edit={edit} fresh={values === null} onChange={(operations) => put({ operations })} />

@@ -569,7 +569,19 @@ function EditLines({ job, onSaved }: { job: JobOrder; onSaved: (j: JobOrder) => 
     },
   });
   const edit = (rows: Row[], set: (r: Row[]) => void, i: number, f: string, v: string) =>
-    set(rows.map((r, n) => (n === i ? { ...r, [f]: v } : r)));
+    set(rows.map((r, n) => (n === i ? { ...r, [f]: v, ...(f === "section" ? { machine: "" } : {}) } : r)));
+  // Retest round 3: sections, machines (of the line's section), material types and suppliers
+  // are chosen from lists, not typed as codes.
+  const choices = job.choices;
+  const pick = (f: string, r: Row): { value: string; label: string }[] | null => {
+    if (!choices) return null;
+    if (f === "section") return choices.sections.map((x) => ({ value: x.code, label: `${x.code} ${x.name}` }));
+    if (f === "machine")
+      return (choices.sections.find((x) => x.code === r.section)?.machines ?? []).map((m) => ({ value: m.code, label: `${m.code} ${m.name}` }));
+    if (f === "line_type") return choices.line_types;
+    if (f === "supplier") return choices.suppliers.map((x) => ({ value: x.code, label: `${x.code} ${x.name}` }));
+    return null;
+  };
   const send = () =>
     save.mutate({
       quantity,
@@ -593,15 +605,28 @@ function EditLines({ job, onSaved }: { job: JobOrder; onSaved: (j: JobOrder) => 
           <tbody>
             {rows.map((r, i) => (
               <tr key={i}>
-                {fields.map((f) => (
-                  <td key={f}>
-                    <input
-                      aria-label={`${t(`job.fields.${f}`)} ${i + 1}`}
-                      value={r[f] ?? ""}
-                      onChange={(e) => edit(rows, set, i, f, e.target.value)}
-                    />
-                  </td>
-                ))}
+                {fields.map((f) => {
+                  const label = `${t(`job.fields.${f}`)} ${i + 1}`;
+                  const options = pick(f, r);
+                  return (
+                    <td key={f}>
+                      {options ? (
+                        <select aria-label={label} value={r[f] ?? ""} onChange={(e) => edit(rows, set, i, f, e.target.value)}>
+                          <option value="">{t("job.choose")}</option>
+                          {/* A code typed before, or from a copied routing, stays choosable. */}
+                          {r[f] && !options.some((o) => o.value === r[f]) && <option value={r[f]}>{r[f]}</option>}
+                          {options.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input aria-label={label} value={r[f] ?? ""} onChange={(e) => edit(rows, set, i, f, e.target.value)} />
+                      )}
+                    </td>
+                  );
+                })}
                 <td>
                   <button type="button" className="secondary small" onClick={() => set(rows.filter((_, n) => n !== i))}>
                     {t("job.remove")}

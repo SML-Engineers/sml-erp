@@ -3321,7 +3321,7 @@
     "transferNotes": "සටහන් (අත්‍යවශ්‍ය නැත)",
     "transferRoute": "{{kind}}: {{from}} සිට {{to}} දක්වා",
     "transferred": "{{date}} දින මාරු කළා: ජර්නලය {{journal}}",
-    "typesHelp": "වර්ග: raw, bought, sub_assembly, packing, masterbatch. කෑල්ලකට ප්‍රමාණයට අපතේ යාමේ ඉඩ ඇතුළත් වේ.",
+    "typesHelp": "කෑල්ලකට ප්‍රමාණයට අපතේ යාමේ ඉඩ ඇතුළත් වේ.",
     "unit": "ඒකකය",
     "waiting": "ඔබ බලාපොරොත්තුවෙන් ඇති තවත් නිකුත් කිරීමේ ඉල්ලීම්",
     "what": "කොටස හෝ වැඩ",

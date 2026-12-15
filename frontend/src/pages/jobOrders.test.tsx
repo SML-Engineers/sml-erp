@@ -100,6 +100,7 @@ const job: JobOrder = {
   can_release: false,
   can_complete: true,
   in_work: "0",
+  choices: null,
   can_close: false,
   can_cancel: true,
   can_issue: true,
@@ -219,6 +220,14 @@ test("the Planner makes a mould repair job and changes its operations while a dr
     can_ask_more: false,
     progress: [],
     can_print_cards: false,
+    choices: {
+      sections: [
+        { code: "M-BSW", name: "Manual Bandsaw", machines: [{ code: "M-BSW-01", name: "Bandsaw 1" }] },
+        { code: "M-LAT", name: "Manual Lathe", machines: [{ code: "M-LAT-01", name: "Lathe 1" }] },
+      ],
+      line_types: [{ value: "raw", label: "Raw material" }],
+      suppliers: [],
+    },
   };
   const calls = mockApi({
     "GET /api/v1/job-orders/waiting/": { body: { results: [] } },
@@ -245,11 +254,15 @@ test("the Planner makes a mould repair job and changes its operations while a dr
   fireEvent.click(within(panel).getAllByRole("button", { name: "Add a line" })[0]);
   fireEvent.change(within(panel).getByLabelText("Operation 1"), { target: { value: "Weld and polish" } });
   fireEvent.change(within(panel).getByLabelText("Section 1"), { target: { value: "M-LAT" } });
+  // Retest round 3: the machines offered are the chosen section's.
+  const machine = within(panel).getByLabelText("Machine 1");
+  expect(within(machine).getAllByRole("option").map((o) => o.textContent)).toEqual(["Choose…", "M-LAT-01 Lathe 1"]);
+  fireEvent.change(machine, { target: { value: "M-LAT-01" } });
   fireEvent.click(within(panel).getByRole("button", { name: "Save changes" }));
   await waitFor(() =>
     expect(calls).toHaveBeenCalledWith(
       "/api/v1/job-orders/7/",
-      expect.objectContaining({ method: "PATCH", body: expect.stringContaining('"name":"Weld and polish","section":"M-LAT"') }),
+      expect.objectContaining({ method: "PATCH", body: expect.stringContaining('"name":"Weld and polish","section":"M-LAT","machine":"M-LAT-01"') }),
     ),
   );
 });

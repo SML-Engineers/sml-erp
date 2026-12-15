@@ -5167,7 +5167,8 @@
     "mtBy": "by {{name}}",
     "mtAdd": "Add",
     "mtAddAll": "Add all {{n}}",
-    "mtRejected": "Team Leader: {{n}} rejected, give the reasons"
+    "mtRejected": "Team Leader: {{n}} rejected, give the reasons",
+    "approvedByWorkshop": "Approved by {{name}}: the jobs' progress and costs have been updated."
   },
   "mouldMaint": {
     "title": "Mould maintenance",
@@ -5284,7 +5285,7 @@
     "remove": "Remove",
     "addLine": "Add a line",
     "change": "Change the job",
-    "typesHelp": "Types: raw, bought, sub_assembly, packing, masterbatch. The quantity per piece includes the scrap allowance.",
+    "typesHelp": "The quantity per piece includes the scrap allowance.",
     "saveChanges": "Save changes",
     "copyAgain": "Copy the routing and BOM again",
     "issue": "Issue material",

@@ -37,7 +37,7 @@ from apps.core.numbering import NumberSeriesError, allocate
 from apps.inventory import issues
 from apps.inventory.models import Item, StockIssue, StockIssueLine, StockMovement, Store
 from apps.inventory.stock import StockError
-from apps.masters.models import Section, Supplier
+from apps.masters.models import Machine, Section, Supplier
 from apps.sales.models import SalesOrderLine
 
 from . import (
@@ -888,6 +888,35 @@ def _excess(job: JobOrder, user: User) -> list[dict]:
     return out
 
 
+def _choices(job: JobOrder) -> dict:
+    """The sections of the job's division with their machines (not retired), the material
+    types and the suppliers, for the draft's operation and material lines."""
+    sections = (
+        Section.objects.filter(division=job.division, is_active=True)
+        .prefetch_related("machines")
+        .order_by("code")
+    )
+    return {
+        "sections": [
+            {
+                "code": sec.code,
+                "name": sec.name,
+                "machines": [
+                    {"code": m.code, "name": m.name}
+                    for m in sorted(sec.machines.all(), key=lambda m: m.code)
+                    if m.status != Machine.Status.RETIRED
+                ],
+            }
+            for sec in sections
+        ],
+        "line_types": [{"value": v, "label": x} for v, x in T.choices if v != T.SUBCONTRACT],
+        "suppliers": [
+            {"code": x.code, "name": x.name}
+            for x in Supplier.objects.filter(is_active=True).order_by("name")[:500]
+        ],
+    }
+
+
 def payload(job: JobOrder, user: User) -> dict:
     planner = can_plan(user)
     stores = can_issue(user)
@@ -955,6 +984,8 @@ def payload(job: JobOrder, user: User) -> dict:
         "released_by": job.released_by.full_name if job.released_by_id else "",
         "released_at": job.released_at,
         "can_edit": planner and job.status == St.DRAFT,
+        # Retest round 3: pick lists for a draft's lines instead of typed codes.
+        "choices": _choices(job) if planner and job.status == St.DRAFT else None,
         "can_release": planner and job.status == St.DRAFT,
         "can_complete": planner and job.status == St.RELEASED,
         # Retest round 3: pieces still in work when a sales-order job is completed need a reason.

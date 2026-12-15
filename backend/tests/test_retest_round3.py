@@ -145,3 +145,22 @@ def test_a_job_for_a_sales_line_takes_the_lines_part(
         },
     )
     assert job.item.code == "SH-100"
+
+
+def test_a_drafts_lines_offer_sections_machines_and_types(planner, shaft):  # noqa: F811
+    """Retest round 3: section, machine and material type were typed codes ("raw")."""
+    job = jobs.create(
+        planner,
+        {
+            "purpose": "tools",
+            "division": "WS",
+            "description": "Drill jig",
+            "quantity": "1",
+            "due_date": (TODAY + timedelta(days=5)).isoformat(),
+        },
+    )
+    choices = jobs.payload(job, planner)["choices"]
+    lathe = next(s for s in choices["sections"] if s["code"] == "M-LAT")
+    assert {"code": "M-LAT-01", "name": "Lathe 1"} in lathe["machines"]
+    assert not any(s["code"].startswith("IM") for s in choices["sections"])
+    assert {"value": "raw", "label": "Raw material"} in choices["line_types"]

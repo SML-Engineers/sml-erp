@@ -424,3 +424,34 @@ def test_machine_hours_show_only_your_own_sections(clock, leader, job):  # noqa:
     assert as_user(other).get(url).json()["jobs"] == []
     # Someone without machine time is refused.
     assert as_user(person("c4@sml.lk", "clerk", divisions=["WS"])).get(url).status_code == 403
+
+
+def test_a_run_typed_over_machine_time_is_refused(
+    clock,  # noqa: F811
+    leader,
+    mould_supervisor,
+    press,
+    released,
+):
+    """Machine time fills the shift report: the same hours are never entered twice."""
+    from apps.production import shift_reports
+    from apps.production.shift_reports import ShiftReportError
+
+    clock["now"] = at(8)
+    started = machine_jobs.start(
+        leader, {"machine": "IMM-250", "order": released.number, "start_counter": "1000"}
+    )
+    clock["now"] = at(10)
+    machine_jobs.finish(leader, started.pk, {"end_counter": "1500"})
+    report = shift_reports.open_report(
+        mould_supervisor, {"section": "IM-MLD", "shift": "G", "day": at(8).date().isoformat()}
+    )
+    typed = {"machine": "IMM-250", "order": released.pk, "start_time": "09:00"}
+    typed |= {"end_time": "11:00", "start_counter": "1200", "end_counter": "1900"}
+    with pytest.raises(ShiftReportError, match="overlap Machine time on IMM-250"):
+        shift_reports.save(mould_supervisor, report, {"runs": [typed]})
+    assert not report.runs.exists()
+    # After the machine time job, the press can still be entered by hand.
+    later = typed | {"start_time": "10:30", "start_counter": "1500"}
+    shift_reports.save(mould_supervisor, report, {"runs": [later]})
+    assert report.runs.count() == 1

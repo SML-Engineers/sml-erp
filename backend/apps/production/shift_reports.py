@@ -414,6 +414,20 @@ def _overlaps(rows: list[dict], kind: str, other) -> None:
                 )
 
 
+def _typed_over_machine_time(rows: list[dict]) -> None:
+    """Machine time fills the shift report: a line typed by hand may not cover hours a
+    machine already has in Machine time, or the same hours would be counted twice."""
+    for x in rows:
+        if x.get("machine_job") is not None:
+            continue
+        job = machine_jobs.clash(x["machine"], x["started_at"], x["ended_at"])
+        if job is not None:
+            raise ShiftReportError(
+                f"The times of {x['label']} overlap Machine time on {x['machine'].code} "
+                f"(from {_clock(job.started_at)}): add that line from Machine time instead."
+            )
+
+
 def _counters(report: ShiftReport, runs: list[dict]) -> None:
     """A machine's shot counter never goes down from one run to the next."""
     by_machine = defaultdict(list)
@@ -524,6 +538,7 @@ def save(user: User, report: ShiftReport, values: dict) -> ShiftReport:
         _overlaps(runs, "a run", others)
         stops = DowntimeEntry.objects.exclude(report=report).select_related("report__shift")
         _overlaps(downtime, "downtime", stops)
+        _typed_over_machine_time(runs + work)
         _counters(report, runs)
         materials = _materials(values, look)
         manpower = _manpower(values, look)

@@ -578,6 +578,14 @@ def check_link(report, machine, value, started_at, ended_at) -> MachineJob | Non
     return found.first()
 
 
+def clash(machine, started_at, ended_at) -> MachineJob | None:
+    """A Machine time job on this machine during these times, if any."""
+    found = MachineJob.objects.filter(machine=machine, started_at__lt=ended_at).filter(
+        Q(ended_at__gt=started_at) | Q(ended_at__isnull=True)
+    )
+    return found.order_by("started_at").first()
+
+
 # --- The Dashboard: machines now (P3-24 d) -------------------------------------------------
 
 

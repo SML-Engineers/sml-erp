@@ -147,8 +147,11 @@ def _summary(r: PurchaseRequest, people=None) -> dict:
 
 def _detail(r: PurchaseRequest, user) -> dict:
     lines = list(r.lines.select_related("item"))
-    supplier = r.supplier
-    return _summary(r, approvals.people_for(service.DOC, [r.pk])) | {
+    supplier = r.supplier if service.can_choose_supplier(user) else None
+    body = _summary(r, approvals.people_for(service.DOC, [r.pk]))
+    if not service.can_choose_supplier(user):
+        body["supplier"] = None
+    return body | {
         "reason": r.reason,
         "end_reason": r.end_reason,
         "approved_at": r.approved_at,
@@ -177,6 +180,7 @@ def _detail(r: PurchaseRequest, user) -> dict:
             for row in approvals.history(service.DOC, r.pk)
         ],
         "can_edit": service.can_edit(user, r),
+        "can_choose_supplier": service.can_choose_supplier(user),
         "can_approve": service.can_approve(user, r),
         "can_order": service.can_order(user, r),
         "can_cancel": service.can_cancel(user, r),
@@ -242,7 +246,11 @@ class RequestListView(_RaisedRequests):
             rows = rows.filter(pk__in=[s.document_id for s in waiting])
         rows = list(rows[:2000])
         people = approvals.people_for(service.DOC, [r.pk for r in rows])
-        return Response([_summary(r, people) for r in rows])
+        found = [_summary(r, people) for r in rows]
+        if not service.can_choose_supplier(request.user):
+            for row in found:
+                row["supplier"] = None
+        return Response(found)
 
     def post(self, request):
         body = RequestIn(data=request.data)

@@ -22,7 +22,7 @@ export interface StockIssueDoc {
   total_value: string;
   journal_entry: string | null;
   created_by: string;
-  lines: { id: number; item: ItemRef; lot_no: string; quantity: string; unit_cost: string; value: string; returned: string | null }[];
+  lines: { id: number; item: ItemRef; lot_no: string; quantity: string; unit_cost: string; value: string; returned: string | null; deviation?: string }[];
 }
 
 export type AdjustmentStatus = "draft" | "awaiting_approval" | "posted" | "rejected";
@@ -61,8 +61,14 @@ export const stockOpsKey = ["stock-ops"];
 
 export const listIssues = () => apiGet<StockIssueDoc[]>("/stock-issues/");
 export const getLots = (item: number, store: number) =>
-  apiGet<{ unit_cost: string; lots: { lot_no: string; quantity: string }[] }>(`/stock-issues/lots/?item=${item}&store=${store}`);
-export const makeIssue = (input: { store: number; issue_date: string; section: number | null; purpose: string; lines: { item: number; quantity: string; lot_no: string }[] }) =>
+  apiGet<{ unit_cost: string; lots: { lot_no: string; quantity: string; deviation?: string }[] }>(`/stock-issues/lots/?item=${item}&store=${store}`);
+export interface IssueChoices {
+  jobs: { id: number; number: string; description: string }[];
+  sections: { id: number; code: string; name: string }[];
+}
+/** Retest round 4: the released jobs and the sections of a main store's division. */
+export const getIssueChoices = (store: number) => apiGet<IssueChoices>(`/stock-issues/for/?store=${store}`);
+export const makeIssue = (input: { store: number; issue_date: string; section: number | null; job?: number | null; purpose: string; lines: { item: number; quantity: string; lot_no: string }[] }) =>
   apiSend<StockIssueDoc>("POST", "/stock-issues/", input);
 export const returnIssue = (id: number, input: { return_date: string; lines: { line: number; quantity: string }[] }) =>
   apiSend<StockIssueDoc>("POST", `/stock-issues/${id}/return/`, input);

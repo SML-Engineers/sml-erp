@@ -423,7 +423,32 @@ def test_stores_issues_by_lot_within_what_the_job_may_use(planner, storeman, sha
         .get(f"{URL}{job.pk}/lots/?store={Store.objects.get(code='WS-MAIN').pk}&item=EN8-50")
         .json()["results"]
     )
-    assert lots == [{"lot_no": "B", "quantity": "13"}]
+    assert lots == [{"lot_no": "B", "quantity": "13", "deviation": ""}]
+
+
+def test_stores_work_issues_to_a_chosen_job(planner, storeman, shaft):
+    """Retest round 4 (owner): on Stores work the stores person picks the job, and the issue
+    counts against what the job may use, as if made on the job's page."""
+    job = released(planner)
+    client = as_user(storeman)
+    store = Store.objects.get(code="WS-MAIN")
+    choices = client.get(f"/api/v1/stock-issues/for/?store={store.pk}").json()
+    assert job.number in [j["number"] for j in choices["jobs"]]
+    bar = Item.objects.get(code="EN8-50")
+    made = client.post(
+        "/api/v1/stock-issues/",
+        {"store": store.pk, "job": job.pk, "lines": [{"item": bar.pk, "quantity": "10"}]},
+        format="json",
+    )
+    assert made.status_code == 201, made.json()
+    assert JobIssue.objects.get(stock_issue_id=made.json()["id"]).job_id == job.pk
+    assert material(job, "EN8-50", storeman)["issued"] == "10"
+    too_much = client.post(
+        "/api/v1/stock-issues/",
+        {"store": store.pk, "job": job.pk, "lines": [{"item": bar.pk, "quantity": "40"}]},
+        format="json",
+    )
+    assert too_much.status_code == 400 and "may still use" in too_much.json()["detail"]
 
 
 def test_returns_are_credited_to_the_job(planner, storeman, shaft):

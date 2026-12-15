@@ -55,6 +55,8 @@ const order: ProductionOrder = {
       shortage: "34.5",
       customer_supplied: false,
       buy: true,
+      in_drafts: "0",
+      pack: null,
     },
     {
       seq: 30,
@@ -69,6 +71,8 @@ const order: ProductionOrder = {
       shortage: "0",
       customer_supplied: false,
       buy: true,
+      in_drafts: "0",
+      pack: null,
     },
   ],
   short: true,

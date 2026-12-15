@@ -47,8 +47,12 @@ export default function PurchaseRequestPage() {
         {r.from_reorder && ` · ${t("prq.fromReorder")}`}
       </p>
       <dl className="details">
-        <dt>{t("reorder.supplier")}</dt>
-        <dd>{r.supplier?.name ?? "—"}</dd>
+        {r.can_choose_supplier && (
+          <>
+            <dt>{t("reorder.supplier")}</dt>
+            <dd>{r.supplier?.name ?? "—"}</dd>
+          </>
+        )}
         <dt>{t("prq.neededBy")}</dt>
         <dd>{r.needed_by ?? "—"}</dd>
         <dt>{t("prq.reason")}</dt>

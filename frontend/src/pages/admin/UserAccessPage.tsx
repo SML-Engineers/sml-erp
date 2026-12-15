@@ -132,7 +132,10 @@ export default function UserAccessPage({ me }: { me: CurrentUser }) {
                 {overrides.data.map((o) => (
                   <tr key={o.id}>
                     <td>
-                      {o.effect === "grant" ? "+" : "−"} {o.action || `${o.area} · ${o.level}`}
+                      {o.effect === "grant" ? "+" : "−"}{" "}
+                      {o.action
+                        ? (grid.data?.actions.find((a) => a.action === o.action)?.label ?? o.action)
+                        : `${o.area} · ${o.level}`}
                     </td>
                     <td>{o.reason}</td>
                     <td>{o.ends_on ?? "—"}</td>

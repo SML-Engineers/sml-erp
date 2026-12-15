@@ -4,6 +4,8 @@ export interface StockRow {
   item: { id: number; code: string; name: string; unit: string };
   store: { id: number; code: string; kind: "main" | "quarantine" | "rejected"; division: string };
   lot_no: string | null;
+  /** Retest round 4: why the lot was accepted under deviation, or "". */
+  deviation?: string;
   /** Decimals as text. */
   quantity: string;
   /** Null for people who may not see costs (owner, 12 Nov 2026). */

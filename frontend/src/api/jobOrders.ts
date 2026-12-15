@@ -272,7 +272,7 @@ export const changeJob = (id: number, values: JobValues) => apiSend<JobOrder>("P
 export const jobAction = (id: number, action: JobAction, body: JobValues = {}) =>
   apiSend<JobOrder>("POST", `/job-orders/${id}/${action}/`, body);
 export const getJobLots = (id: number, store: number, item: string) =>
-  apiGet<{ results: { lot_no: string; quantity: string }[] }>(`/job-orders/${id}/lots/?store=${store}&item=${encodeURIComponent(item)}`);
+  apiGet<{ results: { lot_no: string; quantity: string; deviation?: string }[] }>(`/job-orders/${id}/lots/?store=${store}&item=${encodeURIComponent(item)}`);
 export const getJobSalesLines = (q: string) => apiGet<{ results: OpenSalesLine[] }>(`/job-orders/sales-lines/?q=${encodeURIComponent(q)}`);
 export const getWaitingExcess = () => apiGet<{ results: WaitingExcess[] }>("/job-orders/waiting/");
 export const decideExcess = (id: number, action: "approve" | "reject", reason: string) =>

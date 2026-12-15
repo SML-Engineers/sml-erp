@@ -1834,3 +1834,20 @@ ul.plain-list li {
     overflow-x: visible;
   }
 }
+
+/* Retest round 4: the bag-by-bag table fits a normal screen, so "Damaged" and "Remove" show
+   without scrolling sideways. Weights are short numbers; the lot box takes what is left. */
+table.packages-table td input,
+table.packages-table td select {
+  min-width: 4.5rem;
+}
+
+table.packages-table td input[inputmode="decimal"] {
+  max-width: 7rem;
+}
+
+table.packages-table th,
+table.packages-table td {
+  padding-left: 6px;
+  padding-right: 6px;
+}

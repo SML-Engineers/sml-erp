@@ -14,6 +14,7 @@ from apps.inventory.adjustments import LineInput
 from apps.inventory.issues import IssueLine
 from apps.inventory.models import StockAdjustment, StockCount, StockIssue, StockMovement, Store
 from apps.inventory.stock import StockError
+from apps.masters.models import Section
 
 from .test_access import as_user, person
 
@@ -84,9 +85,26 @@ def entry_lines(entry):
     )
 
 
+def section():
+    found, _ = Section.objects.get_or_create(
+        code="IM-TOOL",
+        defaults={
+            "name": "Tool room",
+            "division": main().division,
+            "section_type": "support",
+        },
+    )
+    return found
+
+
 def take(user, item, quantity, **extra):
     return issues.issue(
-        user, store=main(), issue_date=TODAY, lines=[IssueLine(item, quantity, **extra)]
+        user,
+        store=main(),
+        issue_date=TODAY,
+        section=section(),
+        purpose="Tool room use",
+        lines=[IssueLine(item, quantity, **extra)],
     )
 
 
@@ -252,12 +270,40 @@ def test_issuing_through_the_api(stores, resin):
         {
             "store": main().pk,
             "issue_date": str(TODAY),
+            "section": section().pk,
+            "purpose": "Trial run",
             "lines": [{"item": resin.pk, "quantity": "5"}],
         },
         format="json",
     )
     assert made.status_code == 201, made.content
     assert made.json()["lines"][0]["lot_no"] == "A"
+    assert made.json()["section"] == "Tool room"
+    choices = client.get(f"/api/v1/stock-issues/for/?store={main().pk}").json()
+    assert "IM-TOOL" in [x["code"] for x in choices["sections"]]
+
+
+def test_an_issue_says_where_the_material_went(stores, resin):
+    # Retest round 4 (owner): "For" was free text, so material never counted against anything.
+    with pytest.raises(StockError, match="Choose the job"):
+        issues.issue(
+            stores, store=main(), issue_date=TODAY, purpose="x", lines=[IssueLine(resin, "1")]
+        )
+    with pytest.raises(StockError, match="Say what the material is for"):
+        issues.issue(
+            stores,
+            store=main(),
+            issue_date=TODAY,
+            section=section(),
+            lines=[IssueLine(resin, "1")],
+        )
+    refused = as_user(stores).post(
+        "/api/v1/stock-issues/",
+        {"store": main().pk, "purpose": "x", "lines": [{"item": resin.pk, "quantity": "1"}]},
+        format="json",
+    )
+    assert refused.status_code == 400
+    assert on_hand(resin)[0] == D("150")
 
 
 def test_every_movement_has_a_name_and_an_issue_shows_where_it_went(stores, resin):
@@ -275,4 +321,4 @@ def test_every_movement_has_a_name_and_an_issue_shows_where_it_went(stores, resi
     rows = as_user(stores).get(f"/api/v1/stock/movements/?item={resin.pk}").json()
     issued = next(r for r in rows if r["kind"] == "issued")
     assert issued["kind_label"] == "Issued from stores"
-    assert issued["issue"] == {"number": made.number, "to": "IM"}
+    assert issued["issue"] == {"number": made.number, "to": "IM · Tool room"}

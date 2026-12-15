@@ -34,6 +34,7 @@ from django.utils import timezone
 from apps.core.access import division_scope, effective_access
 from apps.core.audit import audit_context
 from apps.core.models import User
+from apps.inventory import inspections
 from apps.inventory.models import Item, StockMovement
 from apps.masters.models import Machine, Section, Shift
 from apps.payroll.models import Employee
@@ -698,7 +699,12 @@ def payload(report: ShiftReport, user: User) -> dict:
     except ShiftReportError:
         editable = False
     runs = []
-    for r in report.runs.select_related("machine", "order__item", "mould", "operator", "material"):
+    found = list(
+        report.runs.select_related("machine", "order__item", "mould", "operator", "material")
+    )
+    # Retest round 4 (owner): a batch QC accepted only under deviation is flagged on the run.
+    flagged = inspections.deviation_lots([r.material_lot for r in found])
+    for r in found:
         runs.append(
             {
                 "machine": r.machine.code,
@@ -709,6 +715,7 @@ def payload(report: ShiftReport, user: User) -> dict:
                 "plan_entry": r.plan_entry_id,
                 "machine_job": r.machine_job_id,
                 "material_lot": r.material_lot,
+                "material_deviation": inspections.deviation_note(r.material_lot, flagged),
                 "material": r.material.code if r.material_id else "",
                 "operator": r.operator.number if r.operator_id else "",
                 "start_time": _clock(r.started_at),

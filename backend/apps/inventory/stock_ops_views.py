@@ -12,7 +12,7 @@ from apps.core import approvals
 from apps.core.permissions import AreaAccess
 from apps.masters.models import Section
 
-from . import adjustments, issues
+from . import adjustments, inspections, issues
 from .models import (
     Item,
     StockAdjustment,
@@ -58,6 +58,8 @@ def _store(pk) -> Store | None:
 
 
 def _issue(d: StockIssue) -> dict:
+    lines = list(d.lines.select_related("item"))
+    flagged = inspections.deviation_lots([x.lot_no for x in lines])
     return {
         "id": d.pk,
         "number": d.number,
@@ -82,8 +84,9 @@ def _issue(d: StockIssue) -> dict:
                 "unit_cost": f"{x.unit_cost:.4f}",
                 "value": f"{x.value:.2f}",
                 "returned": _q(issues.returned_already(x)) if d.kind == "issue" else None,
+                "deviation": inspections.deviation_note(x.lot_no, flagged),
             }
-            for x in d.lines.select_related("item")
+            for x in lines
         ],
     }
 
@@ -99,6 +102,8 @@ class IssueListView(_Stores):
 
     def post(self, request):
         data = request.data
+        if data.get("job"):
+            return self._to_job(request, data)
         section = Section.objects.filter(pk=data.get("section") or 0).first()
         lines = [
             issues.IssueLine(
@@ -120,6 +125,60 @@ class IssueListView(_Stores):
         except StockError as error:
             return _error(error)
         return Response(_issue(made), status=status.HTTP_201_CREATED)
+
+    def _to_job(self, request, data):
+        """Retest round 4: material for a job, chosen on Stores work, is issued on the job, so
+        it counts against what the job may use and its cost."""
+        from apps.production import jobs
+
+        job = jobs.visible(request.user).filter(pk=data.get("job") or 0).first()
+        if job is None:
+            return _error(StockError("Choose the job."))
+        rows = []
+        for row in data.get("lines") or []:
+            item = Item.objects.filter(pk=row.get("item") or 0).first()
+            rows.append(
+                {
+                    "item": item.code if item else "",
+                    "quantity": row.get("quantity", ""),
+                    "lot_no": str(row.get("lot_no") or ""),
+                }
+            )
+        try:
+            made = jobs.issue(
+                request.user,
+                job,
+                {"store": data.get("store"), "issue_date": data.get("issue_date"), "lines": rows},
+            )
+        except jobs.JobError as error:
+            return _error(error)
+        return Response(_issue(made), status=status.HTTP_201_CREATED)
+
+
+class IssueForView(_Stores):
+    """What material can be issued for, in a main store's division: its released jobs and its
+    active sections (retest round 4)."""
+
+    def get(self, request):
+        from apps.production.models import JobOrder
+
+        store = _store(request.query_params.get("store"))
+        if store is None:
+            return Response({"jobs": [], "sections": []})
+        jobs = JobOrder.objects.filter(
+            division_id=store.division_id, status=JobOrder.Status.RELEASED
+        ).order_by("number")
+        sections = Section.objects.filter(division_id=store.division_id, is_active=True)
+        return Response(
+            {
+                "jobs": [
+                    {"id": j.pk, "number": j.number, "description": j.description} for j in jobs
+                ],
+                "sections": [
+                    {"id": x.pk, "code": x.code, "name": x.name} for x in sections.order_by("code")
+                ],
+            }
+        )
 
 
 class IssueDetailView(_Stores):
@@ -154,10 +213,19 @@ class LotsView(_Stores):
     def get(self, request):
         item = get_object_or_404(Item, pk=request.query_params.get("item") or 0)
         store = get_object_or_404(Store, pk=request.query_params.get("store") or 0)
+        found = issues.lots(item, store)
+        flagged = inspections.deviation_lots([lot for lot, _ in found])
         return Response(
             {
                 "unit_cost": f"{issues.cost_of(item):.4f}",
-                "lots": [{"lot_no": lot, "quantity": _q(q)} for lot, q in issues.lots(item, store)],
+                "lots": [
+                    {
+                        "lot_no": lot,
+                        "quantity": _q(q),
+                        "deviation": inspections.deviation_note(lot, flagged),
+                    }
+                    for lot, q in found
+                ],
             }
         )
 

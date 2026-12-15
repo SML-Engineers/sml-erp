@@ -32,7 +32,11 @@ export interface Requirement {
   on_hand: string;
   coming: string;
   other_orders: string;
+  /** Draft requests and POs nobody has sent yet: shown, never counted (retest round 4). */
+  in_drafts: string;
   shortage: string;
+  /** Size of the bag (or other package) last received, for rounding up; null if none. */
+  pack: string | null;
   customer_supplied: boolean;
   buy: boolean;
 }
@@ -122,7 +126,7 @@ export const getOrder = (id: number) => apiGet<ProductionOrder>(`/production-ord
 export const addOrder = (values: OrderValues) => apiSend<ProductionOrder>("POST", "/production-orders/", values);
 export const changeOrder = (id: number, values: Partial<OrderValues>) =>
   apiSend<ProductionOrder>("PATCH", `/production-orders/${id}/`, values);
-export const orderAction = (id: number, action: OrderAction, body: Record<string, string> = {}) =>
+export const orderAction = (id: number, action: OrderAction, body: Record<string, unknown> = {}) =>
   apiSend<ProductionOrder>("POST", `/production-orders/${id}/${action}/`, body);
 export const getSalesLines = (q: string) =>
   apiGet<{ results: OpenSalesLine[] }>(`/production-orders/sales-lines/?q=${encodeURIComponent(q)}`);

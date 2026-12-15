@@ -13,7 +13,7 @@ from apps.core import approvals
 from apps.core.models import ApprovalRule, Division, Notification, Role
 from apps.inventory import inspections, items, receipts
 from apps.inventory.inspections import InspectionError, ParameterInput, ResultInput
-from apps.inventory.models import IncomingInspection, InspectionResult
+from apps.inventory.models import IncomingInspection, InspectionResult, Store
 from apps.inventory.packages import PackageInput
 from apps.inventory.receipts import ReceiptError
 from apps.masters.models import Currency, Supplier
@@ -238,7 +238,7 @@ def test_every_check_is_entered_before_accepting(line, qc):
         inspections.decide(qc, inspection, D.ACCEPTED)
 
 
-def test_a_failed_critical_check_cannot_simply_be_accepted(line, qc, director):
+def test_a_failed_critical_check_cannot_simply_be_accepted(line, qc, director, stores):
     inspection = inspections.start(qc, line)
     inspection = inspections.save(qc, inspection, results=results(mfi="15.5"))
     assert inspection.results.get(position=1).within_limits is False
@@ -253,6 +253,19 @@ def test_a_failed_critical_check_cannot_simply_be_accepted(line, qc, director):
         inspections.approve_deviation(qc, inspection)  # never the inspector
     inspection = inspections.approve_deviation(director, inspection, "Use for black parts")
     assert (inspection.status, inspection.decision) == (St.DECIDED, D.DEVIATION)
+    # Retest round 4 (owner): the bags are marked wherever they are stocked or issued.
+    lots = {p.lot_no for p in line.packages.all()}
+    flagged = inspections.deviation_lots()
+    assert lots and set(flagged) == lots
+    assert set(flagged.values()) == {"MFI slightly high; trial OK"}
+    client = as_user(stores)
+    store = Store.objects.get(code="IM-MAIN")
+    offered = client.get(f"/api/v1/stock-issues/lots/?item={line.item_id}&store={store.pk}")
+    assert {x["deviation"] for x in offered.json()["lots"]} == {
+        "Accepted under deviation: MFI slightly high; trial OK"
+    }
+    by_lot = client.get("/api/v1/stock/?lots=1").json()["rows"]
+    assert all(r["deviation"] for r in by_lot if r["lot_no"] in lots)
 
 
 def test_a_deviation_needs_a_failed_check(line, qc):

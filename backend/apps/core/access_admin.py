@@ -394,3 +394,62 @@ def record_review(actor: User, target: User, period: str, outcome: str, note: st
         },
     )
     return review
+
+
+# --- Special actions for a whole role (retest round 4) ----------------------------------------
+
+# Never set for a whole role: the sensitive ones go person by person, with the Director's
+# confirmation (spec 1.3), and so do the Director's own confirmations and personal data.
+NOT_FOR_ROLES = SENSITIVE_ACTIONS | {
+    "confirm_sensitive_grants",
+    "confirm_limits",
+    "confirm_tax_rates",
+    "export_personal_data",
+}
+
+
+def role_actions() -> dict:
+    """The special actions the Admin may set for a whole role, and which roles have each."""
+    roles = list(Role.objects.filter(is_active=True).prefetch_related("actions").order_by("name"))
+    editable = [code for code in ACTIONS if code not in NOT_FOR_ROLES]
+    return {
+        "actions": [{"action": code, "label": ACTIONS[code]} for code in editable],
+        "roles": [
+            {
+                "code": role.code,
+                "name": role.name,
+                "is_standard": role.is_standard,
+                "actions": sorted(a.action for a in role.actions.all() if a.action in editable),
+            }
+            for role in roles
+        ],
+        "per_person_only": [
+            {"action": c, "label": ACTIONS[c]} for c in ACTIONS if c not in editable
+        ],
+    }
+
+
+@transaction.atomic
+def set_role_action(actor: User, role: Role, action: str, on: bool, reason: str) -> None:
+    """Give or take a special action from everyone holding the role. Recorded in the audit
+    log with the reason; a person's own grants and removals still apply on top."""
+    if not access.effective_access(actor).has("users", "manage"):
+        raise AccessError("Only the Admin changes roles.")
+    reason = (reason or "").strip()
+    if not reason:
+        raise AccessError("A reason is required.")
+    if action not in ACTIONS:
+        raise AccessError("Unknown special action.")
+    if action in NOT_FOR_ROLES:
+        raise AccessError(
+            f'"{ACTIONS[action]}" is given person by person, with the Director\'s confirmation.'
+        )
+    if not role.is_active:
+        raise AccessError(f"The role {role.name} is switched off.")
+    event = "role_action_granted" if on else "role_action_removed"
+    with audit_context(event, f"{role.name}: {ACTIONS[action]}. {reason}"):
+        found = role.actions.filter(action=action)
+        if on and not found.exists():
+            role.actions.create(action=action)
+        elif not on:
+            found.delete()

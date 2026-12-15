@@ -121,7 +121,7 @@ export default function PackagesPanel({ grn, line }: { grn: GRNDetail; line: GRN
       )}
       {rows.length > 0 && (
         <div className="table-wrap">
-          <table className="stack-on-phone" aria-label={t("grn.packageTable", { item: line.item.code })}>
+          <table className="stack-on-phone fit-inputs packages-table" aria-label={t("grn.packageTable", { item: line.item.code })}>
             <thead>
               <tr>
                 <th>#</th>

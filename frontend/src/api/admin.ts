@@ -199,3 +199,14 @@ export const accessToConfirmKey = ["access-to-confirm"];
 export const getAccessToConfirm = () => apiGet<AccessToConfirm>("/access-to-confirm/");
 export const confirmRole = (id: number) => apiPost<RoleRequestRow>(`/role-requests/${id}/confirm/`);
 export const refuseRole = (id: number, reason: string) => apiPost<RoleRequestRow>(`/role-requests/${id}/refuse/`, { reason });
+
+/** Retest round 4 (owner): special actions the Admin sets for a whole role. */
+export interface RoleActions {
+  actions: { action: string; label: string }[];
+  roles: { code: string; name: string; is_standard: boolean; actions: string[] }[];
+  per_person_only: { action: string; label: string }[];
+}
+export const roleActionsKey = ["role-actions"];
+export const getRoleActions = () => apiGet<RoleActions>("/roles/actions/");
+export const setRoleAction = (input: { role: string; action: string; on: boolean; reason: string }) =>
+  apiSend<RoleActions>("PUT", "/roles/actions/", input);

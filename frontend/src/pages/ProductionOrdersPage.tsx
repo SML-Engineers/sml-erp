@@ -244,16 +244,24 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
   const found = useQuery({ queryKey: key, queryFn: () => getOrder(id) });
   const [reason, setReason] = useState("");
   const [request, setRequest] = useState("");
+  // Retest round 4: the planner chooses each time whether to round up to whole bags.
+  const [asking, setAsking] = useState(false);
+  const [whole, setWhole] = useState<string[]>([]);
   const act = useMutation({
-    mutationFn: ({ action, body }: { action: OrderAction; body?: Record<string, string> }) => orderAction(id, action, body),
+    mutationFn: ({ action, body }: { action: OrderAction; body?: Record<string, unknown> }) => orderAction(id, action, body),
     onSuccess: (o) => {
-      if (o.purchase_request) setRequest(o.purchase_request.number);
+      if (o.purchase_request) {
+        setRequest(o.purchase_request.number);
+        setAsking(false);
+        setWhole([]);
+      }
       queryClient.setQueryData(key, o);
       queryClient.invalidateQueries({ queryKey: ordersKey });
     },
   });
   const o = found.data;
   if (!o) return <ErrorLine error={found.error} />;
+  const packed = o.requirements.filter((r) => r.buy && r.pack && Number(r.shortage) > 0);
   return (
     <section className="panel" aria-label={t("prodOrder.panel", { number: o.number })}>
       <h2>
@@ -306,7 +314,12 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
                   {formatDecimal(r.required)} {r.unit}
                 </td>
                 <td className="num">{formatDecimal(r.on_hand)}</td>
-                <td className="num">{formatDecimal(r.coming)}</td>
+                <td className="num">
+                  {formatDecimal(r.coming)}
+                  {Number(r.in_drafts) > 0 && (
+                    <div className="muted small">{t("prodOrder.inDrafts", { quantity: formatDecimal(r.in_drafts) })}</div>
+                  )}
+                </td>
                 <td className="num">{formatDecimal(r.other_orders)}</td>
                 <td className={`num${Number(r.shortage) > 0 ? " form-error" : ""}`}>
                   {Number(r.shortage) > 0 ? formatDecimal(r.shortage) : "—"}
@@ -317,6 +330,40 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
         </table>
       </div>
       {o.short && <p className="notice">{o.can_request ? t("prodOrder.shortCanRequest") : t("prodOrder.shortTold")}</p>}
+      {asking && (
+        <fieldset className="panel" aria-label={t("prodOrder.packsTitle")}>
+          <legend>{t("prodOrder.packsTitle")}</legend>
+          {packed.map((r) => {
+            const pack = Number(r.pack);
+            const bags = Math.ceil(Number(r.shortage) / pack);
+            return (
+              <label key={r.seq} className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={whole.includes(r.code)}
+                  onChange={(e) => setWhole(e.target.checked ? [...whole, r.code] : whole.filter((c) => c !== r.code))}
+                />{" "}
+                {t("prodOrder.packsRound", {
+                  code: r.code,
+                  bags,
+                  pack: formatDecimal(r.pack!),
+                  unit: r.unit,
+                  rounded: formatDecimal(String(bags * pack)),
+                  exact: formatDecimal(r.shortage),
+                })}
+              </label>
+            );
+          })}
+          <div className="row-actions">
+            <button type="button" disabled={act.isPending} onClick={() => act.mutate({ action: "purchase-request", body: { whole_packs: whole } })}>
+              {t("prodOrder.raiseRequest")}
+            </button>
+            <button type="button" className="secondary" onClick={() => setAsking(false)}>
+              {t("prodOrder.packsCancel")}
+            </button>
+          </div>
+        </fieldset>
+      )}
       {request && <p className="notice">{t("prodOrder.requested", { number: request })}</p>}
       {o.can_edit && <EditDraft order={o} onSaved={(d) => queryClient.setQueryData(key, d)} />}
       {o.close_report && <OrderClosePanel report={o.close_report} />}
@@ -338,8 +385,12 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
             {t("prodOrder.closeOrder")}
           </button>
         )}
-        {o.can_request && o.short && (
-          <button type="button" disabled={act.isPending} onClick={() => act.mutate({ action: "purchase-request" })}>
+        {o.can_request && o.short && !asking && (
+          <button
+            type="button"
+            disabled={act.isPending}
+            onClick={() => (packed.length ? setAsking(true) : act.mutate({ action: "purchase-request" }))}
+          >
             {t("prodOrder.raiseRequest")}
           </button>
         )}

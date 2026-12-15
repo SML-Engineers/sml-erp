@@ -96,7 +96,8 @@ test("the buyer raises a PO and sends it to the Director", async () => {
     division: "IM",
     delivery_date: "2026-11-08",
     pay_mode: "online",
-    leave_vat_off: true,
+    // Retest round 4 (owner, 15 Dec 2026): a new PO shows its VAT unless ticked.
+    leave_vat_off: false,
     lines: [{ item: 5, quantity: "300", unit_price: "590", tax_code: null }],
   });
 });

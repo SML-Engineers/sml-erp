@@ -39,6 +39,7 @@ const request: RequestDetail = {
   reason: "Stock of 48-BL-08 at its reorder level",
   end_reason: "",
   approved_at: null,
+  can_choose_supplier: true,
   lines: [
     {
       line_no: 1,

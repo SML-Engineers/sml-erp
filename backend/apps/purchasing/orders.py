@@ -142,6 +142,16 @@ def _check_line(n: int, line: LineInput, order: PurchaseOrder) -> dict:
     }
 
 
+def default_tax_code(supplier) -> TaxCode | None:
+    """Retest round 4 (owner): a line entered without a tax code takes VAT when the supplier is
+    VAT registered, and "out of scope" when not, so the Director never sees a PO whose tax
+    was simply forgotten. Purchasing can still pick another code on the line. Applied where
+    purchasing enters an order (the PO form and a request made into an order), not when an
+    order is copied (a revision keeps its lines exactly)."""
+    code = "VAT" if supplier is not None and (supplier.vat_no or "").strip() else "NO-TAX"
+    return TaxCode.objects.filter(code=code, is_active=True).first()
+
+
 def _header(values: dict, order: PurchaseOrder) -> None:
     if "delivery_date" in values:
         when = values["delivery_date"]
@@ -161,12 +171,17 @@ def _header(values: dict, order: PurchaseOrder) -> None:
             setattr(order, field, (values[field] or "").strip()[:limit])
 
 
-def _fill(order: PurchaseOrder, lines: list[LineInput]) -> None:
+def _fill(order: PurchaseOrder, lines: list[LineInput], default_tax: bool = False) -> None:
     if not lines:
         raise PurchasingError("A purchase order needs at least one line.")
     if len(lines) > MAX_LINES:
         raise PurchasingError(f"A purchase order can have at most {MAX_LINES} lines.")
     checked = [_check_line(n, line, order) for n, line in enumerate(lines, start=1)]
+    if default_tax:
+        default = default_tax_code(order.supplier)
+        for line in checked:
+            if line["tax_code"] is None:
+                line["tax_code"] = default
     order.lines.all().delete()
     subtotal = tax_total = Decimal("0")
     for n, line in enumerate(checked, start=1):
@@ -200,7 +215,13 @@ def _company_address() -> str:
 
 
 def create(
-    user: User, *, supplier: Supplier, division: Division, lines: list[LineInput], **values
+    user: User,
+    *,
+    supplier: Supplier,
+    division: Division,
+    lines: list[LineInput],
+    default_tax: bool = False,
+    **values,
 ) -> PurchaseOrder:
     if not can_enter(user):
         raise PurchasingError("Only the Purchasing Officer raises purchase orders.")
@@ -241,18 +262,25 @@ def create(
         order.deliver_to = order.deliver_to or defaults[0]
         order.payment_terms = order.payment_terms or defaults[1]
         order.save()
-        _fill(order, lines)
+        _fill(order, lines, default_tax)
         currencies.mark_rate_used(lookup)
         return order
 
 
-def save(user: User, order: PurchaseOrder, *, lines: list[LineInput], **values) -> PurchaseOrder:
+def save(
+    user: User,
+    order: PurchaseOrder,
+    *,
+    lines: list[LineInput],
+    default_tax: bool = False,
+    **values,
+) -> PurchaseOrder:
     with audit_context("purchase_order_changed"), transaction.atomic():
         order = PurchaseOrder.objects.select_for_update().get(pk=order.pk)
         if not can_edit(user, order):
             raise PurchasingError("Only the person who raised a draft purchase order changes it.")
         _header(values, order)
-        _fill(order, lines)
+        _fill(order, lines, default_tax)
         return order
 
 

@@ -196,7 +196,7 @@ def test_the_vat_left_off_comes_from_the_form(buyer, po):
         division=im(),
         lines=[LineInput(po.lines.get().item, "1", "100", None)],
     )
-    assert made.leave_vat_off is True
+    assert made.leave_vat_off is False  # retest round 4 (owner): VAT shown unless ticked
     kept = orders.save(
         buyer,
         made,
@@ -219,6 +219,7 @@ def test_other_taxes_stay_on_the_po_when_vat_is_left_off(buyer, po):
         supplier=Supplier.objects.get(code="S0001"),
         division=im(),
         lines=[LineInput(po.lines.get().item, "1", "100000", TaxCode.objects.get(code="VAT-SSCL"))],
+        leave_vat_off=True,
     )
     assert order.total_amount == Decimal("120950.00")  # SSCL 2,500 + VAT 18,450
     pdf = text(order)

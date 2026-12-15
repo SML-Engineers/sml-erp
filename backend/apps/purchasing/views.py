@@ -187,6 +187,7 @@ class OrderListView(_Purchasing):
                     code=str(request.data.get("division", "")).upper()
                 ).first(),
                 lines=_lines(body.validated_data["lines"]),
+                default_tax=True,
                 **_values(body.validated_data),
             )
         except PurchasingError as error:
@@ -207,6 +208,7 @@ class OrderDetailView(_Purchasing):
                 request.user,
                 order,
                 lines=_lines(body.validated_data["lines"]),
+                default_tax=True,
                 **_values(body.validated_data),
             )
         except PurchasingError as error:

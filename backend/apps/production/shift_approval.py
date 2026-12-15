@@ -58,6 +58,7 @@ from . import costs, maintenance, rates, shift_reports
 from .models import (
     BomLine,
     Mould,
+    MouldingRun,
     ProductionReceipt,
     ShiftCorrection,
     ShiftReport,
@@ -121,32 +122,47 @@ def _factor(run) -> tuple[Decimal, Decimal]:
     return moulded, good
 
 
+def _run_needs(run) -> list[tuple]:
+    """(item, lot, quantity, line type) of the materials one run used."""
+    moulded, good = _factor(run)
+    # The BOM's resin includes the reject allowance; the actual rejects are counted here.
+    allowance = 1 + run.order.bom.reject_pct / 100
+    rows = []
+    for line in run.order.bom_lines.select_related("component"):
+        if line.component is None or line.customer_supplied:
+            continue
+        if line.line_type in MOULDED:
+            quantity = line.per_base * moulded / allowance
+        elif line.line_type in FOR_GOOD:
+            quantity = line.per_base * moulded * good
+            if line.component.unit in WHOLE_UNITS:
+                quantity = quantity.quantize(Decimal(1), ROUND_CEILING)
+        else:
+            continue
+        quantity = quantity.quantize(QTY, ROUND_HALF_UP)
+        if quantity <= 0:
+            continue
+        lot = run.material_lot if run.material_id == line.component_id else ""
+        rows.append((line.component, lot, quantity, line.line_type))
+    return rows
+
+
 def _needs(report: ShiftReport) -> dict[int, list[tuple]]:
     """Per run: (item, lot, quantity) of the materials it used."""
-    out: dict[int, list[tuple]] = {}
-    for run in report.runs.select_related("order__bom", "material"):
-        moulded, good = _factor(run)
-        # The BOM's resin includes the reject allowance; the actual rejects are counted here.
-        allowance = 1 + run.order.bom.reject_pct / 100
-        rows = []
-        for line in run.order.bom_lines.select_related("component"):
-            if line.component is None or line.customer_supplied:
-                continue
-            if line.line_type in MOULDED:
-                quantity = line.per_base * moulded / allowance
-            elif line.line_type in FOR_GOOD:
-                quantity = line.per_base * moulded * good
-                if line.component.unit in WHOLE_UNITS:
-                    quantity = quantity.quantize(Decimal(1), ROUND_CEILING)
-            else:
-                continue
-            quantity = quantity.quantize(QTY, ROUND_HALF_UP)
-            if quantity <= 0:
-                continue
-            lot = run.material_lot if run.material_id == line.component_id else ""
-            rows.append((line.component, lot, quantity, line.line_type))
-        out[run.pk] = rows
-    return out
+    return {run.pk: _run_needs(run) for run in report.runs.select_related("order__bom", "material")}
+
+
+def used_by_orders(order_ids) -> dict[tuple[int, int], Decimal]:
+    """(order, item): the material approved shift reports took for each order (retest round 4:
+    an earlier order's claim on material shrinks as its shift reports use it)."""
+    out: dict[tuple[int, int], Decimal] = defaultdict(lambda: ZERO)
+    runs = MouldingRun.objects.filter(
+        order_id__in=list(order_ids), report__status=ShiftReport.Status.APPROVED
+    ).select_related("order__bom", "material")
+    for run in runs:
+        for item, _, quantity, _ in _run_needs(run):
+            out[(run.order_id, item.pk)] += quantity
+    return dict(out)
 
 
 def _outputs(run) -> list[tuple[Item, Decimal, Decimal]]:

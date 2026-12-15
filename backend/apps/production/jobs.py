@@ -34,7 +34,7 @@ from apps.core.approvals import ApprovalError
 from apps.core.audit import audit_context
 from apps.core.models import Division, User
 from apps.core.numbering import NumberSeriesError, allocate
-from apps.inventory import issues
+from apps.inventory import inspections, issues
 from apps.inventory.models import Item, StockIssue, StockIssueLine, StockMovement, Store
 from apps.inventory.stock import StockError
 from apps.masters.models import Machine, Section, Supplier
@@ -1007,7 +1007,12 @@ def lots_for(user: User, job: JobOrder, store_id, code: str) -> list[dict]:
     item = Item.objects.filter(code=_text(code).upper()).first()
     if item is None:
         raise JobError("Choose the item.")
-    return [{"lot_no": lot, "quantity": _n(q)} for lot, q in issues.lots(item, store)]
+    found = issues.lots(item, store)
+    flagged = inspections.deviation_lots([lot for lot, _ in found])
+    return [
+        {"lot_no": lot, "quantity": _n(q), "deviation": inspections.deviation_note(lot, flagged)}
+        for lot, q in found
+    ]
 
 
 def search(user: User, q: str = "", status: str = "", purpose: str = "") -> QuerySet:

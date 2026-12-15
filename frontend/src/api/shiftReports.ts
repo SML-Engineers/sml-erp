@@ -55,6 +55,8 @@ export interface Run extends Omit<RunValues, "start_counter" | "end_counter" | "
   item: string;
   mould: string;
   material: string;
+  /** Retest round 4: the batch was accepted under deviation (why), or "". */
+  material_deviation?: string;
   start_counter: number;
   end_counter: number;
   shots: number;

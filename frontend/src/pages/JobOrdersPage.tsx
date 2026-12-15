@@ -235,7 +235,14 @@ function NewJob({
             </label>
             <label className="wide">
               {t("job.salesLine")}
-              <select value={values.sales_line ?? ""} onChange={set("sales_line")}>
+              <select
+                value={values.sales_line ?? ""}
+                onChange={(e) => {
+                  // Retest round 3: the line's part fills the part code (it can still be changed).
+                  const chosen = lines.data?.results.find((l) => String(l.id) === e.target.value);
+                  setValues({ ...values, sales_line: e.target.value, item: chosen?.part || values.item || "" });
+                }}
+              >
                 <option value="">{t("job.choose")}</option>
                 {lines.data?.results.map((l) => (
                   <option key={l.id} value={l.id}>

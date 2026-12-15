@@ -86,3 +86,62 @@ def test_completing_a_job_short_needs_a_reason_and_the_unused_bar_back(
     assert again.status == "released"
     with pytest.raises(JobError, match="0 pcs left to make"):
         make_job(planner, shaft_order, quantity="1")
+
+
+def test_the_stores_people_see_the_stores_but_do_not_set_them_up():
+    """Retest round 3: the Stores work page's Store list was empty for the Stores Manager."""
+    from .test_access import as_user, person
+
+    storeman = person("st@sml.lk", "store_supervisor", all_divisions=True)
+    listed = as_user(storeman).get("/api/v1/stores/")
+    assert listed.status_code == 200
+    assert "IM-MAIN" in {s["code"] for s in listed.json()}
+    made = as_user(storeman).post(
+        "/api/v1/stores/", {"code": "X1", "name": "X", "division": "IM"}, format="json"
+    )
+    assert made.status_code in (400, 403)
+    sales = person("sa@sml.lk", "sales_executive", all_divisions=True)
+    assert as_user(sales).get("/api/v1/stores/").status_code == 403
+
+
+def test_internal_jobs_are_made_in_a_production_division_workshop_first():
+    """Retest round 3: a new internal job started on Head Office and never reached the
+    workshop's shift report."""
+    from .test_access import as_user, person
+
+    planner_all = person("pl@sml.lk", "production_planner", all_divisions=True)
+    listed = as_user(planner_all).get("/api/v1/job-orders/").json()["divisions"]
+    assert listed[0] == "WS" and "HO" not in listed
+    with pytest.raises(JobError, match="Choose the division that does the work"):
+        jobs.create(
+            planner_all,
+            {
+                "purpose": "tools",
+                "division": "HO",
+                "description": "Drill jig",
+                "quantity": "1",
+                "due_date": (TODAY + timedelta(days=5)).isoformat(),
+            },
+        )
+
+
+def test_a_job_for_a_sales_line_takes_the_lines_part(
+    planner,  # noqa: F811
+    shaft,  # noqa: F811
+    shaft_order,  # noqa: F811
+):
+    """Retest round 3: the part code was left blank and the error said "no item (blank)"."""
+    line_ = shaft_order.lines.get()  # "Drive shaft": the part SH-100's name
+    assert orders.part_for_line(line_).code == "SH-100"
+    listed = orders.sales_lines(planner)
+    assert next(r for r in listed if r["id"] == line_.pk)["part"] == "SH-100"
+    job = jobs.create(
+        planner,
+        {
+            "purpose": "sales",
+            "sales_line": line_.pk,
+            "quantity": "5",
+            "due_date": (TODAY + timedelta(days=14)).isoformat(),
+        },
+    )
+    assert job.item.code == "SH-100"

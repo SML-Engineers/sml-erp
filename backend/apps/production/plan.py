@@ -270,12 +270,18 @@ def warnings_for(entries: list[PlanEntry], first: date, count: int) -> dict[int,
         .values_list("order", "total")
     )
     fits: dict[tuple, list[str]] = {}
+    compatible: dict[int, set[int]] = {}
     for e in entries:
         w = found[e.pk]
         key = (e.mould_id, e.machine_id)
         if key not in fits:
             fits[key] = moulds.fit(e.mould, e.machine)
         w += [f"Too big: {x}" for x in fits[key]]
+        # Retest round 3: a mould on a machine that is not on its compatible list.
+        if e.mould_id not in compatible:
+            compatible[e.mould_id] = set(e.mould.machines.values_list("pk", flat=True))
+        if compatible[e.mould_id] and e.machine_id not in compatible[e.mould_id]:
+            w.append(f"{e.machine.code} is not one of mould {e.mould.code}'s machines.")
         if e.machine.status == Machine.Status.MAINTENANCE:
             w.append(f"{e.machine.code} is under maintenance.")
         if e.mould.status == Mould.Status.MAINTENANCE:

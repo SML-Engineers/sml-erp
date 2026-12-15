@@ -237,6 +237,12 @@ def test_an_order_for_a_sales_order_line_takes_its_delivery_schedule(
     ]
     with pytest.raises(OrderError, match="has 3000 pcs left to plan; make the rest for stock"):
         for_stock(planner, quantity="4000", purpose="sales", sales_line=line.pk)
+    # Retest round 3: a second order takes the deliveries the first does not cover.
+    rest = for_stock(planner, quantity="3000", purpose="sales", sales_line=line.pk)
+    assert [(d.due_date, d.quantity) for d in rest.dues.all()] == [
+        (TODAY + timedelta(days=28), D("3000"))
+    ]
+    orders.cancel(planner, rest, "Planned again below")
     listed = as_user(planner).get(f"{URL}sales-lines/").json()["results"]
     assert (listed[0]["order"], listed[0]["planned"], listed[0]["left"]) == (
         from_quote.number,

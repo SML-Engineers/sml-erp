@@ -243,6 +243,10 @@ class _Settings(APIView):
 
 
 class StoreListView(_Settings):
+    # Retest round 3: the stores people read the list (the Stores work page's Store choice);
+    # setting stores up stays with the Admin (checked by the service).
+    access_also_area = "stores"
+
     def get(self, request):
         return Response([_store(s) for s in Store.objects.select_related("division")])
 

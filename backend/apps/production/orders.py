@@ -219,15 +219,23 @@ def made_of(order: ProductionOrder) -> Decimal:
     )
 
 
-def _dues(values: dict, quantity: Decimal, line: SalesOrderLine | None) -> list[tuple]:
+def _dues(
+    values: dict, quantity: Decimal, line: SalesOrderLine | None, already: Decimal = ZERO
+) -> list[tuple]:
     rows = values.get("dues")
     if not rows and line is not None:
-        # The line's delivery schedule, as far as the order's quantity goes.
-        rows, left = [], quantity
+        # The line's delivery schedule, as far as the order's quantity goes, after what the
+        # line's other orders and jobs already make (retest round 3: a second order for the
+        # line takes the later deliveries, not the first one again).
+        rows, left, skip = [], quantity, already
         for s in line.schedule.all():
             if left <= 0:
                 break
-            take = min(s.quantity, left)
+            open_ = s.quantity - min(skip, s.quantity)
+            skip -= s.quantity - open_
+            if open_ <= 0:
+                continue
+            take = min(open_, left)
             rows.append({"due_date": s.due_date, "quantity": take})
             left -= take
         if left > 0 and rows:
@@ -256,7 +264,7 @@ def _fields(user: User, values: dict, current: ProductionOrder | None) -> dict:
     code = _text(values.get("item", current.item.code if current else "")).upper()
     item = Item.objects.filter(code=code).first()
     if item is None:
-        raise OrderError(f"There is no item {code or '(blank)'}.")
+        raise OrderError(f"There is no item {code}." if code else "Enter the part code.")
     if item.category != Item.Category.FINISHED or not item.is_active:
         raise OrderError(f"{item.code} is not an active finished part.")
     bom, _ = _bom_for(item)
@@ -269,12 +277,13 @@ def _fields(user: User, values: dict, current: ProductionOrder | None) -> dict:
         raise OrderError(f"{item.code} is made in another division: make a new order.")
     quantity = _quantity(values.get("quantity", current.quantity if current else ""), "quantity")
     purpose = _text(values.get("purpose", current.purpose if current else "stock")).lower()
-    line = None
+    line, already = None, ZERO
     if purpose == ProductionOrder.Purpose.SALES:
         line = _sales_line(
             user, values.get("sales_line", current.sales_line_id if current else ""), division
         )
-        left = line.quantity - planned_for(line, but=current)
+        already = planned_for(line, but=current)
+        left = line.quantity - already
         if quantity > left:
             raise OrderError(
                 f"Sales order {line.order.number} line {line.line_no} has {_n(left)} {line.unit} "
@@ -283,7 +292,7 @@ def _fields(user: User, values: dict, current: ProductionOrder | None) -> dict:
     elif purpose != ProductionOrder.Purpose.STOCK:
         raise OrderError("The order is for a sales order or for stock.")
     if "dues" in values or "due_date" in values or current is None or "quantity" in values:
-        dues = _dues(values, quantity, line)
+        dues = _dues(values, quantity, line, already)
     else:
         dues = None
     return {
@@ -721,6 +730,30 @@ def where_used(user: User, item: Item) -> dict:
     }
 
 
+def part_for_line(line: SalesOrderLine) -> Item | None:
+    """The finished part a sales line is for, when it can be told (retest round 3: the job
+    form left the part code blank and said "There is no item (blank)"): the part of an earlier
+    order or job for the line, else the one finished part whose name is the line's description
+    or whose code is a word of it."""
+    for model in (ProductionOrder, JobOrder):
+        earlier = (
+            model.objects.filter(sales_line=line, item__isnull=False)
+            .select_related("item")
+            .order_by("-pk")
+            .first()
+        )
+        if earlier is not None:
+            return earlier.item
+    finished = Item.objects.filter(category=Item.Category.FINISHED, is_active=True)
+    text = " ".join(line.description.split())
+    named = list(finished.filter(name__iexact=text)[:2])
+    if len(named) == 1:
+        return named[0]
+    words = {w.strip(",.;:()").upper() for w in text.split()}
+    coded = list(finished.filter(code__in=words)[:2])
+    return coded[0] if len(coded) == 1 else None
+
+
 def sales_lines(user: User, q: str = "") -> list[dict]:
     """Open sales order lines (not tooling) of the user's divisions, with what is planned."""
     found = (
@@ -746,6 +779,7 @@ def sales_lines(user: User, q: str = "") -> list[dict]:
             _sales(line)
             | {
                 "division": line.order.division.code,
+                "part": getattr(part_for_line(line), "code", ""),
                 "planned": _n(planned),
                 "left": _n(max(line.quantity - planned, ZERO)),
                 "schedule": [

@@ -1018,7 +1018,7 @@ class JobOrderListView(_Jobs):
             {
                 "results": [jobs.row(j) for j in found[:500]],
                 "can_plan": jobs.can_plan(request.user),
-                "divisions": [d.code for d in division_scope(request.user)],
+                "divisions": [d.code for d in jobs.work_divisions(request.user)],
                 "statuses": [{"value": v, "label": x} for v, x in JobOrder.Status.choices],
                 "purposes": [{"value": v, "label": x} for v, x in JobOrder.Purpose.choices],
             }

@@ -156,6 +156,14 @@ def test_the_warnings(planner, released, presses, day_roster, storeman):  # noqa
     assert "more than the shift's working time" in w[second.pk]
     assert "No crew is rostered on Night in IM-MLD" in w[night.pk]
     assert "No crew" not in w[first.pk]
+    assert "not one of mould" not in w[first.pk]  # no compatible machines listed: no warning
+    # Retest round 3: the mould lists only the big press; on the small one it is flagged.
+    Mould.objects.get(pk=released.mould_id).machines.set([big])
+    board = plan.board(planner, TOMORROW.isoformat(), 1)
+    w = {e["id"]: " | ".join(e["warnings"]) for e in board["entries"]}
+    mould = Mould.objects.get(pk=released.mould_id).code
+    assert f"IMM-90 is not one of mould {mould}'s machines" in w[on_small.pk]
+    assert "not one of mould" not in w[first.pk]
     # The order has no stock at all: it is short of material.
     assert f"{released.number} is short of material" in w[first.pk]
     stock("PP-H", "1000", storeman)

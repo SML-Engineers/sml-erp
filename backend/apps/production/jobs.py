@@ -37,7 +37,7 @@ from apps.core.numbering import NumberSeriesError, allocate
 from apps.inventory import issues
 from apps.inventory.models import Item, StockIssue, StockIssueLine, StockMovement, Store
 from apps.inventory.stock import StockError
-from apps.masters.models import Supplier
+from apps.masters.models import Section, Supplier
 from apps.sales.models import SalesOrderLine
 
 from . import (
@@ -144,7 +144,7 @@ def _item(code, *, finished: bool) -> Item:
     code = _text(code).upper()
     item = Item.objects.filter(code=code).first()
     if item is None:
-        raise JobError(f"There is no item {code or '(blank)'}.")
+        raise JobError(f"There is no item {code}." if code else "Enter the part code.")
     if not item.is_active:
         raise JobError(f"{item.code} is not active.")
     if finished and item.category != Item.Category.FINISHED:
@@ -171,9 +171,24 @@ def _sales_line(user: User, value) -> SalesOrderLine:
     return line
 
 
+def work_divisions(user: User) -> list[Division]:
+    """The divisions a job can be made in: the user's production divisions, those with
+    machining sections first (the workshop makes tools, moulds and repairs). Head Office has
+    no sections or stores, so a job there would never reach a shift report (retest round 3)."""
+    found = division_scope(user).filter(
+        division_type=Division.Type.PRODUCTION, is_active=True
+    ).order_by("code")
+    machining = set(
+        Section.objects.filter(
+            section_type=Section.Type.MACHINING, is_active=True, division__in=found
+        ).values_list("division_id", flat=True)
+    )
+    return sorted(found, key=lambda d: (d.pk not in machining, d.code))
+
+
 def _division(user: User, value) -> Division:
     code = _text(value).upper()
-    division = division_scope(user).filter(code=code).first() if code else None
+    division = next((d for d in work_divisions(user) if d.code == code), None) if code else None
     if division is None:
         raise JobError("Choose the division that does the work.")
     return division
@@ -202,6 +217,12 @@ def _fields(user: User, values: dict, current: JobOrder | None) -> dict:
     if purpose == P.SALES:
         line = _sales_line(user, values.get("sales_line", current.sales_line_id if current else ""))
         division = line.order.division
+        if not _text(item_value):
+            # Retest round 3: the part of the sales line, when it can be told.
+            found = orders.part_for_line(line)
+            item_value = found.code if found is not None else ""
+            if not item_value:
+                raise JobError("Enter the part code: the sales order line does not say which part.")
         item = _item(item_value, finished=True)
     else:
         division = _division(user, values.get("division", current.division.code if current else ""))

@@ -4971,7 +4971,7 @@
     "required": "Needed",
     "onHand": "In stores",
     "coming": "Ordered or requested",
-    "otherOrders": "For other orders",
+    "otherOrders": "For earlier orders",
     "shortage": "Short",
     "customerSupplied": "(customer supplies)",
     "shortCanRequest": "The order is short of material. Raise a purchase request for it.",

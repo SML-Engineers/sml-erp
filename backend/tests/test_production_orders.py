@@ -288,6 +288,12 @@ def test_shortages_are_shown_told_and_requested(
     with django_capture_on_commit_callbacks(execute=True):
         orders.release(planner, second)
     assert told.filter(user=storeman, title__contains=second.number).exists()
+    # Retest round 3 (owner): the earlier order keeps the first claim on the material, so a
+    # later order never makes it look short.
+    first.refresh_from_db()
+    assert need(first)["PP-H"]["other_orders"] == D("0")
+    assert need(first)["PP-H"]["shortage"] == D("0")
+    assert need(second)["PP-H"]["other_orders"] == D("47.25")
 
     # The planner cannot raise purchase requests; the stores person can, from the order.
     refused = as_user(planner).post(f"{URL}{second.pk}/purchase-request/")

@@ -484,7 +484,7 @@ def _lines(order: ProductionOrder) -> list[dict]:
 
 def requirements(order: ProductionOrder) -> list[dict]:
     """Per line: needed, in the division's main stores, coming (open purchase orders and
-    requests), needed by the other released orders, and the shortage."""
+    requests), needed by the orders released before it, and the shortage."""
     lines = [x for x in _lines(order) if x["component"] is not None]
     items = {x["component"].pk for x in lines}
     division = order.division_id
@@ -516,11 +516,18 @@ def requirements(order: ProductionOrder) -> list[dict]:
         .annotate(total=Sum("quantity"))
         .values_list("item_id", "total")
     )
-    others = dict(
-        OrderBomLine.objects.filter(
-            component_id__in=items, order__division_id=division, order__status=St.RELEASED
+    # Retest round 3 (owner): earlier orders have the first claim on the material, so only
+    # the orders released before this one count against it (a draft comes after them all).
+    before = OrderBomLine.objects.filter(
+        component_id__in=items, order__division_id=division, order__status=St.RELEASED
+    ).exclude(order=order)
+    if order.status == St.RELEASED and order.released_at is not None:
+        before = before.filter(
+            Q(order__released_at__lt=order.released_at)
+            | Q(order__released_at=order.released_at, order__pk__lt=order.pk)
         )
-        .exclude(order=order)
+    others = dict(
+        before
         .values("component_id")
         .annotate(total=Sum("required"))
         .values_list("component_id", "total")

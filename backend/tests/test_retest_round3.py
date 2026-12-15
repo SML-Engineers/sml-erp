@@ -164,3 +164,26 @@ def test_a_drafts_lines_offer_sections_machines_and_types(planner, shaft):  # no
     assert {"code": "M-LAT-01", "name": "Lathe 1"} in lathe["machines"]
     assert not any(s["code"].startswith("IM") for s in choices["sections"])
     assert {"value": "raw", "label": "Raw material"} in choices["line_types"]
+
+
+def test_the_sales_order_shows_the_jobs_making_each_line(
+    five_made,
+    executive,  # noqa: F811
+    shaft_order,  # noqa: F811
+):
+    """Retest round 3 (owner): the sales order page shows its production and what is made."""
+    from .test_access import as_user
+
+    job, _ = five_made
+    body = as_user(executive).get(f"/api/v1/sales-orders/{shaft_order.pk}/").json()
+    assert body["lines"][0]["production"] == [
+        {
+            "kind": "job",
+            "id": job.pk,
+            "number": job.number,
+            "status": "released",
+            "status_label": "Released",
+            "quantity": "20",
+            "made": "5",
+        }
+    ]

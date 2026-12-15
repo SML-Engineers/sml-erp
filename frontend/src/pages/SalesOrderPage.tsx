@@ -459,6 +459,7 @@ function ReadOnly({ order }: { order: SalesOrderDetail }) {
               <th className="num">{t("totals.lineAmount")}</th>
               <th>{t("salesOrders.deliveries")}</th>
               <th className="num">{t("dn.deliveredSoFar")}</th>
+              <th>{t("salesOrders.production")}</th>
             </tr>
           </thead>
           <tbody>
@@ -473,6 +474,14 @@ function ReadOnly({ order }: { order: SalesOrderDetail }) {
                 <td className="num">{formatDecimal(l.amount)}</td>
                 <td>{l.schedule.map((d) => `${d.due_date}: ${formatQuantity(d.quantity)}`).join(" · ")}</td>
                 <td className="num">{l.delivered ? formatQuantity(l.delivered) : ""}</td>
+                <td>
+                  {(l.production ?? []).map((p) => (
+                    <div key={`${p.kind}${p.id}`}>
+                      <Link to={p.kind === "job" ? `/job-orders?job=${p.id}` : `/production-orders?order=${p.id}`}>{p.number}</Link>{" "}
+                      {t("salesOrders.productionMade", { status: p.status_label, made: formatQuantity(p.made), quantity: formatQuantity(p.quantity) })}
+                    </div>
+                  ))}
+                </td>
               </tr>
             ))}
           </tbody>

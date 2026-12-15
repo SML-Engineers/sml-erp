@@ -14,6 +14,7 @@ from apps.core import approvals
 from apps.core.models import AuditEvent, Division
 from apps.core.permissions import AreaAccess
 from apps.masters.models import Customer, CustomerContact
+from apps.production import links as production_links
 
 from . import deliveries, invoices, orders, proformas
 from .document_pdf import before_vat, tax_rows
@@ -173,6 +174,9 @@ def _detail(o: SalesOrder, user) -> dict:
                 "tax_amount": str(line.tax_amount),
                 "total": str(line.total),
                 "delivered": f"{done.get(line.pk, 0):.3f}",
+                # Retest round 3 (owner): the orders and jobs making the line, and how many
+                # good pieces they have made.
+                "production": production_links.for_sales_line(line),
                 "schedule": [
                     {"due_date": d.due_date, "quantity": str(d.quantity)}
                     for d in line.schedule.all()

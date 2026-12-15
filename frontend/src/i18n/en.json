@@ -2057,7 +2057,9 @@
     "makeAgain_quotation_other": "{{numbers}} already exist for this quotation. Make another sales order?",
     "makeAgain_proforma_one": "{{numbers}} already exists for quotation {{quotation}}. Make another sales order?",
     "makeAgain_proforma_other": "{{numbers}} already exist for quotation {{quotation}}. Make another sales order?",
-    "makeAgainYes": "Yes, make another sales order"
+    "makeAgainYes": "Yes, make another sales order",
+    "production": "In production",
+    "productionMade": "{{status}}, {{made}} of {{quantity}} made"
   },
   "dn": {
     "title": "Delivery notes",

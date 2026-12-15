@@ -27,3 +27,28 @@ def order_for(text) -> tuple[JobOrder | None, ProductionOrder | None, str]:
             "completed order."
         )
     return job, order, number
+
+
+def for_sales_line(line) -> list[dict]:
+    """The production orders and jobs making a sales order line, with how many good pieces
+    they have made (retest round 3, owner: shown on the sales order page)."""
+    from . import job_cards, orders
+
+    out = []
+    for order in ProductionOrder.objects.filter(sales_line=line).order_by("pk"):
+        out.append(_row("order", order, orders.made_of(order)))
+    for job in JobOrder.objects.filter(sales_line=line).order_by("pk"):
+        out.append(_row("job", job, job_cards.finished(job)))
+    return out
+
+
+def _row(kind: str, found, made) -> dict:
+    return {
+        "kind": kind,
+        "id": found.pk,
+        "number": found.number,
+        "status": found.status,
+        "status_label": found.get_status_display(),
+        "quantity": f"{found.quantity.normalize():f}",
+        "made": f"{made.normalize():f}" if made else "0",
+    }

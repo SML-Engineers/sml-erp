@@ -56,6 +56,18 @@ export interface SalesOrderLine {
   /** Quantity delivered by issued delivery notes (P2-04). */
   delivered?: string;
   schedule: Delivery[];
+  /** The production orders and jobs making the line, with their good pieces so far (retest round 3). */
+  production?: LineProduction[];
+}
+
+export interface LineProduction {
+  kind: "order" | "job";
+  id: number;
+  number: string;
+  status: string;
+  status_label: string;
+  quantity: string;
+  made: string;
 }
 
 export interface SalesOrderDetail extends SalesOrderSummary {

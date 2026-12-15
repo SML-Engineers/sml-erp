@@ -527,8 +527,7 @@ def requirements(order: ProductionOrder) -> list[dict]:
             | Q(order__released_at=order.released_at, order__pk__lt=order.pk)
         )
     others = dict(
-        before
-        .values("component_id")
+        before.values("component_id")
         .annotate(total=Sum("required"))
         .values_list("component_id", "total")
     )

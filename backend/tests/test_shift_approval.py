@@ -294,7 +294,12 @@ def test_the_list_says_who_a_report_waits_for_and_who_returned_it(ready, manager
 
 
 def test_a_run_uses_its_bag_first_then_the_oldest_bags(  # noqa: F811
-    clock, planner, manager, cap, supervisor, press  # noqa: F811
+    clock,
+    planner,
+    manager,
+    cap,
+    supervisor,
+    press,  # noqa: F811
 ):
     """Retest round 3: the shift's resin is more than the one 25 kg bag the supervisor named,
     so the rest comes from the other bags, oldest first; approval is not refused."""

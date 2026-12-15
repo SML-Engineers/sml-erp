@@ -92,11 +92,11 @@ def test_the_stores_people_see_the_stores_but_do_not_set_them_up():
     """Retest round 3: the Stores work page's Store list was empty for the Stores Manager."""
     from .test_access import as_user, person
 
-    storeman = person("st@sml.lk", "store_supervisor", all_divisions=True)
-    listed = as_user(storeman).get("/api/v1/stores/")
+    stores_person = person("st@sml.lk", "store_supervisor", all_divisions=True)
+    listed = as_user(stores_person).get("/api/v1/stores/")
     assert listed.status_code == 200
     assert "IM-MAIN" in {s["code"] for s in listed.json()}
-    made = as_user(storeman).post(
+    made = as_user(stores_person).post(
         "/api/v1/stores/", {"code": "X1", "name": "X", "division": "IM"}, format="json"
     )
     assert made.status_code in (400, 403)

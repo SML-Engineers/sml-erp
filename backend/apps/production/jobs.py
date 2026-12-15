@@ -175,9 +175,11 @@ def work_divisions(user: User) -> list[Division]:
     """The divisions a job can be made in: the user's production divisions, those with
     machining sections first (the workshop makes tools, moulds and repairs). Head Office has
     no sections or stores, so a job there would never reach a shift report (retest round 3)."""
-    found = division_scope(user).filter(
-        division_type=Division.Type.PRODUCTION, is_active=True
-    ).order_by("code")
+    found = (
+        division_scope(user)
+        .filter(division_type=Division.Type.PRODUCTION, is_active=True)
+        .order_by("code")
+    )
     machining = set(
         Section.objects.filter(
             section_type=Section.Type.MACHINING, is_active=True, division__in=found

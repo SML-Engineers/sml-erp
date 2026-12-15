@@ -95,12 +95,12 @@ def test_the_production_manager_approves_and_stock_moves(ready, manager, supervi
     assert body["status"] == "approved" and body["approved_by"] == "Pm"
     report.refresh_from_db()
     # Backflush for 4,000 moulded caps (without the BOM's 5% allowance): 18 kg of PP,
-    # 0.36 kg of black; 3.96 bags for the 3,960 good caps.
+    # 0.36 kg of black; 4 whole bags for the 3,960 good caps (3.96 rounded up).
     issued = {x.item.code: (x.quantity, x.value) for x in report.stock_issue.lines.all()}
     assert issued == {
         "PP-H": (D("18"), D("9000")),
         "MB-BLK": (D("0.36"), D("540")),
-        "BAG-1K": (D("3.96"), D("79.20")),
+        "BAG-1K": (D("4"), D("80.00")),
     }
     assert report.stock_issue.lines.get(item__code="PP-H").lot_no == "L1"
     assert body["stock_issue"] == report.stock_issue.number
@@ -108,18 +108,18 @@ def test_the_production_manager_approves_and_stock_moves(ready, manager, supervi
     caps = ProductionReceipt.objects.get(item__code="CAP-28")
     assert (caps.quantity, caps.material_value, caps.regrind_credit, caps.value) == (
         D("3960"),
-        D("9619.20"),
+        D("9620.00"),
         D("600"),
-        D("9019.20"),
+        D("9020.00"),
     )
-    assert on_hand("CAP-28", order.number) == (D("3960"), D("9019.20"))
+    assert on_hand("CAP-28", order.number) == (D("3960"), D("9020.00"))
     assert on_hand("PP-H", f"RG{report.pk:06d}") == (D("1.2"), D("600"))
     assert on_hand("PP-H") == (D("83.2"), D("41600"))
     entry = report.receipt_entry
-    assert sum(x.debit for x in entry.lines.all()) == D("9619.20")
-    assert entry.lines.get(account__name="Raw materials used").credit == D("9619.20")
+    assert sum(x.debit for x in entry.lines.all()) == D("9620.00")
+    assert entry.lines.get(account__name="Raw materials used").credit == D("9620.00")
     assert Mould.objects.get(code="MD-001").shot_count == 500
-    assert [r["value"] for r in body["receipts"]] == ["9019.20", "600.00"]
+    assert [r["value"] for r in body["receipts"]] == ["9020.00", "600.00"]
     assert orders.payload(order, manager)["made"] == "3960"
     # Approved: locked, and receipts never change (database).
     with pytest.raises(DatabaseError, match="locked"), transaction.atomic():
@@ -291,3 +291,35 @@ def test_the_list_says_who_a_report_waits_for_and_who_returned_it(ready, manager
     assert people()["waiting"]["person"] == manager.full_name
     shift_approval.decide(manager, report, "send_back", "Rejects look low")
     assert people()["last"] == {"action": "return", "by": manager.full_name}
+
+
+def test_a_run_uses_its_bag_first_then_the_oldest_bags(  # noqa: F811
+    clock, planner, manager, cap, supervisor, press  # noqa: F811
+):
+    """Retest round 3: the shift's resin is more than the one 25 kg bag the supervisor named,
+    so the rest comes from the other bags, oldest first; approval is not refused."""
+    Item.objects.filter(category="raw_material").update(
+        inventory_account=Account.objects.get(name="Raw materials")
+    )
+    Item.objects.filter(code__in=["CAP-28", "BAG-1K"]).update(
+        inventory_account=Account.objects.get(name="Finished goods")
+    )
+    put_in("PP-H", "10", "5000", "L1", planner)
+    put_in("PP-H", "10", "5000", "L2", planner)
+    put_in("PP-H", "10", "5000", "L3", planner)
+    put_in("MB-BLK", "10", "15000", "M1", planner)
+    put_in("BAG-1K", "100", "2000", "B1", planner)
+    order = orders.release(planner, for_stock(planner))
+    report = shift_reports.open_report(
+        supervisor, {"section": "IM-MLD", "shift": "G", "day": TODAY.isoformat()}
+    )
+    # The run names bag L2; it needs 18 kg of PP.
+    shift_reports.save(supervisor, report, {"runs": [run(order, material_lot="L2")]})
+    shift_reports.submit(supervisor, report)
+    shift_approval.decide(manager, report, "approve")
+    report.refresh_from_db()
+    taken = sorted(
+        (x.lot_no, x.quantity) for x in report.stock_issue.lines.filter(item__code="PP-H")
+    )
+    assert taken == [("L1", D("8")), ("L2", D("10"))]
+    assert on_hand("PP-H", "L3") == (D("10"), D("5000"))

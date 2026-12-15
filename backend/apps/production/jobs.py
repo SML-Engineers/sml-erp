@@ -445,12 +445,48 @@ def _move(user: User, job: JobOrder, event: str, to: str, before: tuple, **more)
         return job
 
 
-def complete(user: User, job: JobOrder) -> JobOrder:
+def unused_material(job: JobOrder) -> list[tuple[Item, Decimal]]:
+    """Material issued to the job beyond what the pieces started on it could use (per piece
+    × pieces started, plus approved extra): it must go back to stores before the job is
+    completed, or its cost would land on the few pieces made (retest round 3)."""
+    started = job_cards.started(job)
+    could: dict[int, Decimal] = {}
+    for m in job.materials.filter(component__isnull=False):
+        need = (m.per_piece * started).quantize(QTY, ROUND_CEILING)
+        could[m.component_id] = could.get(m.component_id, ZERO) + need
+    for x in job.excess.filter(status=JobExcess.Status.APPROVED):
+        could[x.component_id] = could.get(x.component_id, ZERO) + x.quantity
+    out = []
+    for item_id, issued in net_issued(job).items():
+        extra = issued - could.get(item_id, ZERO)
+        if extra > 0:
+            out.append((Item.objects.get(pk=item_id), extra))
+    return out
+
+
+def complete(user: User, job: JobOrder, reason: str = "") -> JobOrder:
+    """Finished parts into stock. Completing a sales-order job with pieces still in work needs
+    a reason, and material not used by the pieces started goes back to
+    stores first; the rest of a sales line can then be made on a new job (retest round 3)."""
     if job_cards.held(job):
         raise JobError(
             f"{job.number} is on hold after a failed inspection: the Production Manager decides "
             "first."
         )
+    reason = _text(reason)[:300]
+    short = job_cards.in_work(job) if job.status == St.RELEASED and job.sales_line_id else ZERO
+    if short > 0:
+        if not reason:
+            raise JobError(
+                f"{_n(short)} of {_n(job.quantity)} pieces of {job.number} are still in work: "
+                "give the reason for completing it short."
+            )
+        unused = unused_material(job)
+        if unused:
+            listed = ", ".join(f"{_n(q)} {item.unit} of {item.code}" for item, q in unused)
+            raise JobError(
+                f"Return the material the pieces started did not use to stores first: {listed}."
+            )
     with transaction.atomic():
         job = _move(
             user,
@@ -459,6 +495,7 @@ def complete(user: User, job: JobOrder) -> JobOrder:
             St.COMPLETED,
             (St.RELEASED,),
             completed_at=timezone.now(),
+            **({"end_reason": reason} if reason else {}),
         )
         # P3-16: its finished parts into stock at the job's Work in progress.
         steps = job_cards.flow(job)
@@ -899,6 +936,10 @@ def payload(job: JobOrder, user: User) -> dict:
         "can_edit": planner and job.status == St.DRAFT,
         "can_release": planner and job.status == St.DRAFT,
         "can_complete": planner and job.status == St.RELEASED,
+        # Retest round 3: pieces still in work when a sales-order job is completed need a reason.
+        "in_work": _n(job_cards.in_work(job))
+        if job.status == St.RELEASED and job.sales_line_id
+        else "0",
         "can_close": planner and job.status == St.COMPLETED,
         "can_cancel": planner and job.status in OPEN,
         "can_issue": stores and job.status == St.RELEASED,

@@ -252,7 +252,7 @@ def test_a_job_completed_after_the_last_delivery_closes_on_completion(
     deliver(executive, shaft_order, "20")
     job.refresh_from_db()
     assert job.status == "released"  # not made yet: it stays open
-    job = jobs.complete(planner, job)
+    job = jobs.complete(planner, job, "Delivered from old stock")
     assert job.status == "closed" and OrderClose.objects.get(job=job).automatic
 
 

@@ -5248,7 +5248,7 @@
     "bomRev": "BOM rev {{revision}}",
     "posted": "{{number}} posted.",
     "release": "Release",
-    "complete": "Completed",
+    "complete": "Mark completed",
     "closeJob": "Close the job",
     "cancelReason": "Reason for cancelling",
     "cancel": "Cancel the job",
@@ -5404,7 +5404,9 @@
     "transferIt": "Post the transfer",
     "transferred": "Transferred on {{date}}: journal {{journal}}",
     "assetMade": "Fixed asset {{asset}} registered; its depreciation terms are waiting for the Director.",
-    "otherItem": "Another item…"
+    "otherItem": "Another item…",
+    "shortReason": "Reason for completing it short ({{count}} still in work)",
+    "completedShort": "Completed short: {{reason}}"
   },
   "costs": {
     "title": "Costs so far",
@@ -5437,9 +5439,10 @@
     },
     "ledger": {
       "wip": "In the accounts as work in progress: {{amount}}.",
-      "completed": "Completed: {{quantity}} finished, {{amount}} moved from work in progress into finished goods (anything not finished went to cost of sales).",
+      "completed": "Completed: {{quantity}} finished, {{amount}} moved from work in progress into their value in finished goods.",
       "intoStock": "In the accounts: these costs are added to the stock value of the parts made (material is already there).",
-      "notPosted": "Not posted to the accounts: this job has no stock part, or makes a mould or tool. The costs are for information."
+      "notPosted": "Not posted to the accounts: this job has no stock part, or makes a mould or tool. The costs are for information.",
+      "nothingFinished": "Completed with nothing finished: {{amount}} went from work in progress to cost of sales."
     },
     "document": "Source document"
   },
@@ -6155,7 +6158,8 @@
     "deleteAccount": "Delete {{name}}?",
     "mergeAccount": "Merge {{name}} into {{into}}? Its history and sub-accounts move to {{into}}. A merge cannot be undone.",
     "importChart": "Import the chart of accounts from {{file}}?",
-    "removeCreditNote": "Remove the supplier's credit note {{credit}} from debit note {{number}}? It can then be recorded again."
+    "removeCreditNote": "Remove the supplier's credit note {{credit}} from debit note {{number}}? It can then be recorded again.",
+    "completeShort": "Mark job {{doc}} as completed with {{count}} of {{quantity}} pieces still in work? They will not be made on this job."
   },
   "totals": {
     "title": "Totals",

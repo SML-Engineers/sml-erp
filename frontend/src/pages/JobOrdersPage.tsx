@@ -295,6 +295,7 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
   const key = ["job-order", id];
   const found = useQuery({ queryKey: key, queryFn: () => getJob(id) });
   const [reason, setReason] = useState("");
+  const [shortReason, setShortReason] = useState("");
   const [done, setDone] = useState("");
   const saved = (j: JobOrder) => {
     if (j.stock_issue) setDone(j.stock_issue);
@@ -307,6 +308,7 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
   });
   const j = found.data;
   if (!j) return <ErrorLine error={found.error} />;
+  const short = Number(j.in_work ?? "0") > 0;
   return (
     <section className="panel" aria-label={t("job.panel", { number: j.number })}>
       <h2>
@@ -327,7 +329,9 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
         {j.routing ? t("job.routingRev", { revision: j.routing.revision }) : t("job.noRouting")}
         {j.bom && <> · {t("job.bomRev", { revision: j.bom.revision })}</>}
       </p>
-      {j.end_reason && <p className="notice">{t("prodOrder.cancelled", { reason: j.end_reason })}</p>}
+      {j.end_reason && (
+        <p className="notice">{j.status === "cancelled" ? t("prodOrder.cancelled", { reason: j.end_reason }) : t("job.completedShort", { reason: j.end_reason })}</p>
+      )}
       {j.on_hold && (
         <p className="notice form-error" role="status">
           {t("job.onHold")}
@@ -355,7 +359,7 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
             {t("job.release")}
           </button>
         )}
-        {j.can_complete && (
+        {j.can_complete && !short && (
           <button type="button" disabled={act.isPending} onClick={() => void sure(t("confirm.completeOrder", { doc: j.number, item: j.description || j.item, quantity: formatQuantity(j.quantity), unit: j.unit }), t("job.complete"), () => act.mutate({ action: "complete" }))}>
             {t("job.complete")}
           </button>
@@ -369,6 +373,23 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
           {t("job.close")}
         </button>
       </div>
+      {j.can_complete && short && (
+        // Retest round 3: pieces still in work; completing short needs a reason.
+        <div className="inline-form">
+          <label>
+            {t("job.shortReason", { count: formatQuantity(j.in_work) })}
+            <input value={shortReason} onChange={(e) => setShortReason(e.target.value)} />
+          </label>
+          <button
+            type="button"
+            className="secondary"
+            disabled={act.isPending || !shortReason.trim()}
+            onClick={() => void sure(t("confirm.completeShort", { doc: j.number, count: formatQuantity(j.in_work), quantity: formatQuantity(j.quantity) }), t("job.complete"), () => act.mutate({ action: "complete", body: { reason: shortReason } }), true)}
+          >
+            {t("job.complete")}
+          </button>
+        </div>
+      )}
       {j.can_cancel && (
         <div className="inline-form">
           <label>

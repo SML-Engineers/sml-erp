@@ -211,6 +211,8 @@ export interface JobOrder extends JobRow {
   can_edit: boolean;
   can_release: boolean;
   can_complete: boolean;
+  /** Pieces neither finished nor rejected (a sales-order job): completing it then needs a reason. */
+  in_work: string;
   can_close: boolean;
   can_cancel: boolean;
   can_issue: boolean;

@@ -1055,7 +1055,7 @@ class JobOrderActionView(_Jobs):
             if action == "release":
                 job = jobs.release(request.user, job)
             elif action == "complete":
-                job = jobs.complete(request.user, job)
+                job = jobs.complete(request.user, job, d.get("reason", ""))
             elif action == "close":
                 job = jobs.close(request.user, job)
             elif action == "cancel":

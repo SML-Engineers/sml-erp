@@ -188,15 +188,34 @@ def planned_for(
     line: SalesOrderLine, *, but: ProductionOrder | None = None, but_job=None
 ) -> Decimal:
     """What the line's production orders and job orders (P3-11), not cancelled, already
-    make."""
+    make. An order or job that was completed counts what it really made (retest round 3: a
+    job completed with 9 of 30 finished leaves 21 to make on a new job)."""
+    from . import job_cards
+
     found = ProductionOrder.objects.filter(sales_line=line).exclude(status=St.CANCELLED)
     if but is not None:
         found = found.exclude(pk=but.pk)
     jobs = JobOrder.objects.filter(sales_line=line).exclude(status=JobOrder.Status.CANCELLED)
     if but_job is not None:
         jobs = jobs.exclude(pk=but_job.pk)
-    return (found.aggregate(total=Sum("quantity"))["total"] or ZERO) + (
-        jobs.aggregate(total=Sum("quantity"))["total"] or ZERO
+    ended = (St.COMPLETED, St.CLOSED)
+    total = found.exclude(status__in=ended).aggregate(total=Sum("quantity"))["total"] or ZERO
+    for order in found.filter(status__in=ended):
+        total += made_of(order)
+    job_ended = (JobOrder.Status.COMPLETED, JobOrder.Status.CLOSED)
+    total += jobs.exclude(status__in=job_ended).aggregate(total=Sum("quantity"))["total"] or ZERO
+    for job in jobs.filter(status__in=job_ended):
+        total += job_cards.finished(job)
+    return total
+
+
+def made_of(order: ProductionOrder) -> Decimal:
+    """Good pieces of the order's part from approved shift reports (P3-09)."""
+    return (
+        order.receipts.filter(undone=False, item=order.item).aggregate(total=Sum("quantity"))[
+            "total"
+        ]
+        or ZERO
     )
 
 
@@ -619,12 +638,7 @@ def payload(order: ProductionOrder, user: User) -> dict:
     shots = _factor(bom, cavities, order.quantity)[1] if bom is not None else None
     mould = order.mould or (bom.mould if bom else None)
     needs = requirements(order)
-    made = (
-        order.receipts.filter(undone=False, item=order.item).aggregate(total=Sum("quantity"))[
-            "total"
-        ]
-        or ZERO
-    )
+    made = made_of(order)
     return row(order) | {
         "made": _n(made),  # good pieces from approved shift reports (P3-09)
         "sales_line": _sales(order.sales_line),

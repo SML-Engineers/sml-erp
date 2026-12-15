@@ -171,6 +171,36 @@ def flow(job: JobOrder, totals: dict | None = None) -> list[dict]:
     return out
 
 
+def finished(job: JobOrder) -> Decimal:
+    """Good pieces through the last operation (what went into stock when it was completed)."""
+    from .models import JobCompletion
+
+    # A query, not job.completion: that would cache "none" on the caller's object.
+    done = JobCompletion.objects.filter(job_id=job.pk).values_list("quantity", flat=True).first()
+    if done is not None:
+        return done
+    steps = flow(job)
+    return steps[-1]["finished"] if steps else ZERO
+
+
+def in_work(job: JobOrder) -> Decimal:
+    """Pieces neither finished nor rejected: still in hand, at a supplier or for rework."""
+    steps = flow(job)
+    if not steps:
+        return ZERO
+    rejected = sum((f["rejected"] for f in steps), ZERO)
+    return max(job.quantity - steps[-1]["finished"] - rejected, ZERO)
+
+
+def started(job: JobOrder) -> Decimal:
+    """Pieces worked on at the first operation: completed, rejected or sent for rework."""
+    steps = flow(job)
+    if not steps:
+        return ZERO
+    first = steps[0]
+    return first["completed"] + first["rejected"] + first["rework"]
+
+
 def progress(job: JobOrder) -> list[dict]:
     return [
         {

@@ -149,14 +149,14 @@ def _default_schedule(quantity: Decimal) -> list[Delivery]:
     return [Delivery(timezone.localdate(), quantity)]
 
 
-def _ask_again(existing, made_from: str, again: bool) -> None:
-    """Testing T17 (21 Nov 2026): a second order from the same quotation or proforma is
-    possible (a call-off, a split) but asked for, so a duplicate isn't made by mistake."""
+def _ask_again(existing, made_for: str, again: bool) -> None:
+    """Testing T17 (21 Nov 2026): a second order from the same quotation is possible (a
+    call-off, a split) but asked for, so a duplicate isn't made by mistake."""
     numbers = [o.number for o in existing]
     if numbers and not again:
         raise SalesError(
             f"{', '.join(numbers)} already {'exists' if len(numbers) == 1 else 'exist'} for "
-            f"this {made_from}. Make another sales order?"
+            f"{made_for}. Make another sales order?"
         )
 
 
@@ -171,7 +171,7 @@ def from_quotation(user: User, quotation: Quotation, *, again: bool = False) -> 
         raise SalesError("You cannot see this quotation.")
     if quotation.status != Quotation.Status.ACCEPTED:
         raise SalesError("A sales order is made from an accepted quotation: mark it won first.")
-    _ask_again(_open_orders(quotation=quotation), "quotation", again)
+    _ask_again(_open_orders(quotation=quotation), "this quotation", again)
     with audit_context("sales_order_created"), transaction.atomic():
         contact = quotation.contact if quotation.contact and quotation.contact.is_active else None
         order = _new(
@@ -207,7 +207,13 @@ def from_proforma(user: User, proforma: ProformaInvoice, *, again: bool = False)
         raise SalesError("You cannot see this proforma.")
     if proforma.status != ProformaInvoice.Status.ISSUED:
         raise SalesError("A sales order is made from an issued proforma.")
-    _ask_again(_open_orders(proforma=proforma), "proforma", again)
+    # Round 1 retest (14 Dec 2026): every order of the proforma's quotation counts, also one
+    # made straight from the quotation or from another proforma, as on the quotation page.
+    _ask_again(
+        _open_orders(quotation=proforma.quotation),
+        f"quotation {proforma.quotation.label}",
+        again,
+    )
     with audit_context("sales_order_created"), transaction.atomic():
         order = _new(
             user,

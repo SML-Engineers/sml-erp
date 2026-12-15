@@ -68,6 +68,8 @@ test("approve all shows the count and total, then confirms them together", async
   fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
   const check = screen.getByRole("alertdialog", { name: "Check before confirming" });
   expect(check).toHaveTextContent("Approve 2 vouchers totalling LKR 3,000.00, and reject 1?");
+  // Round 1 retest (14 Dec 2026): No on the left, as in every "Are you sure?".
+  expect(within(check).getAllByRole("button").map((b) => b.textContent)).toEqual(["No, go back", "Yes, confirm"]);
   fireEvent.click(within(check).getByRole("button", { name: "Yes, confirm" }));
   await waitFor(() =>
     expect(calls).toHaveBeenCalledWith(

@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core import exports
+from apps.core.access import kept_from_money
 from apps.core.exports import Column
 from apps.core.models import Division
 from apps.core.permissions import AreaAccess
@@ -26,6 +27,12 @@ class _Payables(APIView):
     access_area = "vouchers"
     access_also_area = "accounting"
     access_write_level = "enter"
+
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        # The Admin is kept apart from money (owner's retest, Round 5).
+        if kept_from_money(request.user):
+            self.permission_denied(request)
 
 
 def _error(error):

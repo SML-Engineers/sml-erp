@@ -32,7 +32,7 @@ from apps.accounting import journal, taxes
 from apps.accounting.models import Account, TaxCode, TaxComponent
 from apps.accounting.services import AccountingError
 from apps.core import approvals
-from apps.core.access import division_scope, effective_access
+from apps.core.access import division_scope, effective_access, kept_from_money
 from apps.core.approvals import ApprovalError
 from apps.core.audit import audit_context
 from apps.core.models import ApprovalState, User
@@ -86,7 +86,7 @@ def can_request_exception(user: User) -> bool:
 
 
 def can_view(user: User) -> bool:
-    return effective_access(user).has("vouchers", "view")
+    return effective_access(user).has("vouchers", "view") and not kept_from_money(user)
 
 
 def visible(user: User) -> QuerySet[SupplierInvoice]:

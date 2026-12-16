@@ -84,6 +84,23 @@ def total_rows(invoice: TaxInvoice) -> list[tuple]:
     for t in after:
         out.append((f"{t.label} amount", money(t.amount), False, t.label, _rate(t.rate)))
     out.append(("Total amount including VAT", money(invoice.total_amount), True, "", ""))
+    # Owner's answer E, Round 5 (16 Dec 2026): an advance set off against the invoice is shown
+    # under the total, so the customer sees why less is to be paid. The tax total above is
+    # unchanged (the Inland Revenue's format).
+    set_offs = list(invoice.set_offs.select_related("advance").order_by("set_off_date", "pk"))
+    if set_offs:
+        for o in set_offs:
+            out.append(
+                (
+                    f"Less: advance received, {o.advance.number} of {_day(o.advance.receipt_date)}",
+                    f"-{money(o.amount)}",
+                    False,
+                    "",
+                    "",
+                )
+            )
+        left = invoice.total_amount - sum((o.amount for o in set_offs), Decimal("0"))
+        out.append(("Balance to pay", money(left), True, "", ""))
     return out
 
 

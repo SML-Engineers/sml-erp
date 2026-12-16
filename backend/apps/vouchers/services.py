@@ -1305,9 +1305,9 @@ def actions(user: User, voucher: Voucher, waiting: dict[int, bool] | None = None
     if why_not_cancel(user, voucher) is None:
         allowed.append("cancel")
     if effective_access(user).can("record_payment"):
-        from apps.payments.services import why_not_payable
+        from apps.payments.services import why_not_payable, why_not_yours
 
-        if why_not_payable(voucher) is None:
+        if why_not_payable(voucher) is None and why_not_yours(user, voucher) is None:
             allowed.append("pay")
     if can_delete(user, voucher) is None:
         allowed.append("delete")

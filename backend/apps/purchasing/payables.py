@@ -34,13 +34,12 @@ from django.utils import timezone
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
-from apps.core.access import division_scope, effective_access
+from apps.core.access import division_scope, effective_access, kept_from_money
 from apps.core.audit import audit_context
 from apps.core.models import User
 from apps.masters.models import Supplier
 from apps.payments.models import SupplierPayment
-from apps.vouchers.models import VoucherLine
-from apps.vouchers.services import INVOICE_FREED
+from apps.vouchers.models import Voucher, VoucherLine
 
 from .models import (
     AdvanceSetOff,
@@ -65,12 +64,19 @@ MAX_BYTES = 5 * 1024 * 1024
 WEEK = timedelta(days=7)
 St = SupplierStatement.Status
 
+# A bill on a voucher is owed once the Director has approved it (owner's answers A and B,
+# Round 5, 16 Dec 2026): drafts, vouchers still being checked and returned ones are not
+# agreed yet, so they are not counted.
+OWED = (Voucher.Status.DIRECTOR_APPROVED, Voucher.Status.PARTLY_PAID, Voucher.Status.PAID)
+
 
 # --- Who may do what ---------------------------------------------------------------------
 
 
 def can_view(user: User) -> bool:
     access = effective_access(user)
+    if kept_from_money(user):
+        return False
     return access.has("vouchers", "view") or access.has("accounting", "view")
 
 
@@ -130,7 +136,7 @@ def open_items(
     ).select_related("supplier", "division")
     lines = (
         VoucherLine.objects.filter(voucher__payee__isnull=False, advance_order__isnull=True)
-        .exclude(voucher__status__in=INVOICE_FREED)
+        .filter(voucher__status__in=OWED)
         .select_related("voucher__payee", "voucher__division")
     )
     if user is not None:
@@ -549,7 +555,7 @@ def our_records(supplier: Supplier, currency, start: date, end: date) -> tuple[l
             VoucherLine.objects.filter(
                 voucher__payee=supplier, supplier_invoice__isnull=True, advance_order__isnull=True
             )
-            .exclude(voucher__status__in=INVOICE_FREED)
+            .filter(voucher__status__in=OWED)
             .select_related("voucher")
         ):
             when = line.invoice_date or line.voucher.voucher_date

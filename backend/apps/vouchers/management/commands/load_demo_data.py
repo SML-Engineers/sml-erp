@@ -46,8 +46,8 @@ from reportlab.pdfgen import canvas
 from apps.accounting import services as chart
 from apps.accounting import taxes
 from apps.accounting.models import Account, DetailType, TaxCode, TaxComponent
-from apps.core import crypto
-from apps.core.models import Division, Role, User, UserRole
+from apps.core import crypto, organisation
+from apps.core.models import AccessOverride, Company, Division, Role, User, UserRole
 from apps.inventory import inspections, items, receipts
 from apps.inventory.inspections import ParameterInput, ResultInput
 from apps.inventory.models import IncomingInspection
@@ -104,7 +104,21 @@ PARTS = (
     "workshop_operators",
     "workshop_inspection",
     "retest",
+    "tax_details",
 )
+# Owner's retest, Round 5 (16 Dec 2026): made-up tax details, so VAT is added by default on
+# POs to VAT-registered suppliers and the first tax invoice can be issued straight away.
+# (supplier name, VAT registration no.); the company's TIN and VAT no.; division -> tax
+# invoice code. Only blanks are filled: anything typed in on this PC is kept.
+DEMO_SUPPLIER_VAT = [
+    ("Lanka Steel Traders", "114567001-7000"),
+    ("Polymer Resins Lanka (Pvt) Ltd", "114567002-7000"),
+    ("Ceylon Oxygen Ltd", "114567003-7000"),
+    ("Precision Tools Lanka (Pvt) Ltd", "114567004-7000"),
+    ("Dialog Axiata PLC", "114567005-7000"),
+]
+DEMO_COMPANY_TAX = {"tin": "114500001", "vat_no": "114500001-7000"}
+DEMO_INVOICE_CODES = {"WS": "W1", "IM": "M1"}
 # Owner's answer to Q3 (12 Nov 2026): made-up workshop operators, so the Operator list of a
 # workshop shift report is not empty. (number, name, section)
 WORKSHOP_OPERATORS = [
@@ -152,6 +166,7 @@ class Command(BaseCommand):
         try:
             with transaction.atomic():
                 people = self.people(secret, missing)
+                self.bank_rights(people, missing)
                 if "vouchers" in missing:
                     self.setup(people)
                     self.vouchers(people)
@@ -171,6 +186,8 @@ class Command(BaseCommand):
                     self.workshop_inspection(people)
                 if "retest" in missing:
                     self.retest(people)
+                if "tax_details" in missing:
+                    self.tax_details(people)
         except CommandError:
             raise
         except Exception as error:  # a clash with data already typed in on this PC
@@ -185,6 +202,8 @@ class Command(BaseCommand):
             from apps.inventory.models import InspectionPlan
 
             return InspectionPlan.objects.filter(item__code="SH-600", is_active=True).exists()
+        if part == "tax_details":
+            return Division.objects.filter(code="IM").exclude(tax_invoice_code="").exists()
         if part == "workshop_operators":
             from apps.payroll.models import Employee
 
@@ -209,6 +228,28 @@ class Command(BaseCommand):
             user.save()
             people[key] = User.objects.get(pk=user.pk)
         return people
+
+    @staticmethod
+    def bank_rights(p: dict, parts: list[str]) -> None:
+        """Owner's answer D, Round 5: changing bank details is given person by person and
+        confirmed by the Director. The demo Accountants have it, as the Admin would give it."""
+        director = p.get("director")
+        if director is None:
+            return
+        for key, _, role, part in PEOPLE:
+            user = p.get(key)
+            if part not in parts or user is None or role != "accountant":
+                continue
+            AccessOverride.objects.create(
+                user=user,
+                action="change_bank_details",
+                effect=AccessOverride.Effect.GRANT,
+                reason="Demo data: the Accountant enters and checks bank details",
+                is_sensitive=True,
+                created_by=director,
+                confirmed_by=director,
+                confirmed_at=timezone.now(),
+            )
 
     def existing(self) -> None:
         """The bank account and suppliers of the vouchers part, loaded earlier."""
@@ -1198,6 +1239,27 @@ class Command(BaseCommand):
             ],
         )
         workflow.submit(p["sales2"], q, "New colour for the same customer")
+
+    def tax_details(self, p: dict) -> None:
+        """Fill in blank tax details (owner's retest, Round 5): suppliers' VAT numbers, the
+        company's TIN and VAT number, and each production division's tax invoice code."""
+        for name, vat_no in DEMO_SUPPLIER_VAT:
+            supplier = Supplier.objects.filter(name=name, vat_no="").first()
+            if supplier is not None:
+                suppliers.update_supplier(
+                    p["clerk"], supplier, {"vat_no": vat_no}, reason="Demo tax details"
+                )
+        company = Company.objects.get(pk=1)
+        blanks = {k: v for k, v in DEMO_COMPANY_TAX.items() if not getattr(company, k)}
+        if blanks:
+            organisation.update_company(blanks, reason="Demo tax details")
+        for code, invoice_code in DEMO_INVOICE_CODES.items():
+            division = Division.objects.filter(code=code, tax_invoice_code="").first()
+            taken = Division.objects.filter(tax_invoice_code=invoice_code).exists()
+            if division is not None and not taken:
+                organisation.update_division(
+                    division, {"tax_invoice_code": invoice_code}, reason="Demo tax details"
+                )
 
     def report(self, secret: str, parts: list[str]) -> None:
         uri = pyotp.TOTP(secret).provisioning_uri(

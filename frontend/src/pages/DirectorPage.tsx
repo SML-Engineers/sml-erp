@@ -186,7 +186,7 @@ export default function DirectorPage() {
       {queue.data && all.length === 0 && <p className="muted">{t("director.empty")}</p>}
       {rows.length > 0 && (
         <div className="table-wrap">
-          <table aria-label={t("director.title")}>
+          <table aria-label={t("director.title")} className="stack-on-phone">
             <thead>
               <tr>
                 <th>{t("vouchers.number")}</th>
@@ -202,18 +202,18 @@ export default function DirectorPage() {
             <tbody>
               {rows.map((v) => (
                 <tr key={v.id} className={missing.includes(v.id) ? "row-error" : undefined}>
-                  <td>
+                  <td className="card-title">
                     <button type="button" className="link-button mono" onClick={() => setOpen(v.id)}>
                       {v.number}
                     </button>
                     {v.attachments > 0 && <FilesIcon />}
                     <VoucherActions voucher={v} />
                   </td>
-                  <td>{v.voucher_date}</td>
-                  <td>{v.payee?.name ?? v.voucher_type.name}</td>
-                  <td>{v.division}</td>
-                  <td className="num">{formatDecimal(v.total_amount)}</td>
-                  <td>
+                  <td data-label={t("vouchers.date")}>{v.voucher_date}</td>
+                  <td data-label={t("vouchers.payee")}>{v.payee?.name ?? v.voucher_type.name}</td>
+                  <td data-label={t("director.division")}>{v.division}</td>
+                  <td className="num" data-label={t("vouchers.total")}>{formatDecimal(v.total_amount)}</td>
+                  <td data-label={t("director.approve")}>
                     <input
                       type="checkbox"
                       aria-label={t("director.approveOne", { number: v.number })}
@@ -221,7 +221,7 @@ export default function DirectorPage() {
                       onChange={(e) => choose(v.id, "approve", e.target.checked)}
                     />
                   </td>
-                  <td>
+                  <td data-label={t("director.reject")}>
                     <input
                       type="checkbox"
                       aria-label={t("director.rejectOne", { number: v.number })}
@@ -229,7 +229,7 @@ export default function DirectorPage() {
                       onChange={(e) => choose(v.id, "reject", e.target.checked)}
                     />
                   </td>
-                  <td>
+                  <td data-label={t("director.reason")}>
                     <input
                       aria-label={t("director.reasonFor", { number: v.number })}
                       value={reasons[v.id] ?? ""}

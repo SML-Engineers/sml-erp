@@ -1274,7 +1274,7 @@
     "reset": "Reset",
     "reasonsMissing": "Give a reason for every voucher you reject (highlighted).",
     "check": "Check before confirming",
-    "summary": "Approve {{approve}} vouchers totalling LKR {{total}}, and reject {{reject}}?",
+    "summary": "Approve {{approve}} voucher(s) totalling LKR {{total}}, and reject {{reject}}?",
     "yes": "Yes, confirm",
     "no": "No, go back",
     "done": "Done: {{approved}} approved, {{rejected}} rejected.",
@@ -1437,7 +1437,9 @@
     "statusPending": "Cancellation waiting for {{who}}",
     "statusCancelledBy": "Cancelled, approved by {{person}}",
     "statusRefusedBy": "Paid (cancellation refused by {{person}})",
-    "theDirector": "the Director"
+    "theDirector": "the Director",
+    "moreThanLeft": "Only {{currency}} {{amount}} of voucher {{number}} is left to pay. Enter that or less.",
+    "notYours": "Someone else pays this (you made or approved it)"
   },
   "exports": {
     "excel": "Excel",
@@ -1946,7 +1948,8 @@
     "fromQuotation": "Quotation",
     "nothingToSetOff": "No tax invoices of this customer to set off yet.",
     "setOffPart": "Partly set off",
-    "setOffFull": "Set off in full"
+    "setOffFull": "Set off in full",
+    "printDraft": "Print a draft (PDF, marked DRAFT: not a receipt until approved)"
   },
   "proformas": {
     "title": "Proforma invoices",

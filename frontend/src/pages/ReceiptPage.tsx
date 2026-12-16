@@ -115,7 +115,7 @@ export default function ReceiptPage() {
           </div>
           <p>
             <a className="button-link secondary" href={receiptPdfUrl(r.id)} target="_blank" rel="noreferrer">
-              {t("advances.printReceipt")}
+              {r.status === "awaiting_approval" ? t("advances.printDraft") : t("advances.printReceipt")}
             </a>
           </p>
           {r.can_approve && (

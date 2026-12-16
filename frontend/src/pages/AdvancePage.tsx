@@ -106,7 +106,7 @@ export default function AdvancePage() {
           </dl>
           <p>
             <a className="button-link secondary" href={receiptUrl(a.id)} target="_blank" rel="noreferrer">
-              {t("advances.printReceipt")}
+              {a.status === "awaiting_approval" ? t("advances.printDraft") : t("advances.printReceipt")}
             </a>
           </p>
           {a.can_approve && (

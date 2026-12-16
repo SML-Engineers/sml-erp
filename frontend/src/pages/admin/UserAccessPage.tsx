@@ -135,7 +135,7 @@ export default function UserAccessPage({ me }: { me: CurrentUser }) {
                       {o.effect === "grant" ? "+" : "−"}{" "}
                       {o.action
                         ? (grid.data?.actions.find((a) => a.action === o.action)?.label ?? o.action)
-                        : `${o.area} · ${o.level}`}
+                        : `${grid.data?.areas.find((a) => a.area === o.area)?.label ?? o.area} · ${t(`access.level.${o.level}`)}`}
                     </td>
                     <td>{o.reason}</td>
                     <td>{o.ends_on ?? "—"}</td>

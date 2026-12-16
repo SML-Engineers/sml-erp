@@ -1815,6 +1815,22 @@ ul.plain-list li {
     text-align: left;
   }
 
+  table.stack-on-phone tfoot,
+  table.stack-on-phone tfoot tr {
+    display: block;
+    width: 100%;
+  }
+
+  table.stack-on-phone tfoot th {
+    display: inline-block;
+    padding: 4px 12px 4px 0;
+    border: 0;
+  }
+
+  table.stack-on-phone tfoot th:empty {
+    display: none;
+  }
+
   table.stack-on-phone td.card-title {
     font-weight: 600;
     text-align: left;

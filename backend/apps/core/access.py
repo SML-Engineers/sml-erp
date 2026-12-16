@@ -11,6 +11,7 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from .access_defaults import (
+    ACTION_IMPLIES,
     ACTIONS,
     AREAS,
     CONFLICTING_PAIRS,
@@ -126,6 +127,10 @@ def access_once_active(user: User) -> EffectiveAccess:
                 actions.add(o.action)
             else:
                 raw.setdefault(o.area, set()).add(o.level)
+    for action in actions:
+        if action in ACTION_IMPLIES:
+            area, level = ACTION_IMPLIES[action]
+            raw.setdefault(area, set()).add(level)
     for o in overrides:
         if o.effect == AccessOverride.Effect.REMOVE:
             if o.action:
@@ -136,6 +141,25 @@ def access_once_active(user: User) -> EffectiveAccess:
     access.areas = _expand(raw)
     access.actions = actions
     return access
+
+
+def kept_from_money(user: User) -> bool:
+    """The Admin is kept apart from money (spec 1.1, UAT X5): an administrator who holds no
+    money role sees vouchers only to delete unpaid ones, never supplier invoices, payables
+    or supplier statements (owner's retest, Round 5, 16 Dec 2026)."""
+    if not user or not user.is_authenticated:
+        return True
+    is_admin = Role.objects.filter(
+        code="system_admin", is_active=True, assignments__user=user
+    ).exists()
+    if not is_admin:
+        return False
+    access = effective_access(user)
+    return not (
+        access.has("vouchers", "enter")
+        or access.can("record_payment")
+        or access.has("accounting", "view")
+    )
 
 
 def has_access(user: User, area: str, level: str = "view") -> bool:

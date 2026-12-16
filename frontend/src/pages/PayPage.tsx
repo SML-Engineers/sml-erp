@@ -17,7 +17,7 @@ import {
   whtCertificateUrl,
 } from "../api/payments";
 import { voucherPrintUrl, vouchersKey } from "../api/vouchers";
-import { formatDecimal } from "../lib/decimal";
+import { compareDecimal, formatDecimal, isDecimal } from "../lib/decimal";
 import { factoryToday } from "../lib/time";
 import { useConfirm } from "../components/ConfirmDialog";
 import { WithJournal } from "../components/JournalLink";
@@ -47,7 +47,12 @@ export default function PayPage() {
           {t("payments.notPayable")}
         </p>
       )}
-      {!done && voucher && accounts.data && (
+      {!done && voucher?.not_yours && (
+        <p className="form-error" role="alert">
+          {voucher.not_yours}
+        </p>
+      )}
+      {!done && voucher && !voucher.not_yours && accounts.data && (
         <PayForm key={voucher.id} voucher={voucher} accounts={accounts.data} onDone={setDone} />
       )}
     </main>
@@ -95,9 +100,18 @@ function PayForm(props: { voucher: ToPayRow; accounts: PayAccount[]; onDone: (p:
   });
 
   const confirm = useConfirm();
+  const [tooMuch, setTooMuch] = useState("");
   async function submit(event: FormEvent) {
     event.preventDefault();
     const currency = account && account.currency !== "LKR" ? account.currency : "LKR";
+    // Owner's retest, Round 5: more than is left is stopped here, before "Pay ...?" is asked.
+    const left = currency !== "LKR" && voucher.foreign ? voucher.foreign.left : toReceive;
+    const typed = amount.replace(/,/g, "").trim();
+    if (isDecimal(typed) && compareDecimal(typed, left) > 0) {
+      setTooMuch(t("payments.moreThanLeft", { currency, amount: formatDecimal(left), number: voucher.number }));
+      return;
+    }
+    setTooMuch("");
     const yes = await confirm({
       question: t("confirm.pay", {
         currency,
@@ -208,6 +222,11 @@ function PayForm(props: { voucher: ToPayRow; accounts: PayAccount[]; onDone: (p:
           {t("payments.save")}
         </button>
       </div>
+      {tooMuch && (
+        <p className="wide form-error" role="alert">
+          {tooMuch}
+        </p>
+      )}
       {save.error && (
         <p className="wide form-error" role="alert">
           {save.error instanceof ApiError && save.error.detail ? save.error.detail : t("common.error")}

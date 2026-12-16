@@ -835,6 +835,7 @@
       "advance_set_off": "Supplier advance set off",
       "supplier_return": "Return to supplier",
       "supplier_payment": "Supplier payment",
+      "voucher_accrual": "Voucher approved (owed to supplier)",
       "customer_advance": "Customer advance",
       "tax_invoice": "Tax invoice",
       "credit_note": "Credit note",

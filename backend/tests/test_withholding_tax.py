@@ -132,8 +132,8 @@ def test_a_full_payment_keeps_the_wht_and_gives_a_certificate(
     assert payment.wht_certificate.startswith(f"WHT{payment.payment_date:%y%m}")
     assert entry_lines(payment) == [
         ("1030", None, D("0"), D("950.00")),
+        ("2000", "WS", D("1000.00"), D("0")),
         ("2120", "WS", D("0"), D("50.00")),
-        ("6210", "WS", D("1000.00"), D("0")),
     ]
     assert fresh(voucher).status == Voucher.Status.PAID
     assert services.to_receive(fresh(voucher)) == D("0.00")

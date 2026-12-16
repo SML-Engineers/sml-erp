@@ -690,8 +690,9 @@ STATUS_FROM_ENGINE = {
 }
 
 
-def sync_status(voucher: Voucher) -> Voucher:
-    """Keep the voucher's status in step with its approval (levels 2 and 3)."""
+def sync_status(voucher: Voucher, user: User | None = None) -> Voucher:
+    """Keep the voucher's status in step with its approval (levels 2 and 3). On the
+    Director's approval (by `user`) the bill is booked as owed (payments.accruals)."""
     state = approvals.state_of(DOC, voucher.pk)
     if state is None or state.status == ApprovalState.Status.WITHDRAWN:
         return voucher
@@ -709,7 +710,25 @@ def sync_status(voucher: Voucher) -> Voucher:
         _order_costs(voucher)
         if status == Voucher.Status.REJECTED:
             _restore_parent(voucher)
+        if status == Voucher.Status.DIRECTOR_APPROVED and user is not None:
+            _book_as_owed(user, voucher)
     return voucher
+
+
+def _book_as_owed(user: User, voucher: Voucher) -> None:
+    """Owner's answer A: the approved bill is owed now. An approved amendment replaces the
+    voucher it amends, so that one's booking is reversed."""
+    from apps.payments import accruals
+    from apps.payments.services import PaymentError
+
+    try:
+        if voucher.parent_id:
+            accruals.undo(
+                user, voucher.parent, f"replaced by the approved amendment {voucher.number}"
+            )
+        accruals.accrue(user, voucher)
+    except (AccountingError, PaymentError) as error:
+        raise VoucherError(f"The approved voucher could not be booked as owed: {error}") from None
 
 
 def title(voucher: Voucher) -> str:
@@ -1102,7 +1121,7 @@ def approve(user: User, voucher: Voucher, comment: str = "") -> Voucher:
             approvals.approve(user, DOC, voucher.pk, comment)
         except ApprovalError as error:
             raise VoucherError(str(error)) from None
-        return sync_status(voucher)
+        return sync_status(voucher, user)
 
 
 def send_back(user: User, voucher: Voucher, reason: str) -> Voucher:
@@ -1670,6 +1689,12 @@ def decide_cancellation(
             voucher.status = Voucher.Status.CANCELLED
             voucher.save(update_fields=["status", "updated_at"])
             _order_costs(voucher)
+            from apps.payments import accruals
+
+            try:
+                accruals.undo(user, voucher, f"voucher {voucher.number} cancelled")
+            except AccountingError as error:
+                raise VoucherError(f"The cancellation could not be booked: {error}") from None
         return request
 
 

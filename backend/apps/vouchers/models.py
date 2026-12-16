@@ -120,6 +120,17 @@ class Voucher(models.Model):
     delete_reason = models.CharField(max_length=500, blank=True, editable=False)
     # Why an approved voucher was amended (on the amendment, revision 1, 2, …).
     amendment_reason = models.CharField(max_length=500, blank=True, editable=False)
+    # The bill booked as owed when the Director approved it (owner's answer A, Round 5):
+    # Dr the costs it was coded to, Cr Accounts payable. Set once; reversed (never changed)
+    # if the voucher is cancelled or replaced by an approved amendment.
+    accrual_entry = models.OneToOneField(
+        "accounting.JournalEntry",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="voucher_accrued",
+        editable=False,
+    )
 
     class Meta:
         ordering = ["-created_at", "-id"]

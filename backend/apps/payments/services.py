@@ -175,6 +175,9 @@ class Piece:
     account: Account
     division: Division | None
     amount: Decimal
+    # Booked as owed when the Director approved the voucher (accruals.py): a cost or tax,
+    # not a supplier invoice or an advance, which are on the books already or are not a bill.
+    accrues: bool = False
 
 
 def share(total: Decimal, weights: list[Decimal]) -> list[Decimal]:
@@ -224,13 +227,18 @@ def cost_pieces(voucher: Voucher) -> list[Piece]:
             raise PaymentError(f"Line {line.line_no} of {voucher.number} has no account.")
         tax_parts = _recoverable_tax(line, line.invoice_date or voucher.voucher_date)
         cost = line.amount + line.tax_amount - sum((a for _, a in tax_parts), Decimal("0"))
+        accrues = (
+            line.supplier_invoice_id is None
+            and line.advance_order_id is None
+            and line.account.account_type != "accounts_payable"
+        )
         splits = list(line.splits.all())
         if splits:
             for split, part in zip(splits, share(cost, [s.amount for s in splits]), strict=True):
-                pieces.append(Piece(line.account, split.division, part))
+                pieces.append(Piece(line.account, split.division, part, accrues))
         else:
-            pieces.append(Piece(line.account, line.division or voucher.division, cost))
-        pieces += [Piece(account, None, amount) for account, amount in tax_parts]
+            pieces.append(Piece(line.account, line.division or voucher.division, cost, accrues))
+        pieces += [Piece(account, None, amount, accrues) for account, amount in tax_parts]
     total = sum((p.amount for p in pieces), Decimal("0"))
     if total != voucher.total_amount:
         raise PaymentError(f"The coding of {voucher.number} does not add up to its total.")
@@ -259,8 +267,11 @@ def journal_lines(
 ):
     """This payment's share of each piece: what the payments so far plus this one cover,
     less what the payments so far covered. The WHT kept goes to its payable accounts, the
-    rest to the bank."""
-    pieces = cost_pieces(voucher)
+    rest to the bank. A voucher booked as owed when the Director approved it pays off the
+    payable instead of the costs (accruals.py)."""
+    from . import accruals
+
+    pieces = accruals.paid_pieces(voucher)
     weights = [p.amount for p in pieces]
     upto_before = share(before, weights)
     upto_after = share(before + amount, weights)

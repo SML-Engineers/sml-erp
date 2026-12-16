@@ -760,7 +760,7 @@ function Lots(props: { job: JobOrder; store: number; item: string; value: string
         <option value="">{t("job.oldestFirst")}</option>
         {found.data?.results.map((l) => (
           <option key={l.lot_no} value={l.lot_no}>
-            {l.lot_no || t("job.noLot")} ({formatDecimal(l.quantity)})
+            {l.lot_no || t("job.noLot")} ({formatDecimal(l.quantity)}){l.deviation ? ` ⚠ ${t("job.deviationLot")}` : ""}
           </option>
         ))}
       </select>

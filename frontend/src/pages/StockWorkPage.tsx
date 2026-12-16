@@ -9,6 +9,7 @@ import {
   adjustmentAction,
   countAction,
   enterCounts,
+  getIssueChoices,
   listAdjustments,
   listCounts,
   listIssues,
@@ -106,12 +107,27 @@ function IssueForm() {
   const options = useItemOptions();
   const [store, setStore] = useState("");
   const [purpose, setPurpose] = useState("");
+  // Retest round 4 (owner): the stores person picks the job, or the section for general use.
+  const [target, setTarget] = useState("");
+  const choices = useQuery({
+    queryKey: ["stock-issue-for", store],
+    queryFn: () => getIssueChoices(Number(store)),
+    enabled: !!store,
+  });
+  const [kind, targetId] = target.split(":");
   const [item, setItem] = useState("");
   const [quantity, setQuantity] = useState("");
   const [lot, setLot] = useState("");
   const save = useMutation({
     mutationFn: () =>
-      makeIssue({ store: Number(store), issue_date: today(), section: null, purpose, lines: [{ item: Number(item), quantity, lot_no: lot }] }),
+      makeIssue({
+        store: Number(store),
+        issue_date: today(),
+        section: kind === "section" ? Number(targetId) : null,
+        job: kind === "job" ? Number(targetId) : null,
+        purpose,
+        lines: [{ item: Number(item), quantity, lot_no: lot }],
+      }),
     onSuccess: () => {
       setQuantity("");
       setLot("");
@@ -123,7 +139,13 @@ function IssueForm() {
       <h2 className="wide">{t("sw.issue")}</h2>
       <label>
         {t("sw.store")}
-        <select value={store} onChange={(e) => setStore(e.target.value)}>
+        <select
+          value={store}
+          onChange={(e) => {
+            setStore(e.target.value);
+            setTarget("");
+          }}
+        >
           <option value="">—</option>
           {stores.map((s) => (
             <option key={s.id} value={s.id}>
@@ -133,9 +155,36 @@ function IssueForm() {
         </select>
       </label>
       <label>
-        {t("sw.purpose")}
-        <input value={purpose} maxLength={300} onChange={(e) => setPurpose(e.target.value)} />
+        {t("sw.issueFor")}
+        <select value={target} disabled={!store} onChange={(e) => setTarget(e.target.value)}>
+          <option value="">—</option>
+          {(choices.data?.jobs.length ?? 0) > 0 && (
+            <optgroup label={t("sw.forJobs")}>
+              {choices.data!.jobs.map((j) => (
+                <option key={j.id} value={`job:${j.id}`}>
+                  {j.number} {j.description}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {(choices.data?.sections.length ?? 0) > 0 && (
+            <optgroup label={t("sw.forSections")}>
+              {choices.data!.sections.map((x) => (
+                <option key={x.id} value={`section:${x.id}`}>
+                  {x.code} {x.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
       </label>
+      {kind === "section" && (
+        <label>
+          {t("sw.purpose")}
+          <input value={purpose} maxLength={300} onChange={(e) => setPurpose(e.target.value)} />
+        </label>
+      )}
+      <p className="wide muted small">{t("sw.issueForHelp")}</p>
       <SearchSelect label={t("sw.item")} options={options} value={item} onChange={setItem} />
       <label>
         {t("sw.quantity")}
@@ -146,7 +195,7 @@ function IssueForm() {
         <input value={lot} maxLength={40} onChange={(e) => setLot(e.target.value)} />
       </label>
       <div className="wide row-actions">
-        <button type="button" disabled={save.isPending || !store || !item || !quantity} onClick={() => save.mutate()}>
+        <button type="button" disabled={save.isPending || !store || !target || !item || !quantity || (kind === "section" && !purpose.trim())} onClick={() => save.mutate()}>
           {t("sw.issueButton")}
         </button>
       </div>
@@ -185,6 +234,12 @@ function IssueCard({ doc }: { doc: StockIssueDoc }) {
         {doc.lines.map((x) => (
           <li key={x.id}>
             {x.item.code} · {t("sw.lot")} {x.lot_no} · {formatQuantity(x.quantity)} {x.item.unit} · {formatDecimal(x.value)}
+            {x.deviation && (
+              <span className="form-error" role="note">
+                {" "}
+                ⚠ {x.deviation}
+              </span>
+            )}
             {doc.kind === "issue" && x.returned !== null && Number(x.returned) < Number(x.quantity) && (
               <input
                 aria-label={t("sw.backOf", { item: x.item.code, lot: x.lot_no })}

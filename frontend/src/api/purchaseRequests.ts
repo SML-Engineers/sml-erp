@@ -59,6 +59,8 @@ export interface RequestDetail extends RequestSummary {
   lines: { line_no: number; item: Ref; unit: string; quantity: string; notes: string; last_price: string | null }[];
   approvals: { level: number; action: string; user: string; reason: string; acted_at: string }[];
   can_edit: boolean;
+  /** Stores and purchasing see the supplier; the planner does not (retest round 4). */
+  can_choose_supplier: boolean;
   can_approve: boolean;
   can_order: boolean;
   can_cancel: boolean;

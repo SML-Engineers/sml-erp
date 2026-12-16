@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
-import { canDo } from "../api/access";
+import { can, canDo } from "../api/access";
 import { listDivisions } from "../api/admin";
 import type { CurrentUser } from "../api/auth";
 import { ApiError } from "../api/client";
@@ -80,7 +80,9 @@ export default function PurchaseRequestsPage({ me }: { me: CurrentUser }) {
       )}
       {/* Only those the Admin lets raise requests ("raise_purchase_requests": by default stores,
           purchasing and the planner) see the form; others only see the list. */}
-      {canDo(me.access, "raise_purchase_requests") && <NewRequest />}
+      {canDo(me.access, "raise_purchase_requests") && (
+        <NewRequest chooseSupplier={can(me.access, "stores", "enter") || can(me.access, "purchasing", "enter")} />
+      )}
     </main>
   );
 }
@@ -90,13 +92,14 @@ interface LineRow {
   quantity: string;
 }
 
-function NewRequest() {
+function NewRequest({ chooseSupplier }: { chooseSupplier: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const divisions = useQuery({ queryKey: ["divisions", "mine"], queryFn: listDivisions });
   const items = useQuery({ queryKey: [...itemsKey, "list", "", "", false], queryFn: () => listItems("", "", false) });
-  const suppliers = useQuery({ queryKey: ["payees", "", false], queryFn: () => listPayees("", false) });
+  // Retest round 4 (owner): the planner leaves the supplier to purchasing.
+  const suppliers = useQuery({ queryKey: ["payees", "", false], queryFn: () => listPayees("", false), enabled: chooseSupplier });
   const [division, setDivision] = useState("");
   const [supplier, setSupplier] = useState("");
   const [neededBy, setNeededBy] = useState("");
@@ -123,7 +126,7 @@ function NewRequest() {
     save.mutate();
   };
   const itemOptions = (items.data ?? [])
-    .filter((i) => i.is_stock)
+    .filter((i) => i.is_stock && i.category !== "finished")
     .map((i) => ({ value: String(i.id), label: `${i.code} ${i.name} (${i.unit})` }));
 
   return (
@@ -142,17 +145,19 @@ function NewRequest() {
             ))}
         </select>
       </label>
-      <label>
-        {t("reorder.supplier")}
-        <select value={supplier} onChange={(e) => setSupplier(e.target.value)}>
-          <option value="">—</option>
-          {(suppliers.data ?? []).map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.code} {s.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {chooseSupplier && (
+        <label>
+          {t("reorder.supplier")}
+          <select value={supplier} onChange={(e) => setSupplier(e.target.value)}>
+            <option value="">—</option>
+            {(suppliers.data ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.code} {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>
         {t("prq.neededBy")}
         <input type="date" value={neededBy} onChange={(e) => setNeededBy(e.target.value)} />

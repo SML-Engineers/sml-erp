@@ -181,6 +181,15 @@ def issue(
 ) -> StockIssue:
     if not can_issue(user):
         raise StockError("Only the stores person issues material.")
+    # Retest round 4 (owner): every issue says where the material went. Material for a job is
+    # issued on the job (its limits apply); a moulding order's material is taken by its
+    # approved shift reports; anything else goes to a section, with what it is for.
+    if section is None:
+        raise StockError(
+            "Choose the job the material is for, or the section it goes to for general use."
+        )
+    if not (purpose or "").strip():
+        raise StockError("Say what the material is for.")
     return issue_for(
         user, store=store, issue_date=issue_date, lines=lines, section=section, purpose=purpose
     )

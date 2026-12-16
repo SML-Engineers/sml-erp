@@ -34,7 +34,12 @@ from apps.core.notifications import notify
 from apps.core.numbering import NumberSeriesError, allocate
 from apps.inventory.models import Item, StockMovement, Store
 from apps.purchasing import requests as purchase_requests
-from apps.purchasing.models import PurchaseOrderLine, PurchaseRequestLine
+from apps.purchasing.models import (
+    PurchaseOrder,
+    PurchaseOrderLine,
+    PurchaseRequest,
+    PurchaseRequestLine,
+)
 from apps.purchasing.orders import PurchasingError
 from apps.sales.models import SalesOrder, SalesOrderLine
 
@@ -482,6 +487,12 @@ def _lines(order: ProductionOrder) -> list[dict]:
     return _needs(bom, _factor(bom, cavities, order.quantity)[0])
 
 
+# Retest round 4: only what has been sent for approval counts as coming; a draft request or
+# purchase order nobody has sent must not hide a shortage.
+COMING = tuple(s for s in purchase_requests.COMING if s != PurchaseOrder.Status.DRAFT)
+REQUESTED = tuple(s for s in purchase_requests.REQUESTED if s != PurchaseRequest.Status.DRAFT)
+
+
 def requirements(order: ProductionOrder) -> list[dict]:
     """Per line: needed, in the division's main stores, coming (open purchase orders and
     requests), needed by the orders released before it, and the shortage."""
@@ -500,7 +511,7 @@ def requirements(order: ProductionOrder) -> list[dict]:
         PurchaseOrderLine.objects.filter(
             item_id__in=items,
             order__division_id=division,
-            order__status__in=purchase_requests.COMING,
+            order__status__in=COMING,
         )
         .values("item_id")
         .annotate(total=Sum(F("quantity") - F("received_quantity")))
@@ -510,12 +521,32 @@ def requirements(order: ProductionOrder) -> list[dict]:
         PurchaseRequestLine.objects.filter(
             item_id__in=items,
             request__division_id=division,
-            request__status__in=purchase_requests.REQUESTED,
+            request__status__in=REQUESTED,
         )
         .values("item_id")
         .annotate(total=Sum("quantity"))
         .values_list("item_id", "total")
     )
+    # Drafts nobody has sent yet are shown apart, as a reminder, but never cover a shortage.
+    drafts = dict(
+        PurchaseRequestLine.objects.filter(
+            item_id__in=items,
+            request__division_id=division,
+            request__status=PurchaseRequest.Status.DRAFT,
+        )
+        .values("item_id")
+        .annotate(total=Sum("quantity"))
+        .values_list("item_id", "total")
+    )
+    for item_id, total in (
+        PurchaseOrderLine.objects.filter(
+            item_id__in=items, order__division_id=division, order__status=PurchaseOrder.Status.DRAFT
+        )
+        .values("item_id")
+        .annotate(total=Sum("quantity"))
+        .values_list("item_id", "total")
+    ):
+        drafts[item_id] = (drafts.get(item_id) or ZERO) + total
     # Retest round 3 (owner): earlier orders have the first claim on the material, so only
     # the orders released before this one count against it (a draft comes after them all).
     before = OrderBomLine.objects.filter(
@@ -526,11 +557,16 @@ def requirements(order: ProductionOrder) -> list[dict]:
             Q(order__released_at__lt=order.released_at)
             | Q(order__released_at=order.released_at, order__pk__lt=order.pk)
         )
-    others = dict(
-        before.values("component_id")
-        .annotate(total=Sum("required"))
-        .values_list("component_id", "total")
-    )
+    # Retest round 4: what an earlier order's approved shift reports already took has left the
+    # stores, so only the rest of its need still holds a claim (else it is counted twice).
+    from .shift_approval import used_by_orders
+
+    claims = list(before.values_list("order_id", "component_id", "required"))
+    used = used_by_orders({o for o, _, _ in claims})
+    others: dict[int, Decimal] = {}
+    for order_id, component_id, required in claims:
+        left = max(required - used.get((order_id, component_id), ZERO), ZERO)
+        others[component_id] = others.get(component_id, ZERO) + left
     out = []
     for x in lines:
         c = x["component"]
@@ -550,18 +586,23 @@ def requirements(order: ProductionOrder) -> list[dict]:
                 "unit": x["unit"],
                 "on_hand": on_hand,
                 "coming": coming,
+                "in_drafts": drafts.get(c.pk) or ZERO,
                 "other_orders": other,
                 "shortage": shortage.quantize(QTY, ROUND_CEILING),
                 "customer_supplied": x["customer_supplied"],
                 "buy": x["line_type"] in BOUGHT and not x["customer_supplied"],
+                "pack": purchase_requests.pack_size(c),
             }
         )
     return out
 
 
-def raise_request(user: User, order: ProductionOrder):
+def raise_request(user: User, order: ProductionOrder, whole_packs=()):
     """A draft purchase request for the bought materials the order is short of, raised by
-    whoever may raise purchase requests and approved as usual."""
+    whoever may raise purchase requests and approved as usual. For the item codes in
+    `whole_packs` the quantity is rounded up to whole bags (or other packages) of the size last
+    received; the planner chooses each time (retest round 4)."""
+    whole_packs = {str(code).strip().upper() for code in whole_packs or ()}
     if not purchase_requests.can_raise(user):
         raise OrderError("You may not raise purchase requests: the Admin gives this in Roles.")
     if not visible(user).filter(pk=order.pk).exists():
@@ -576,6 +617,29 @@ def raise_request(user: User, order: ProductionOrder):
             row["quantity"] += r["shortage"]
     if not short:
         raise OrderError(f"{order.number} is not short of anything to buy.")
+    # Retest round 4: an unsent draft no longer covers the shortage, so a second press would
+    # raise the same request again.
+    waiting = (
+        PurchaseRequest.objects.filter(
+            status=PurchaseRequest.Status.DRAFT,
+            division=order.division,
+            lines__notes=f"For {order.number}",
+        )
+        .order_by("pk")
+        .first()
+    )
+    if waiting is not None:
+        raise OrderError(
+            f"Purchase request {waiting.number} for {order.number} is still a draft: check it "
+            "and send it for approval."
+        )
+    for row in short.values():
+        item = row["item"]
+        if item.code in whole_packs:
+            pack = purchase_requests.pack_size(item)
+            if pack is None:
+                raise OrderError(f"{item.code} has no package size yet to round up to.")
+            row["quantity"] = (row["quantity"] / pack).quantize(Decimal(1), ROUND_CEILING) * pack
     first = order.dues.order_by("due_date").first()
     needed = first.due_date if first and first.due_date >= timezone.localdate() else None
     try:

@@ -145,7 +145,7 @@ function OrderForm({ order, onUnsaved }: { order?: PODetail; onUnsaved?: (unsave
     notes: order?.notes ?? "",
   });
   // Owner, 5 Dec 2026 (Accountant's answer A2): ticked by default.
-  const [leaveVatOff, setLeaveVatOff] = useState(order?.leave_vat_off ?? true);
+  const [leaveVatOff, setLeaveVatOff] = useState(order?.leave_vat_off ?? false);
   const [lines, setLines] = useState<LineState[]>(
     order
       ? order.lines.map((l) => ({
@@ -284,7 +284,7 @@ function OrderForm({ order, onUnsaved }: { order?: PODetail; onUnsaved?: (unsave
                 <label>
                   {t("vouchers.taxCode")}
                   <select aria-label={t("quotations.taxCodeOf", { n })} value={l.tax_code} onChange={(e) => setLine(index, { tax_code: e.target.value })}>
-                    <option value="">—</option>
+                    <option value="">{t("po.taxDefault")}</option>
                     {purchaseCodes.map((c) => (
                       <option key={c.code} value={c.code}>
                         {c.code} {c.name}

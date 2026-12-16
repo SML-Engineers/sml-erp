@@ -139,6 +139,7 @@ urlpatterns = [
         for decision in ("approve", "refuse", "withdraw")
     ],
     path("roles/", access_views.RoleListView.as_view(), name="role-list"),
+    path("roles/actions/", access_views.RoleActionsView.as_view(), name="role-actions"),
     path("roles/<slug:code>/", access_views.RoleDetailView.as_view(), name="role-detail"),
     path("users/", access_views.UserListView.as_view(), name="user-list"),
     path("users/<int:pk>/", access_views.UserDetailView.as_view(), name="user-detail"),

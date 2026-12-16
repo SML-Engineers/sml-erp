@@ -29,7 +29,7 @@ from apps.core.audit import audit_context
 from apps.core.models import ApprovalState, Division, User
 from apps.core.notifications import notify
 from apps.core.numbering import NumberSeriesError, allocate
-from apps.inventory.models import Item, StockMovement, Store
+from apps.inventory.models import Item, ReceiptPackage, StockMovement, Store
 from apps.masters.models import Supplier
 
 from . import orders
@@ -68,6 +68,13 @@ def can_raise(user: User) -> bool:
 
 def can_set_levels(user: User) -> bool:
     """The stores person or purchasing set reorder levels."""
+    access = effective_access(user)
+    return access.has("stores", "enter") or access.has("purchasing", "enter")
+
+
+def can_choose_supplier(user: User) -> bool:
+    """Retest round 4 (owner): the stores person and purchasing see suppliers on a request;
+    the planner (and anyone else given the right to raise one) leaves it to purchasing."""
     access = effective_access(user)
     return access.has("stores", "enter") or access.has("purchasing", "enter")
 
@@ -114,6 +121,20 @@ def _quantity(value, where: str, *, zero=False) -> Decimal:
     if number != number.quantize(QTY) or number >= Decimal("1e15"):
         raise PurchasingError(f"{where} can have at most 3 decimal places.")
     return number
+
+
+def pack_size(item: Item) -> Decimal | None:
+    """The size of the item's bag (or drum, box…) as the supplier declared it on the latest
+    package received, for rounding a request up to whole packages (retest round 4)."""
+    if item.package_type == Item.PackageType.NONE:
+        return None
+    size = (
+        ReceiptPackage.objects.filter(line__item=item, declared_weight__gt=0)
+        .order_by("-pk")
+        .values_list("declared_weight", flat=True)
+        .first()
+    )
+    return size or None
 
 
 # --- Reorder levels ------------------------------------------------------------------------
@@ -315,6 +336,17 @@ def _fill(request: PurchaseRequest, lines: list[LineInput]) -> None:
             raise PurchasingError(f"{where}: {error}") from None
         if item is None:
             raise PurchasingError(f"{where}: choose an active item.")
+        # Retest round 4: parts the factory makes are not bought, and an item is asked for
+        # once (one line with the whole quantity).
+        if item.category == Item.Category.FINISHED:
+            raise PurchasingError(
+                f"{where}: {item.code} is a part we make; plan it with a production order."
+            )
+        if any(item.pk == other.pk for other, _, _ in checked):
+            raise PurchasingError(
+                f"{where}: {item.code} is already on the request; put the whole quantity on "
+                "one line."
+            )
         quantity = _quantity(line.quantity, f"{where}: the quantity")
         checked.append((item, quantity, (line.notes or "").strip()[:300]))
     request.lines.all().delete()
@@ -371,6 +403,8 @@ def create(
             from_reorder=from_reorder,
             created_by=user,
         )
+        if values.get("supplier") is not None and not can_choose_supplier(user):
+            raise PurchasingError("Purchasing chooses the supplier: leave it empty.")
         _header(request, values)
         request.save()
         _fill(request, lines)
@@ -398,6 +432,8 @@ def save(user: User, request: PurchaseRequest, *, lines: list[LineInput], **valu
         request = PurchaseRequest.objects.select_for_update().get(pk=request.pk)
         if not can_edit(user, request):
             raise PurchasingError("Only the person who raised a draft request changes it.")
+        if values.get("supplier") is not None and not can_choose_supplier(user):
+            raise PurchasingError("Purchasing chooses the supplier: leave it empty.")
         _header(request, values)
         request.save()
         _fill(request, lines)
@@ -548,6 +584,7 @@ def make_order(
             supplier=supplier,
             division=request.division,
             lines=lines,
+            default_tax=True,
             delivery_date=request.needed_by
             if request.needed_by and request.needed_by >= timezone.localdate()
             else None,

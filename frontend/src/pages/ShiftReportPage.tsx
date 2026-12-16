@@ -306,6 +306,13 @@ function Report({ id, onBack }: { id: number; onBack: () => void }) {
       )}
       <section className="panel" aria-label={t("shiftReport.runs")} hidden={r.section_type === "machining"}>
         <h2>{t("shiftReport.runs")}</h2>
+        {r.runs
+          .filter((x) => x.material_deviation)
+          .map((x) => (
+            <p key={`${x.machine}-${x.start_time}`} className="notice" role="note">
+              ⚠ {t("shiftReport.deviationBatch", { batch: x.material_lot, machine: x.machine, why: x.material_deviation })}
+            </p>
+          ))}
         {v.runs.map((x, i) => {
           const saved = r.runs[i];
           const label = t("shiftReport.run", { n: i + 1 });

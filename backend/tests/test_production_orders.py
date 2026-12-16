@@ -13,10 +13,11 @@ from django.db.utils import DatabaseError
 from django.utils import timezone
 
 from apps.core.models import Division, Notification
-from apps.inventory.models import StockMovement, Store
+from apps.inventory.models import Item, StockMovement, Store
 from apps.production import boms, moulds, orders
 from apps.production.models import OrderBomLine, ProductionOrder, ProductionOrderDue
 from apps.production.orders import OrderError
+from apps.purchasing import requests as purchase_requests
 from apps.purchasing.models import PurchaseRequest
 from apps.sales import orders as sales_orders
 from apps.sales.models import SalesOrder
@@ -311,10 +312,66 @@ def test_shortages_are_shown_told_and_requested(
     }
     assert second.number in request.reason
     assert request.needed_by == TODAY + timedelta(days=10)
-    # What is requested counts as coming: nothing is short now.
+    # Retest round 4: an unsent draft is shown but never covers the shortage, and the button
+    # does not raise the same request twice.
+    assert need(second)["PP-H"]["shortage"] == D("34.5")
+    assert need(second)["PP-H"]["in_drafts"] == D("34.5")
+    with pytest.raises(OrderError, match=f"{request.number} for {second.number} is still a draft"):
+        orders.raise_request(storeman, second)
+    purchase_requests.submit(planner, request)
+    # Sent for approval, it counts as coming: nothing is short now.
     assert need(second)["PP-H"]["shortage"] == D("0")
     with pytest.raises(OrderError, match="not short of anything to buy"):
         orders.raise_request(storeman, second)
+
+
+def test_what_an_earlier_order_has_used_no_longer_holds_a_claim(
+    planner, cap, storeman, monkeypatch
+):
+    """Retest round 4: resin an earlier order's approved shift reports took has left the
+    stores; counting it again as that order's claim made later orders look short."""
+    from apps.production import shift_approval
+
+    stock("PP-H", "60", storeman)
+    stock("BAG-1K", "100", storeman)
+    stock("MB-BLK", "5", storeman)
+    first = for_stock(planner)  # needs 47.25 kg PP
+    orders.release(planner, first)
+    second = for_stock(planner)
+    assert need(second)["PP-H"]["other_orders"] == D("47.25")
+    pp = Item.objects.get(code="PP-H")
+    # 40 kg of the first order's 47.25 kg has been moulded (and has left the stores).
+    monkeypatch.setattr(shift_approval, "used_by_orders", lambda ids: {(first.pk, pp.pk): D("40")})
+    assert need(second)["PP-H"]["other_orders"] == D("7.25")
+    # More used than planned never makes a negative claim.
+    monkeypatch.setattr(shift_approval, "used_by_orders", lambda ids: {(first.pk, pp.pk): D("50")})
+    assert need(second)["PP-H"]["other_orders"] == D("0")
+
+
+def test_the_planner_chooses_whole_bags_each_time(planner, cap, storeman, monkeypatch):
+    """Retest round 4 (owner): resin is asked for in whole 25 kg bags only when the planner
+    ticks it for that request."""
+    stock("PP-H", "10", storeman)
+    stock("BAG-1K", "100", storeman)
+    stock("MB-BLK", "5", storeman)
+    monkeypatch.setattr(
+        purchase_requests,
+        "pack_size",
+        lambda item: D("25") if item.code == "PP-H" else None,
+    )
+    order = for_stock(planner)
+    orders.release(planner, order)
+    assert need(order)["PP-H"]["shortage"] == D("37.25")
+    assert need(order)["PP-H"]["pack"] == D("25")
+    exact = orders.raise_request(planner, order)
+    assert exact.lines.get(item__code="PP-H").quantity == D("37.25")
+    purchase_requests.cancel(planner, exact, "Asked again in bags")
+    made = as_user(planner).post(
+        f"{URL}{order.pk}/purchase-request/", {"whole_packs": ["PP-H"]}, format="json"
+    )
+    assert made.status_code == 200, made.json()
+    bags = PurchaseRequest.objects.get(number=made.json()["purchase_request"]["number"])
+    assert bags.lines.get(item__code="PP-H").quantity == D("50")
 
 
 def test_customer_supplied_material_is_never_bought(planner, manager, cap, storeman):

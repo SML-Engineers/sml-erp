@@ -11,7 +11,7 @@ from apps.core import exports
 from apps.core.access import division_scope
 from apps.core.permissions import AreaAccess
 
-from . import stock
+from . import inspections, stock
 from .models import Item, StockMovement, Store
 
 
@@ -90,6 +90,7 @@ class StockOnHandView(_Stock):
                 filename="stock-on-hand",
                 user=request.user,
             )
+        flagged = inspections.deviation_lots([r.get("lot_no") for r in found]) if by_lot else {}
         return Response(
             {
                 "sees_values": sees,
@@ -109,6 +110,7 @@ class StockOnHandView(_Stock):
                             "division": stores[r["store"]].division.code,
                         },
                         "lot_no": r.get("lot_no"),
+                        "deviation": inspections.deviation_note(r.get("lot_no") or "", flagged),
                         "quantity": str(r["quantity"]),
                         "value": str(r["value"]) if sees else None,
                         "average_cost": None

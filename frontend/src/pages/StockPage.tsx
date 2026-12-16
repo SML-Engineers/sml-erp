@@ -54,7 +54,21 @@ export default function StockPage() {
               ),
             },
             { id: "store", header: t("stock.store"), value: (r) => `${r.store.code} · ${t(`stock.kinds.${r.store.kind}`)}` },
-            ...(lots === "1" ? [{ id: "lot", header: t("stock.lot"), value: (r: StockRow) => r.lot_no ?? "" }] : []),
+            ...(lots === "1"
+              ? [
+                  {
+                    id: "lot",
+                    header: t("stock.lot"),
+                    value: (r: StockRow) => r.lot_no ?? "",
+                    cell: (r: StockRow) => (
+                      <>
+                        {r.lot_no ?? ""}
+                        {r.deviation && <div className="form-error small">⚠ {r.deviation}</div>}
+                      </>
+                    ),
+                  },
+                ]
+              : []),
             { id: "quantity", header: t("quotations.quantity"), value: (r) => r.quantity, cell: (r) => `${formatQuantity(r.quantity)} ${r.item.unit}` },
             // Owner, 12 Nov 2026: values only for people who may see costs.
             ...(stock.data.sees_values

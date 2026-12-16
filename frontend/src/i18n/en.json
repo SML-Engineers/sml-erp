@@ -307,7 +307,9 @@
       "notice_change_requested": "Top-bar notice change asked for",
       "notice_change_approved": "Top-bar notice change approved",
       "notice_change_refused": "Top-bar notice change refused",
-      "notice_change_withdrawn": "Top-bar notice change withdrawn"
+      "notice_change_withdrawn": "Top-bar notice change withdrawn",
+      "role_action_granted": "Special action given to a role",
+      "role_action_removed": "Special action taken from a role"
     },
     "field": {
       "all_divisions": "All divisions",
@@ -2446,7 +2448,8 @@
     "leaveVatOffHelp": "The printed and emailed PO shows the amounts before VAT. The PO still carries its VAT for the Director's approval and for checking the supplier's invoice.",
     "vatOnPrint": "VAT on the printed PO",
     "vatLeftOff": "Left off",
-    "vatShown": "Shown"
+    "vatShown": "Shown",
+    "taxDefault": "Usual (VAT if the supplier is VAT registered)"
   },
   "grn": {
     "title": "Goods receipts",
@@ -3503,7 +3506,7 @@
     },
     "issue": "Issue material",
     "store": "Store",
-    "purpose": "For (division, section, job)",
+    "purpose": "What it is for",
     "item": "Item",
     "quantity": "Quantity",
     "lotOptional": "Lot (empty: oldest first)",
@@ -3557,7 +3560,11 @@
     "countedOf": "Counted {{item}} lot {{lot}}",
     "saveCounts": "Save the counts",
     "submitCount": "Submit the count",
-    "cancelCount": "Cancel the count"
+    "cancelCount": "Cancel the count",
+    "issueFor": "For (job or section)",
+    "forJobs": "Released jobs",
+    "forSections": "Sections (general use)",
+    "issueForHelp": "Material for a job is issued on the job and counts against what it may use. Moulding orders need no issue here: their approved shift reports take the material."
   },
   "fa": {
     "title": "Fixed assets",
@@ -4994,7 +5001,11 @@
     "makingNone": "No open order makes it.",
     "needing": "Released orders that need it: {{orders}}",
     "needingNone": "No released order needs it.",
-    "made": "{{made}} made so far"
+    "made": "{{made}} made so far",
+    "inDrafts": "+ {{quantity}} in drafts not sent yet (not counted)",
+    "packsTitle": "Round up to whole bags?",
+    "packsRound": "{{code}}: {{bags}} × {{pack}} {{unit}} = {{rounded}} {{unit}} (exactly short: {{exact}} {{unit}})",
+    "packsCancel": "Cancel"
   },
   "plan": {
     "title": "Production plan",
@@ -5170,7 +5181,8 @@
     "mtAdd": "Add",
     "mtAddAll": "Add all {{n}}",
     "mtRejected": "Team Leader: {{n}} rejected, give the reasons",
-    "approvedByWorkshop": "Approved by {{name}}: the jobs' progress and costs have been updated."
+    "approvedByWorkshop": "Approved by {{name}}: the jobs' progress and costs have been updated.",
+    "deviationBatch": "Batch {{batch}} on {{machine}}: {{why}}. Tell the setter to check the machine settings."
   },
   "mouldMaint": {
     "title": "Mould maintenance",
@@ -5409,7 +5421,8 @@
     "assetMade": "Fixed asset {{asset}} registered; its depreciation terms are waiting for the Director.",
     "otherItem": "Another item…",
     "shortReason": "Reason for completing it short ({{count}} still in work)",
-    "completedShort": "Completed short: {{reason}}"
+    "completedShort": "Completed short: {{reason}}",
+    "deviationLot": "accepted under deviation"
   },
   "costs": {
     "title": "Costs so far",
@@ -6177,5 +6190,21 @@
   "deletedDrafts": {
     "status": "Deleted draft – by {{name}}, {{when}}",
     "help": "A number is given when a draft is made, so a deleted draft keeps its number here, with who deleted it and when. Every number is accounted for."
+  },
+  "rolesPage": {
+    "title": "Roles",
+    "help": "Give a special action, such as raising purchase requests, to everyone holding a role. You can still give or take it for one person on their page (Users). Each change needs a reason and is kept in the audit log.",
+    "action": "Special action",
+    "role": "Role",
+    "custom": "(custom role)",
+    "yes": "Has it",
+    "no": "Does not have it",
+    "giving": "Give \"{{action}}\" to everyone who is {{role}}?",
+    "taking": "Take \"{{action}}\" from everyone who is {{role}}? People given it on their own page keep it.",
+    "reason": "Reason",
+    "save": "Save",
+    "cancel": "Cancel",
+    "perPerson": "Given person by person only",
+    "perPersonHelp": "These are sensitive: give them on the person's page; the Director confirms."
   }
 }

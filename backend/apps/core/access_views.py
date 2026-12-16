@@ -113,6 +113,32 @@ class RoleDetailView(APIView):
         return Response(RoleSerializer(role).data)
 
 
+class RoleActionsView(APIView):
+    """Retest round 4 (owner): the Admin gives or takes a special action, such as raising
+    purchase requests, for everyone holding a role."""
+
+    permission_classes = [AreaAccess]
+    access_area = "users"
+    access_write_level = "manage"
+
+    def get(self, request):
+        return Response(access_admin.role_actions())
+
+    def put(self, request):
+        role = get_object_or_404(Role, code=str(request.data.get("role") or ""))
+        try:
+            access_admin.set_role_action(
+                request.user,
+                role,
+                str(request.data.get("action") or ""),
+                bool(request.data.get("on")),
+                str(request.data.get("reason") or ""),
+            )
+        except access.AccessError as error:
+            return _error(error)
+        return Response(access_admin.role_actions())
+
+
 class UserListView(APIView):
     permission_classes = [AreaAccess]
     access_area = "users"

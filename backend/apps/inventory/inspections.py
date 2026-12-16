@@ -46,6 +46,7 @@ from .models import (
     InspectionResult,
     Item,
     RejectedPackage,
+    StockMovement,
 )
 from .packages import PackageError, number
 from .receipts import FILE_TYPES, MAX_FILE_BYTES
@@ -597,3 +598,29 @@ def remove_attachment(user: User, attachment: InspectionAttachment) -> None:
             raise InspectionError("A file is removed only while the inspection is in progress.")
         attachment.file.delete(save=False)
         attachment.delete()
+
+
+# --- Material accepted under deviation (retest round 4) ---------------------------------------
+
+
+def deviation_lots(lot_nos=None) -> dict[str, str]:
+    """Lot → why it was accepted under deviation, for the lots (bags, bundles…) QC accepted only
+    with the Director's approval. Shown wherever the lot is stocked or issued, so the setter can
+    adjust the machine and a quality problem can be traced back to the material (owner)."""
+    rows = StockMovement.objects.filter(
+        receipt_line__inspection__decision=IncomingInspection.Decision.DEVIATION
+    )
+    if lot_nos is not None:
+        lot_nos = [lot for lot in lot_nos if lot]
+        if not lot_nos:
+            return {}
+        rows = rows.filter(lot_no__in=lot_nos)
+    return {
+        lot: (reason or "Accepted under deviation").strip()
+        for lot, reason in rows.values_list("lot_no", "receipt_line__inspection__reason").distinct()
+    }
+
+
+def deviation_note(lot: str, found: dict[str, str]) -> str:
+    """The warning for one lot, or "" when it passed QC normally."""
+    return f"Accepted under deviation: {found[lot]}" if lot in found else ""

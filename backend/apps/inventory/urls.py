@@ -73,6 +73,7 @@ urlpatterns = [
     ),
     path("stock-issues/", so.IssueListView.as_view(), name="stock-issues"),
     path("stock-issues/lots/", so.LotsView.as_view(), name="stock-lots"),
+    path("stock-issues/for/", so.IssueForView.as_view(), name="stock-issue-for"),
     path("stock-issues/<int:pk>/", so.IssueDetailView.as_view(), name="stock-issue"),
     path("stock-issues/<int:pk>/return/", so.IssueReturnView.as_view(), name="stock-issue-return"),
     path("stock-adjustments/", so.AdjustmentListView.as_view(), name="stock-adjustments"),

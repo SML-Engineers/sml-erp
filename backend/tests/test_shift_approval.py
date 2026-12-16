@@ -103,6 +103,10 @@ def test_the_production_manager_approves_and_stock_moves(ready, manager, supervi
         "BAG-1K": (D("4"), D("80.00")),
     }
     assert report.stock_issue.lines.get(item__code="PP-H").lot_no == "L1"
+    # Retest round 4: what the order has used, so its claim on material shrinks.
+    used = shift_approval.used_by_orders({order.pk})
+    by_code = {Item.objects.get(pk=k[1]).code: v for k, v in used.items()}
+    assert by_code == {"PP-H": D("18"), "MB-BLK": D("0.36"), "BAG-1K": D("4")}
     assert body["stock_issue"] == report.stock_issue.number
     # The good caps at their material less the regrind credit (1.2 kg at LKR 500).
     caps = ProductionReceipt.objects.get(item__code="CAP-28")

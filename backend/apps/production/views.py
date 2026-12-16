@@ -778,7 +778,9 @@ class ProductionOrderActionView(_Orders):
                 except JobError as error:
                     raise OrderError(str(error)) from None
             elif action == "purchase-request":
-                made = orders.raise_request(request.user, order)
+                made = orders.raise_request(
+                    request.user, order, request.data.get("whole_packs") or ()
+                )
                 body = orders.payload(order, request.user)
                 return Response(body | {"purchase_request": {"id": made.pk, "number": made.number}})
             else:

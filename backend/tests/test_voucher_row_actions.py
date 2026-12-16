@@ -80,7 +80,9 @@ def fresh(voucher):
 def test_each_person_sees_only_the_actions_they_may_take(clerk, accountant, director, admin):
     mine = draft(clerk, payee(code="S0009"))
     assert services.actions(clerk, mine) == ["resources", "print", "edit", "delete"]
-    assert services.actions(admin, mine) == ["resources", "print", "delete"]
+    assert services.actions(director, mine) == ["resources", "print", "delete"]
+    # Retest round 6 (owner, 16 Dec 2026): the Admin is kept away from vouchers.
+    assert services.actions(admin, mine) == ["resources", "print"]
     assert services.actions(accountant, mine) == ["resources", "print"]
 
     waiting_l2 = submitted(clerk, "S0001")
@@ -91,7 +93,7 @@ def test_each_person_sees_only_the_actions_they_may_take(clerk, accountant, dire
     waiting_l3 = at_director(clerk, accountant, "S0002")
     assert services.actions(accountant, waiting_l3) == ["resources", "print"]
     assert services.actions(director, waiting_l3) == ["resources", "print", "revise", "delete"]
-    assert services.actions(admin, waiting_l3) == ["resources", "print", "delete"]
+    assert services.actions(admin, waiting_l3) == ["resources", "print"]
 
 
 def test_the_list_carries_each_rows_actions(clerk, accountant):
@@ -104,26 +106,26 @@ def test_the_list_carries_each_rows_actions(clerk, accountant):
 # --- Delete ---------------------------------------------------------------------------
 
 
-def test_a_draft_is_deleted_by_its_creator_or_the_admin_only(clerk, accountant, admin):
+def test_a_draft_is_deleted_by_its_creator_or_the_director_only(clerk, accountant, director, admin):
     other = person("clerk2@sml.lk", "clerk", all_divisions=True)
     first = draft(clerk, payee(code="S0001"))
-    with pytest.raises(VoucherError, match="creator or the Admin"):
-        services.delete(other, first)
-    with pytest.raises(VoucherError, match="creator or the Admin"):
-        services.delete(accountant, first)
+    for user in (other, accountant, admin):
+        with pytest.raises(VoucherError, match="creator or the Director"):
+            services.delete(user, first)
     deleted = services.delete(clerk, first)  # no reason needed for a draft
     assert (deleted.status, deleted.deleted_by, deleted.delete_reason) == ("deleted", clerk, "")
     second = draft(clerk, payee(code="S0002"))
-    assert services.delete(admin, second).status == "deleted"
+    assert services.delete(director, second).status == "deleted"
     assert second.number != first.number  # numbers are never reused
 
 
-def test_a_submitted_voucher_is_deleted_by_the_director_with_a_reason(clerk, accountant, director):
+def test_a_submitted_voucher_is_deleted_by_the_director_with_a_reason(
+    clerk, accountant, director, admin
+):
     voucher = at_director(clerk, accountant)
-    with pytest.raises(VoucherError, match="Director or the Admin"):
-        services.delete(clerk, voucher, "mistake")
-    with pytest.raises(VoucherError, match="Director or the Admin"):
-        services.delete(accountant, voucher, "mistake")
+    for user in (clerk, accountant, admin):
+        with pytest.raises(VoucherError, match="Only the Director"):
+            services.delete(user, voucher, "mistake")
     with pytest.raises(VoucherError, match="reason"):
         services.delete(director, voucher, "  ")
     services.delete(director, voucher, "Entered twice; see WS261029002")
@@ -146,18 +148,22 @@ def test_deleted_vouchers_are_listed_with_their_history(clerk, director, admin):
         f"/api/v1/vouchers/{voucher.pk}/delete/", {"reason": "x"}, format="json"
     )
     assert refused.status_code == 400
-    done = as_user(admin).post(
+    assert as_user(admin).post(
+        f"/api/v1/vouchers/{voucher.pk}/delete/", {"reason": "x"}, format="json"
+    ).status_code in (400, 403)
+    done = as_user(director).post(
         f"/api/v1/vouchers/{voucher.pk}/delete/", {"reason": "Wrong supplier"}, format="json"
     )
     assert done.status_code == 200 and done.json()["status"] == "deleted"
 
-    for user in (director, admin):
+    assert as_user(admin).get("/api/v1/vouchers/deleted/").status_code == 403
+    for user in (director,):
         client = as_user(user)
         assert client.get("/api/v1/vouchers/").json() == []
         report = client.get("/api/v1/vouchers/deleted/").json()
         assert [r["number"] for r in report] == [voucher.number]
         assert report[0]["deleted"]["reason"] == "Wrong supplier"
-        assert report[0]["deleted"]["by"] == admin.full_name
+        assert report[0]["deleted"]["by"] == director.full_name
         assert report[0]["actions"] == ["resources", "print"]
         detail = client.get(f"/api/v1/vouchers/{voucher.pk}/").json()
         assert [a["action"] for a in detail["approvals"]] == ["submit", "withdraw"]

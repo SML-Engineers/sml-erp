@@ -1336,7 +1336,7 @@ def actions(user: User, voucher: Voucher, waiting: dict[int, bool] | None = None
 def delete(user: User, voucher: Voucher, reason: str = "") -> Voucher:
     """Mark the voucher Deleted (spec 4.4). It leaves every working list but keeps its
     number, lines, files and history, listed in the Deleted Vouchers report. A submitted
-    voucher needs the Director or the Admin and a reason; a voucher with payments cannot be
+    voucher needs the Director and a reason; a voucher with payments cannot be
     deleted (also refused by the database)."""
     reason = (reason or "").strip()[:500]
     with audit_context("voucher_deleted", reason), transaction.atomic():

@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
@@ -14,6 +14,7 @@ from apps.core.permissions import AreaAccess
 from apps.masters import banking
 from apps.masters.models import CompanyAccount
 from apps.vouchers import services as vouchers
+from apps.vouchers.models import Voucher
 
 from . import cancellations, certificate, services
 from .models import PaymentCancellation, SupplierPayment
@@ -138,6 +139,8 @@ class ToPayView(_Payments):
                     "wht_total": f"{v.wht_total:.2f}",
                     "to_receive": f"{services.to_receive(v):.2f}",
                     "methods": services.methods_for(v),
+                    # Rule 5: the person who made or approved it cannot pay it.
+                    "not_yours": services.why_not_yours(request.user, v),
                     "suggested_account": suggested.pk if suggested else None,
                     # P2-11: it may also be paid in this currency, from an account in it.
                     "foreign": None
@@ -238,7 +241,19 @@ class PaymentListView(_Payments):
         data = PaymentInput(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
-        voucher = get_object_or_404(vouchers.visible(request.user), pk=values["voucher"])
+        voucher = vouchers.visible(request.user).filter(pk=values["voucher"]).first()
+        if voucher is None:
+            # A voucher the Cashier cannot see yet is one the Director has not approved
+            # (owner's retest, Round 5): say so instead of "no longer here".
+            if Voucher.objects.filter(pk=values["voucher"]).exists():
+                return Response(
+                    {
+                        "detail": "This voucher is not approved by the Director, "
+                        "so it cannot be paid."
+                    },
+                    status=400,
+                )
+            raise Http404
         account = get_object_or_404(CompanyAccount, pk=values["account"])
         payment_date: date = values.get("payment_date") or timezone.localdate()
         try:

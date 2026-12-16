@@ -12,12 +12,15 @@ export interface MenuItem {
   alsoArea?: string;
   /** Any one of these levels opens the page (e.g. employees: HR's Enter or the Director's Approve). */
   anyLevel?: Level[];
+  /** Hidden from an Admin who holds no money role (owner's retest, Round 5). */
+  money?: boolean;
   /** Only for people linked to an employee record (owner, 12 Nov 2026: "My pay and leave"). */
   employeesOnly?: boolean;
 }
 
 function allowed(access: Access | undefined, item: MenuItem): boolean {
   if (item.area === null) return true;
+  if (item.money && access?.kept_from_money) return false;
   if (item.anyLevel) return item.anyLevel.some((level) => can(access, item.area!, level));
   const level = item.level ?? "view";
   return can(access, item.area, level) || (item.alsoArea !== undefined && can(access, item.alsoArea, level));
@@ -49,14 +52,14 @@ export const MENU: MenuSection[] = [
     label: "menu.vouchers",
     items: [
       { label: "vouchers.title", path: "/vouchers", area: "vouchers" },
-      { label: "si.title", path: "/supplier-invoices", area: "vouchers" },
+      { label: "si.title", path: "/supplier-invoices", area: "vouchers", money: true },
       { label: "menu.waiting", path: "/vouchers/review", area: "vouchers", level: "approve" },
       { label: "menu.approveVouchers", path: "/vouchers/approve", area: "vouchers", level: "approve" },
       { label: "payments.title", path: "/payments", area: "payments" },
       { label: "advances.title", path: "/advances", area: "payments" },
       { label: "receipts.title", path: "/receipts", area: "payments" },
       { label: "voucherReports.title", path: "/vouchers/reports", area: "vouchers" },
-      { label: "ap.title", path: "/payables", area: "vouchers", alsoArea: "accounting" },
+      { label: "ap.title", path: "/payables", area: "vouchers", alsoArea: "accounting", money: true },
     ],
   },
   {

@@ -9,6 +9,8 @@ export interface Access {
   areas: Record<string, Level[]>;
   actions: string[];
   divisions: "all" | string[];
+  /** The Admin with no money role: no supplier invoices or payables (owner's retest, Round 5). */
+  kept_from_money?: boolean;
 }
 
 export function can(access: Access | undefined, area: string, level: Level = "view"): boolean {

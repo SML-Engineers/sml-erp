@@ -65,7 +65,9 @@ export default function PaymentsPage({ me }: { me: CurrentUser }) {
                 value: () => "",
                 sortable: false,
                 cell: (v) =>
-                  canPay ? (
+                  canPay && v.not_yours ? (
+                    <span className="muted">{t("payments.notYours")}</span>
+                  ) : canPay ? (
                     <Link className="button-link small" to={`/payments/new?voucher=${v.id}`}>
                       {t("payments.pay")}
                     </Link>

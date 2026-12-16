@@ -35,7 +35,7 @@ from apps.accounting.models import Account, TaxComponent
 from apps.accounting.services import AccountingError
 from apps.core.access import division_scope, effective_access
 from apps.core.audit import audit_context
-from apps.core.models import Division, User
+from apps.core.models import ApprovalLog, Division, User
 from apps.core.numbering import NumberSeriesError, allocate
 from apps.masters import banking, currencies
 from apps.masters.models import ChequeLeaf, CompanyAccount, Currency
@@ -46,6 +46,7 @@ from .models import SupplierPayment
 
 CENT = Decimal("0.01")
 PAYABLE = (Voucher.Status.DIRECTOR_APPROVED, Voucher.Status.PARTLY_PAID)
+VOUCHER_DOC = "voucher"  # the approval log's name for vouchers (vouchers.services.DOC)
 Method = SupplierPayment.Method
 
 # How each voucher type may be paid (owner, 29 Oct 2026: cheque, transfer, cash, card, QR).
@@ -130,6 +131,23 @@ def why_not_payable(voucher: Voucher) -> str | None:
         )
     if voucher.cancellations.filter(status=VoucherCancellation.Status.PENDING).exists():
         return f"A cancellation of voucher {voucher.number} is waiting for the Director."
+    return None
+
+
+def why_not_yours(user: User, voucher: Voucher) -> str | None:
+    """Segregation of duties (rule 5, spec 1.1): the person who made a voucher, or approved it
+    at any level, never pays it (owner's retest, Round 5, 16 Dec 2026). Someone covering for
+    the Cashier may pay other vouchers."""
+    if voucher.created_by_id == user.pk:
+        return f"You made voucher {voucher.number}, so someone else must pay it."
+    acted = ApprovalLog.objects.filter(
+        document_type=VOUCHER_DOC,
+        document_id=voucher.pk,
+        user=user,
+        action__in=(ApprovalLog.Action.SUBMIT, ApprovalLog.Action.APPROVE),
+    ).exists()
+    if acted:
+        return f"You approved voucher {voucher.number}, so someone else must pay it."
     return None
 
 
@@ -341,7 +359,7 @@ def record(
         voucher = Voucher.objects.select_for_update().get(pk=voucher.pk)
         if not division_scope(user).filter(pk=voucher.division_id).exists():
             raise PaymentError(f"You do not work in division {voucher.division.code}.")
-        refusal = why_not_payable(voucher)
+        refusal = why_not_payable(voucher) or why_not_yours(user, voucher)
         if refusal:
             raise PaymentError(refusal)
         before = paid_on(voucher)

@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from apps.accounting.models import TaxCode
 from apps.core import approvals
+from apps.core.access import kept_from_money
 from apps.core.models import Division
 from apps.core.permissions import AreaAccess
 from apps.masters.models import Supplier
@@ -28,6 +29,12 @@ class _Invoices(APIView):
     permission_classes = [AreaAccess]
     access_area = "vouchers"
     access_write_level = "view"
+
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        # The Admin is kept apart from money (owner's retest, Round 5).
+        if kept_from_money(request.user):
+            self.permission_denied(request)
 
 
 def _error(error):

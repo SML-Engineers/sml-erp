@@ -23,6 +23,8 @@ export interface ToPayRow {
   wht_total?: string;
   to_receive?: string;
   methods: PaymentMethod[];
+  /** Rule 5: why this user may not pay it (they made or approved it), or null. */
+  not_yours?: string | null;
   suggested_account: number | null;
   /** P2-11: a voucher of supplier invoices in one foreign currency may be paid in it. */
   foreign?: { currency: string; total: string; left: string } | null;

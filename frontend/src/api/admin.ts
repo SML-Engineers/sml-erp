@@ -189,7 +189,7 @@ export interface RoleRequestRow {
 export interface AccessToConfirm {
   can_confirm: boolean;
   roles: RoleRequestRow[];
-  grants: (Override & { user_name: string; user_id: number; mine: boolean })[];
+  grants: (Override & { user_name: string; user_id: number; mine: boolean; label?: string; created_by_name?: string })[];
   resets: (PasswordResetRow & { user_name: string; user_id: number })[];
   /** A change to the top-bar notice waiting for the Director (owner, 21 Nov 2026). */
   notice?: NoticeChange | null;

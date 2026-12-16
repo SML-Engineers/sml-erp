@@ -3,8 +3,9 @@
 import pytest
 from django.db import transaction
 from django.db.utils import DatabaseError
+from django.utils import timezone
 
-from apps.core.models import AuditEvent
+from apps.core.models import AccessOverride, AuditEvent
 from apps.masters import services, suppliers
 from apps.masters.models import Supplier, SupplierBankAccount
 from apps.masters.services import MastersError
@@ -21,7 +22,20 @@ def clerk():
 
 @pytest.fixture
 def accountant():
-    return person("accountant@sml.lk", "accountant", all_divisions=True)
+    """An Accountant given "change bank details" (person by person since Round 5, answer D)."""
+    user = person("accountant@sml.lk", "accountant", all_divisions=True)
+    director = person("director-banks@sml.lk", "director", all_divisions=True)
+    AccessOverride.objects.create(
+        user=user,
+        action="change_bank_details",
+        effect=AccessOverride.Effect.GRANT,
+        reason="Enters and checks bank details",
+        is_sensitive=True,
+        created_by=director,
+        confirmed_by=director,
+        confirmed_at=timezone.now(),
+    )
+    return user
 
 
 @pytest.fixture

@@ -24,12 +24,15 @@ from .models import CustomerAdvance, CustomerReceipt
 
 GREY = colors.HexColor("#555555")
 LINE = colors.HexColor("#999999")
+# Owner's answer F, Round 5 (16 Dec 2026): a receipt printed before the Accountant approves it
+# is a draft, not a receipt.
+DRAFT = "DRAFT – NOT A RECEIPT UNTIL APPROVED"
 MARKS = {
-    CustomerAdvance.Status.AWAITING_APPROVAL: "AWAITING APPROVAL",
+    CustomerAdvance.Status.AWAITING_APPROVAL: DRAFT,
     CustomerAdvance.Status.REJECTED: "REJECTED – NOT VALID",
 }
 RECEIPT_MARKS = {
-    CustomerReceipt.Status.AWAITING_APPROVAL: "AWAITING APPROVAL",
+    CustomerReceipt.Status.AWAITING_APPROVAL: DRAFT,
     CustomerReceipt.Status.REJECTED: "REJECTED – NOT VALID",
     CustomerReceipt.Status.POST_DATED: "POST-DATED CHEQUE – SUBJECT TO REALISATION",
     CustomerReceipt.Status.RETURNED: "CHEQUE RETURNED – NOT PAID",

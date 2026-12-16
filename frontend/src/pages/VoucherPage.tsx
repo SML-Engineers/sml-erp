@@ -626,7 +626,7 @@ function ReadOnly({ voucher }: { voucher: VoucherDetail }) {
       {voucher.description && <p>{voucher.description}</p>}
       <OldInvoiceDates lines={voucher.lines} />
       <div className="table-wrap">
-        <table aria-label={t("vouchers.lines")}>
+        <table aria-label={t("vouchers.lines")} className="stack-on-phone">
           <thead>
             <tr>
               <th>{t("vouchers.invoiceNo")}</th>
@@ -640,12 +640,12 @@ function ReadOnly({ voucher }: { voucher: VoucherDetail }) {
           <tbody>
             {voucher.lines.map((l) => (
               <tr key={l.line_no}>
-                <td>{l.invoice_no}</td>
-                <td>{l.invoice_date ?? ""}</td>
-                <td>{l.description}</td>
-                <td className="num">{formatDecimal(l.amount)}</td>
-                <td className="num">{formatDecimal(l.tax_amount)}</td>
-                <td className="num">{formatDecimal(l.total)}</td>
+                <td className="card-title">{l.invoice_no}</td>
+                <td data-label={t("vouchers.invoiceDate")}>{l.invoice_date ?? ""}</td>
+                <td data-label={t("vouchers.lineDescription")}>{l.description}</td>
+                <td className="num" data-label={t("vouchers.amount")}>{formatDecimal(l.amount)}</td>
+                <td className="num" data-label={t("vouchers.tax")}>{formatDecimal(l.tax_amount)}</td>
+                <td className="num" data-label={t("vouchers.total")}>{formatDecimal(l.total)}</td>
               </tr>
             ))}
           </tbody>

@@ -182,10 +182,10 @@ export default function AccessToConfirmPage() {
                       <Link to={`/admin/users/${g.user_id}`}>{g.user_name}</Link>
                     </td>
                     <td>
-                      {g.action || `${g.area}: ${g.level}`}
+                      {g.label ?? (g.action || `${g.area}: ${g.level}`)}
                       {g.ends_on && <span className="muted"> · {t("atc.until", { date: g.ends_on })}</span>}
                     </td>
-                    <td>{g.created_by}</td>
+                    <td>{g.created_by_name || g.created_by}</td>
                     <td>{g.reason}</td>
                     <td className="row-actions">
                       {d.can_confirm && !g.mine && (

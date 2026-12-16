@@ -67,7 +67,15 @@ ACTIONS = {
 }
 
 # Access that counts as sensitive (spec 1.3): an override granting it needs the Director.
-SENSITIVE_AREA_LEVELS = {("vouchers", "approve"), ("users", "manage")}
+# Entering supplier payments or customer receipts moves money, so a grant of it needs the
+# Director too (owner's retest, Round 5, 16 Dec 2026).
+SENSITIVE_AREA_LEVELS = {
+    ("vouchers", "approve"),
+    ("users", "manage"),
+    ("payments", "enter"),
+    ("payments", "approve"),
+    ("payments", "manage"),
+}
 SENSITIVE_AREAS = {"hr_payroll"}
 SENSITIVE_ACTIONS = {
     "allow_credit_holds",
@@ -81,6 +89,14 @@ SENSITIVE_ACTIONS = {
     "delete_submitted_voucher",
     "change_bank_details",
     "close_period",
+}
+
+# A special action that needs an area level to be used at all: holding the action gives the
+# level too, so "Record supplier payments" given to one person works on its own (owner's
+# retest, Round 5, 16 Dec 2026). A removal of the level still wins.
+ACTION_IMPLIES = {
+    "record_payment": ("payments", "enter"),
+    "record_receipt": ("payments", "enter"),
 }
 
 # Holding any of these roles switches two-factor sign-in on (spec 1.1, P0-03).
@@ -436,6 +452,10 @@ ROLE_ACTIONS_V10 = {"system_admin": ["edit_print_templates"], "director": ["edit
 # Production retest round 3 (core migration 0043): the Admin chooses who raises purchase
 # requests. By default the stores person, purchasing and the Production Planner (owner,
 # 15 Dec 2026); a custom role with Enter on stores or purchasing keeps it too.
+# Owner's answer D, Round 5 (core migration 0044, 16 Dec 2026): the Accountant role no longer
+# changes bank details; the Admin gives it person by person and the Director confirms it.
+ROLE_ACTIONS_REMOVED_V12 = {"accountant": ["change_bank_details"]}
+
 ROLE_ACTIONS_V11 = {
     "store_supervisor": ["raise_purchase_requests"],
     "purchasing_officer": ["raise_purchase_requests"],

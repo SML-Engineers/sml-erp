@@ -627,6 +627,11 @@ class AccessToConfirmView(APIView):
                         "user_name": o.user.full_name,
                         "user_id": o.user_id,
                         "mine": bool({o.user_id, o.created_by_id} & mine),
+                        # Plain names, not codes (owner's retest, Round 5).
+                        "label": ACTIONS.get(o.action, o.action)
+                        if o.action
+                        else f"{AREAS.get(o.area, o.area)}: {o.level}",
+                        "created_by_name": o.created_by.full_name if o.created_by else "",
                     }
                     for o in grants
                 ],

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .access import effective_access, sees_all_divisions
+from .access import effective_access, kept_from_money, sees_all_divisions
 from .models import AccessOverride, Division, Role, User
 
 
@@ -118,6 +118,8 @@ def access_payload(user: User) -> dict:
     data["divisions"] = (
         "all" if sees_all_divisions(user) else sorted(user.divisions.values_list("code", flat=True))
     )
+    # The Admin is kept apart from money: the menu hides supplier invoices and payables.
+    data["kept_from_money"] = kept_from_money(user)
     return data
 
 

@@ -144,8 +144,8 @@ def update_supplier(
 def _require_bank_action(user: User) -> None:
     if not _can(user, action="change_bank_details"):
         raise MastersError(
-            'Only someone with the "change bank details" permission (normally the '
-            "Accountant) can enter or change bank details."
+            'Only someone given the "change bank details" permission (person by person, '
+            "confirmed by the Director) can enter or change bank details."
         )
 
 

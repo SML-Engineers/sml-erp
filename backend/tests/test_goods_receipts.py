@@ -408,3 +408,18 @@ def test_the_list_says_who_confirmed_a_grn_and_who_an_excess_or_reversal_waits_f
     assert row(grn)["people"]["waiting"]["person"] == director.full_name
     grn = receipts.approve_reversal(director, grn, "Agreed")
     assert row(grn)["people"]["last"] == {"action": "approve", "by": director.full_name}
+
+
+# --- Weighed goods: up to 0.5% over needs no Director (owner, round 6) ---------------------
+
+
+def test_weighed_goods_up_to_half_a_percent_over_are_received(po, stores):
+    grn = receive(stores, po, ("301.5", "0"), ("1000", "0"))  # 0.5% over on 300 kg
+    grn = receipts.confirm(stores, grn)
+    assert grn.status == "confirmed"
+    assert grn.lines.get(item__code="48-BL-08").excess_quantity == Decimal("1.5")
+
+
+def test_more_than_half_a_percent_over_still_waits_for_the_director(po, stores):
+    grn = receive(stores, po, ("301.6", "0"), ("1000", "0"))
+    assert receipts.confirm(stores, grn).status == "awaiting_approval"

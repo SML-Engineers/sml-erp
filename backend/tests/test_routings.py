@@ -193,9 +193,15 @@ def test_drafts_from_excel(planner, manager, shaft):
 
 
 def test_the_list_says_who_a_routing_waits_for_and_who_approved_it(planner, manager, shaft):
-    made = as_user(planner).post(
-        URL, {"item": "SH-100", "drawing_revision": "B", "operations": OPERATIONS}, format="json"
-    ).json()
+    made = (
+        as_user(planner)
+        .post(
+            URL,
+            {"item": "SH-100", "drawing_revision": "B", "operations": OPERATIONS},
+            format="json",
+        )
+        .json()
+    )
     pk = made["id"]
     assert made["people"] is None
 

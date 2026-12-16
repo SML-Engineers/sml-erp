@@ -355,7 +355,7 @@ function Report({ id, onBack }: { id: number; onBack: () => void }) {
                 />
                 <label>
                   {t("shiftReport.batch")}
-                  <input value={x.material_lot} onChange={(e) => setRun(i, { material_lot: e.target.value })} />
+                  <input value={x.material_lot} placeholder={t("shiftReport.batchHint")} onChange={(e) => setRun(i, { material_lot: e.target.value })} />
                 </label>
                 <ScanButton label={t("shiftReport.scanBatch", { n: i + 1 })} onScan={(code) => setRun(i, { material_lot: code })} />
                 <label>
@@ -780,7 +780,7 @@ function Materials({ rows, edit, onChange }: { rows: MaterialValues[]; edit: boo
               <>
                 <label>
                   {t("shiftReport.batch")}
-                  <input value={x.lot_no} onChange={(e) => set(i, { lot_no: e.target.value })} />
+                  <input value={x.lot_no} placeholder={t("shiftReport.batchHint")} onChange={(e) => set(i, { lot_no: e.target.value })} />
                 </label>
                 <ScanButton label={t("shiftReport.scanLine", { n: i + 1 })} onScan={(code) => set(i, { lot_no: code })} />
               </>

@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from django.db.models import F, Sum
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -9,6 +10,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounting.models import JournalLine
 from apps.core import approvals, exports
 from apps.core.permissions import AreaAccess
 from apps.masters import banking
@@ -171,9 +173,21 @@ class AccountsView(_Payments):
                     "currency": a.currency.code,
                     "has_ledger": a.ledger_account_id is not None,
                     "next_cheque": banking.format_cheque(*upcoming) if upcoming else None,
+                    # Retest round 6: the book balance of an LKR account, so the Cashier is
+                    # warned before a payment takes it below zero (a warning, not a refusal).
+                    "balance": _book_balance(a),
                 }
             )
         return Response(rows)
+
+
+def _book_balance(account: CompanyAccount) -> str | None:
+    if account.ledger_account_id is None or account.currency.code != "LKR":
+        return None
+    total = JournalLine.objects.filter(account_id=account.ledger_account_id).aggregate(
+        t=Sum(F("debit") - F("credit"))
+    )["t"]
+    return f"{(total or 0):.2f}"
 
 
 class PaymentInput(serializers.Serializer):

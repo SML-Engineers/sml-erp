@@ -287,9 +287,27 @@ function Actions({ invoice }: { invoice: InvoiceDetail }) {
           </a>
         </p>
       )}
+      {/* Retest round 6 (owner: warn, do not refuse): a VAT invoice to a customer with no TIN. */}
+      {invoice.status === "draft" && !invoice.customer_tin && Number(invoice.tax_total) > 0 && (
+        <p className="notice" role="status">
+          {t("ti.noTin", { customer: invoice.customer.name })}
+        </p>
+      )}
       {invoice.can_issue && (
         <p>
-          <button type="button" disabled={issue.isPending} onClick={() => void sure(t("confirm.issueTaxInvoice", about), t("ti.issue"), () => issue.mutate())}>
+          <button
+            type="button"
+            disabled={issue.isPending}
+            onClick={() =>
+              void sure(
+                !invoice.customer_tin && Number(invoice.tax_total) > 0
+                  ? `${t("ti.noTin", { customer: invoice.customer.name })} ${t("confirm.issueTaxInvoice", about)}`
+                  : t("confirm.issueTaxInvoice", about),
+                t("ti.issue"),
+                () => issue.mutate(),
+              )
+            }
+          >
             {t("ti.issue")}
           </button>{" "}
           <span className="muted">{t("ti.issueHelp")}</span>

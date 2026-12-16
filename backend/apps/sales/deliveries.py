@@ -3,10 +3,10 @@
 - Made against an open (or partly delivered) sales order by Sales or the stores: the
   quantity of each order line that leaves now, the vehicle, driver and delivery address.
 - Numbered DN{YY}{MM}{DD}{XX} on creation, in the saving transaction (rule 10).
-- Issuing it checks that no line delivers more than is still to deliver (also a database
-  rule), moves the order to Partly delivered or Delivered, and makes it printable for the
-  customer to sign. The signed copy, who received the goods and when are recorded when it
-  comes back.
+- The stores issue it (Stores: Enter), not Sales (retest round 6). Issuing checks that no
+  line delivers more than is still to deliver (also a database rule), moves the order to
+  Partly delivered or Delivered, and makes it printable for the customer to sign. The
+  signed copy, who received the goods and when are recorded when it comes back.
 - An issued note never changes (database guard). A mistake is corrected by cancelling it with
   a reason: its quantities are open on the order again. A note on a tax invoice cannot be
   cancelled (P2-05; also a database rule once the invoice is issued).
@@ -128,6 +128,13 @@ def orders_to_deliver(user: User) -> QuerySet[SalesOrder]:
 
 def can_edit(user: User, note: DeliveryNote) -> bool:
     return note.status == St.DRAFT and note.created_by_id == user.pk and can_enter(user)
+
+
+def can_issue(user: User, note: DeliveryNote) -> bool:
+    """Stores send the goods out (retest round 6, owner's decision 16 Dec 2026): Sales makes
+    the draft, and a person with Stores: Enter issues it, so the one who sells is not the
+    one who confirms the goods left."""
+    return note.status == St.DRAFT and effective_access(user).has("stores", "enter")
 
 
 def can_receive(user: User, note: DeliveryNote) -> bool:
@@ -325,8 +332,10 @@ def _issue(user: User, note: DeliveryNote) -> DeliveryNote:
 
     with audit_context("delivery_note_issued"), transaction.atomic():
         note = DeliveryNote.objects.select_for_update().get(pk=note.pk)
-        if not can_edit(user, note):
-            raise SalesError("Only the person who made a draft delivery note issues it.")
+        if not can_issue(user, note):
+            raise SalesError(
+                "The stores issue a delivery note when the goods leave: ask the stores person."
+            )
         order = SalesOrder.objects.select_for_update().get(pk=note.order_id)
         if order.status not in DELIVERABLE:
             raise SalesError(f"Sales order {order.number} is {order.get_status_display().lower()}.")

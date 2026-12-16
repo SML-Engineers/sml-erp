@@ -106,6 +106,7 @@ def _detail(n: DeliveryNote, user) -> dict:
         ],
         "lines": _order_lines(n.order, n),
         "can_edit": deliveries.can_edit(user, n),
+        "can_issue": deliveries.can_issue(user, n),
         "can_receive": deliveries.can_receive(user, n),
         "can_cancel": deliveries.can_cancel(user, n),
     }

@@ -74,6 +74,7 @@ export interface DNDetail extends DNSummary {
   invoices?: { id: number; number: string; status: string }[];
   lines: DNOrderLine[];
   can_edit: boolean;
+  can_issue: boolean;
   can_receive: boolean;
   can_cancel: boolean;
 }

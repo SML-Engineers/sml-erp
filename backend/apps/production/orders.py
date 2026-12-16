@@ -711,6 +711,37 @@ def _order_bom(order: ProductionOrder) -> tuple[Bom | None, int]:
     return order.bom, next((o.cavities for o in outputs if o.item_id == order.item_id), 0)
 
 
+def weight_check(order: ProductionOrder, bom) -> dict | None:
+    """Retest round 6: the resin a piece was quoted at (the quotation's costing: part weight
+    and its share of the runner) against what the BOM uses, so a quotation priced on the wrong
+    weight is seen before production starts. Shown when they differ by more than 10%."""
+    line = order.sales_line
+    costing = getattr(getattr(line, "quotation_line", None), "costing", None) if line else None
+    if bom is None or costing is None or not costing.part_weight_g:
+        return None
+    if bom.outputs.count() > 1 or not bom.base_quantity:
+        return None
+    resin = sum(
+        (
+            b.quantity * (1000 if b.unit == "kg" else 1)
+            for b in bom.lines.filter(line_type="raw")
+            if b.unit in ("kg", "g")
+        ),
+        ZERO,
+    )
+    if not resin:
+        return None
+    bom_g = resin / bom.base_quantity
+    runner = (costing.runner_weight_g or ZERO) / (costing.cavities or 1)
+    quoted_g = costing.part_weight_g + runner
+    differs = abs(bom_g - quoted_g) > quoted_g * Decimal("0.10")
+    return {
+        "quoted_g": _n(quoted_g.quantize(Decimal("0.001"))),
+        "bom_g": _n(bom_g.quantize(Decimal("0.001"))),
+        "differs": differs,
+    }
+
+
 def payload(order: ProductionOrder, user: User) -> dict:
     planner = can_plan(user)
     bom, cavities = _order_bom(order)
@@ -731,6 +762,7 @@ def payload(order: ProductionOrder, user: User) -> dict:
         ),
         "mould": mould.code if mould else "",
         "family_shots": _n(shots) if shots is not None else "",
+        "weight_check": weight_check(order, bom),
         "requirements": [
             {k: (_n(v) if isinstance(v, Decimal) else v) for k, v in r.items() if k != "item"}
             for r in needs
@@ -845,6 +877,8 @@ def sales_lines(user: User, q: str = "") -> list[dict]:
     out = []
     for line in found[:100]:
         planned = planned_for(line)
+        if planned >= line.quantity:
+            continue  # Retest round 6: nothing left to plan
         out.append(
             _sales(line)
             | {

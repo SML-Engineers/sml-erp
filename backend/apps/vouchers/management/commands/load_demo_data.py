@@ -485,6 +485,11 @@ class Command(BaseCommand):
             accountant, {"code": "PP-H", "name": "Polypropylene homopolymer", "kind": "resin"}
         )
         costing_rates.add_material_rate(accountant, pp, effective_from=today, rate="520")
+        # Retest round 6: the costing offered no masterbatch.
+        mb = costing_rates.create_material(
+            accountant, {"code": "MB-WHT", "name": "White masterbatch", "kind": "masterbatch"}
+        )
+        costing_rates.add_material_rate(accountant, mb, effective_from=today, rate="1500")
         for code, overhead, margin, setup in (
             ("WS", "15", "20", "1500"),
             ("IM", "12", "18", "2500"),
@@ -521,6 +526,8 @@ class Command(BaseCommand):
             return c
 
         unilever = customer("Unilever Sri Lanka Ltd", "Grandpass, Colombo 14", "Nimali Perera")
+        # Retest round 6: a VAT-registered customer has its TIN (the others show the warning).
+        Customer.objects.filter(pk=unilever.pk).update(tin="114203678", vat_no="114203678-7000")
         rhino = customer("Rhino Roofing Products Ltd", "Wattala", "Sunil Gamage", days=45)
         tea = customer("Lanka Tea Machinery (Pvt) Ltd", "Kandy Road, Kadawatha", "Ajith Kumara")
 

@@ -30,6 +30,7 @@ from .test_job_orders import (  # noqa: F401
     shaft,
     storeman,
 )
+from .test_order_close import dispatcher
 from .test_sales_orders import (  # noqa: F401
     call_offs,
     director,
@@ -178,7 +179,7 @@ def test_finished_parts_delivered_leave_stock_at_cost_of_sales(
         match=r"^Line 1: only 0 pcs of SH-100 are in IM-MAIN, not 5\. Finish or approve more "
         r"production first\.$",
     ):
-        deliveries.issue(executive, note)
+        deliveries.issue(dispatcher(), note)
     store = Store.objects.get(code="IM-MAIN")
     for lot, quantity, value in (("A", "3", "450.00"), ("B", "4", "640.00")):
         StockMovement.objects.create(
@@ -192,7 +193,7 @@ def test_finished_parts_delivered_leave_stock_at_cost_of_sales(
             value=D(value),
             created_by=accountant,
         )
-    deliveries.issue(executive, note)
+    deliveries.issue(dispatcher(), note)
     note.refresh_from_db()
     # 5 of 7 at the average 155.7143: 778.57.
     assert note.lines.get().cost == D("778.57")
@@ -220,7 +221,7 @@ def test_a_line_without_a_stock_part_moves_nothing(executive, ordered):  # noqa:
         executive, ordered, lines=[deliveries.LineInput(ordered.lines.get(), "5")]
     )
     assert note.lines.get().item is None  # no job or production order for the line
-    deliveries.issue(executive, note)
+    deliveries.issue(dispatcher(), note)
     note.refresh_from_db()
     assert note.cost_entry is None and not StockMovement.objects.filter(kind="delivered").exists()
 
@@ -248,7 +249,7 @@ def _five_shafts_invoiced(executive, accountant, ordered):  # noqa: F811
     note = deliveries.create(
         executive, ordered, lines=[deliveries.LineInput(order_line, "5", shafts)]
     )
-    deliveries.issue(executive, note)
+    deliveries.issue(dispatcher(), note)
     return invoices.create(executive, ordered)
 
 

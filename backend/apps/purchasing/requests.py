@@ -531,12 +531,21 @@ def cancel(user: User, request: PurchaseRequest, reason: str) -> PurchaseRequest
         return request
 
 
-def last_line(item: Item, supplier: Supplier) -> PurchaseOrderLine | None:
-    """The item's line on the latest purchase order to this supplier that left draft."""
+def last_line(item: Item, supplier: Supplier | None) -> PurchaseOrderLine | None:
+    """The item's line on the latest purchase order to this supplier that left draft; with no
+    supplier, to any supplier (retest round 6: the Director sees a price on every request)."""
+    found = PurchaseOrderLine.objects.filter(item=item)
+    if supplier is not None:
+        found = found.filter(order__supplier=supplier)
     return (
-        PurchaseOrderLine.objects.filter(item=item, order__supplier=supplier)
-        .exclude(order__status=PurchaseOrder.Status.DRAFT)
-        .select_related("tax_code")
+        found.exclude(
+            order__status__in=[
+                PurchaseOrder.Status.DRAFT,
+                PurchaseOrder.Status.AWAITING_APPROVAL,
+                PurchaseOrder.Status.CANCELLED,
+            ]
+        )
+        .select_related("tax_code", "order__supplier", "order__currency")
         .order_by("-order__po_date", "-order_id")
         .first()
     )

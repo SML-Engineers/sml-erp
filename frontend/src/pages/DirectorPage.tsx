@@ -287,7 +287,7 @@ export default function DirectorPage() {
       {confirming && (
         <div className="panel notice" role="alertdialog" aria-label={t("director.check")}>
           <p>
-            {t("director.summary", {
+            {t(toApprove.length === 1 ? "director.summaryOne" : "director.summary", {
               approve: String(toApprove.length),
               total: formatDecimal(approveTotal),
               reject: String(toReject.length),

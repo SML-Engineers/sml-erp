@@ -80,13 +80,13 @@ def _material_kg(order) -> Decimal | None:
             if kg is not None:
                 total, known = total + kg, True
         return total if known else None
-    from .shift_approval import MOULDED, _needs
+    from .shift_approval import MOULDED, _actual_needs
 
     reports = ShiftReport.objects.filter(
         status=ShiftReport.Status.APPROVED, runs__order=order
     ).distinct()
     for report in reports:
-        needs = _needs(report)
+        needs = _actual_needs(report)
         for run in report.runs.filter(order=order):
             for item, _, quantity, kind in needs.get(run.pk, []):
                 kg = _kg(quantity, item.unit) if kind in MOULDED else None

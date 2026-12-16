@@ -43,6 +43,7 @@ NOT_SENT_HERE = (
     "to its log."
 )
 
+
 def _admin(user: User) -> None:
     if not has_access(user, "settings", "manage"):
         raise EmailError("Only the Admin can change the document email settings.")

@@ -130,6 +130,9 @@ class IssueLine:
     # True: start with lot_no, then take the rest from the other lots, oldest first (a
     # moulding run names the bag it started on, and a shift uses several bags).
     then_oldest: bool = False
+    # Lots to take first, in this order, then the other lots oldest first (retest round 6: the
+    # bags the supervisor named on the shift report).
+    lots_first: tuple = ()
 
 
 def _post(user, document: StockIssue, pairs: list[tuple[Item, Decimal]], *, into_stock: bool):
@@ -225,7 +228,10 @@ def issue_for(
                 raise StockError(f"{where}: choose a stock item.")
             quantity = _quantity(wanted.quantity, where)
             available = lots(item, store)
-            if wanted.lot_no and wanted.then_oldest:
+            if wanted.lots_first:
+                order = {lot: n for n, lot in enumerate(wanted.lots_first)}
+                available = sorted(available, key=lambda r: (order.get(r[0], len(order)),))
+            elif wanted.lot_no and wanted.then_oldest:
                 first = wanted.lot_no.strip()
                 available = [r for r in available if r[0] == first] + [
                     r for r in available if r[0] != first

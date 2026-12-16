@@ -5,8 +5,10 @@ import { mockApi, renderAt } from "../test-utils";
 import ReconciliationPage from "./ReconciliationPage";
 
 function lastMonthEnd(): string {
+  // Retest round 6: in the first days of a month the last month is reconciled; after that,
+  // the statement of this month is being worked on.
   const now = new Date();
-  const end = new Date(now.getFullYear(), now.getMonth(), 0);
+  const end = new Date(now.getFullYear(), now.getDate() <= 10 ? now.getMonth() : now.getMonth() + 1, 0);
   return `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`;
 }
 

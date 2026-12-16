@@ -14,8 +14,10 @@
 - Every document links back to the one it came from and forward to those made from it.
 """
 
+import calendar
+import re
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
@@ -145,8 +147,32 @@ def _new(user: User, *, source, customer, division, currency, **values) -> Sales
     return order
 
 
-def _default_schedule(quantity: Decimal) -> list[Delivery]:
-    return [Delivery(timezone.localdate(), quantity)]
+def lead_time_date(text: str, start: date) -> date:
+    """The delivery date a lead time such as "3 weeks", "14 days", "10 working days" or
+    "2 months" gives from a start day (retest round 6); the start day if it says none."""
+    found = re.search(r"(\d+)\s*(working\s+days?|days?|weeks?|months?)", (text or "").lower())
+    if not found:
+        return start
+    n, unit = int(found.group(1)), found.group(2)
+    if unit.startswith("working"):
+        day = start
+        while n > 0:
+            day += timedelta(days=1)
+            if day.weekday() < 5:
+                n -= 1
+        return day
+    if unit.startswith("week"):
+        return start + timedelta(weeks=n)
+    if unit.startswith("month"):
+        month = start.month - 1 + n
+        year, month = start.year + month // 12, month % 12 + 1
+        return date(year, month, min(start.day, calendar.monthrange(year, month)[1]))
+    return start + timedelta(days=n)
+
+
+def _default_schedule(quantity: Decimal, lead_time: str = "") -> list[Delivery]:
+    today = timezone.localdate()
+    return [Delivery(lead_time_date(lead_time, today), quantity)]
 
 
 def _ask_again(existing, made_for: str, again: bool) -> None:
@@ -191,7 +217,7 @@ def from_quotation(user: User, quotation: Quotation, *, again: bool = False) -> 
             LineInput(
                 quantity=line.quantity,
                 quotation_line=line,
-                schedule=_default_schedule(line.quantity),
+                schedule=_default_schedule(line.quantity, quotation.delivery_lead_time),
             )
             for line in quotation.lines.prefetch_related("breaks")
         ]
@@ -234,7 +260,7 @@ def from_proforma(user: User, proforma: ProformaInvoice, *, again: bool = False)
             LineInput(
                 quantity=line.quantity,
                 quotation_line=line.quotation_line,
-                schedule=_default_schedule(line.quantity),
+                schedule=_default_schedule(line.quantity, proforma.delivery_lead_time),
             )
             for line in proforma.lines.select_related("quotation_line")
         ]

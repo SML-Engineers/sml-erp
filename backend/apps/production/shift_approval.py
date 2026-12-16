@@ -9,8 +9,10 @@ supervisor corrects it and submits again. Final approval, in one transaction:
    average): resin and masterbatch for everything moulded (good and rejected: shots ×
    cavities, or the shots for a family mould's BOM), without the BOM's reject allowance as
    the actual rejects are counted; packing and bought parts for the good pieces only,
-   rounded up to whole bags, cartons or pieces. The run's material batch is used first for
-   its material, then the other lots oldest first (a shift uses several 25 kg bags).
+   rounded up to whole bags, cartons or pieces. Retest round 6: resin and masterbatch the
+   supervisor reported (issued less returned) are taken at that quantity instead of the
+   standard, from the bags named first (a supplier's lot stands for its bags), then the run's
+   material batch, then the other lots oldest first.
    Customer-supplied material and services are not taken from stock. Dr Raw materials used,
    Cr inventory.
 2. **Regrind** made goes into the main store (lot "RG" + the report) at its credit value
@@ -57,8 +59,8 @@ from apps.inventory.stock import StockError, _store
 from . import costs, maintenance, rates, shift_reports
 from .models import (
     BomLine,
+    MaterialEntry,
     Mould,
-    MouldingRun,
     ProductionReceipt,
     ShiftCorrection,
     ShiftReport,
@@ -148,20 +150,82 @@ def _run_needs(run) -> list[tuple]:
 
 
 def _needs(report: ShiftReport) -> dict[int, list[tuple]]:
-    """Per run: (item, lot, quantity) of the materials it used."""
+    """Per run: (item, lot, quantity, line type) of the materials the BOM says it used (the
+    standard; the material-against-standard report compares the supervisor's figures with it)."""
     return {run.pk: _run_needs(run) for run in report.runs.select_related("order__bom", "material")}
+
+
+def _reported_use(report: ShiftReport) -> dict[int, tuple[Decimal, list[str]]]:
+    """Item: (what the supervisor reported issued to the machines less returned, the stock lots
+    of the bags named, in the order entered). A supplier's lot stands for its bags."""
+    division = report.section.division
+    out: dict[int, tuple[Decimal, list[str]]] = {}
+    for m in report.materials.select_related("item"):
+        sign = {MaterialEntry.Kind.ISSUE: 1, MaterialEntry.Kind.RETURN: -1}.get(m.kind)
+        if not sign:
+            continue
+        quantity, lots = out.get(m.item_id, (ZERO, []))
+        if sign > 0:
+            for lot in shift_reports.stock_lots(division, m.item, m.lot_no):
+                if lot not in lots:
+                    lots.append(lot)
+        out[m.item_id] = (quantity + sign * m.quantity, lots)
+    return out
+
+
+def _actual_needs(report: ShiftReport) -> dict[int, list[tuple]]:
+    """Per run: (item, lots to take first, quantity, line type) of what the shift really used
+    (retest round 6). Resin and masterbatch the supervisor reported (issued less returned) are
+    taken at that quantity, from the bags named, shared over the runs by their standard; what
+    was not reported, and packing, is taken at the BOM standard."""
+    needs = _needs(report)
+    reported = _reported_use(report)
+    standard: dict[int, Decimal] = defaultdict(lambda: ZERO)
+    for rows in needs.values():
+        for item, _, quantity, kind in rows:
+            if kind in MOULDED:
+                standard[item.pk] += quantity
+    out: dict[int, list[tuple]] = {}
+    left = {pk: q for pk, (q, _) in reported.items()}
+    last: dict[int, tuple[int, int]] = {}  # item: (run, row) of its last moulded row
+    for run_pk, rows in needs.items():
+        new = []
+        for item, lot, quantity, kind in rows:
+            first = shift_reports.stock_lots(report.section.division, item, lot) if lot else []
+            use = reported.get(item.pk)
+            if kind in MOULDED and use and use[0] > 0 and standard[item.pk]:
+                quantity = (quantity * use[0] / standard[item.pk]).quantize(QTY, ROUND_HALF_UP)
+                left[item.pk] -= quantity
+                last[item.pk] = (run_pk, len(new))
+                first = use[1] + [x for x in first if x not in use[1]]
+            new.append((item, tuple(first), quantity, kind))
+        out[run_pk] = new
+    # Rounding: the last run takes what is left, so the total is exactly what was reported.
+    for pk, (run_pk, n) in last.items():
+        item, first, quantity, kind = out[run_pk][n]
+        out[run_pk][n] = (item, first, quantity + left[pk], kind)
+    return out
 
 
 def used_by_orders(order_ids) -> dict[tuple[int, int], Decimal]:
     """(order, item): the material approved shift reports took for each order (retest round 4:
     an earlier order's claim on material shrinks as its shift reports use it)."""
     out: dict[tuple[int, int], Decimal] = defaultdict(lambda: ZERO)
-    runs = MouldingRun.objects.filter(
-        order_id__in=list(order_ids), report__status=ShiftReport.Status.APPROVED
-    ).select_related("order__bom", "material")
-    for run in runs:
-        for item, _, quantity, _ in _run_needs(run):
-            out[(run.order_id, item.pk)] += quantity
+    reports = (
+        ShiftReport.objects.filter(
+            status=ShiftReport.Status.APPROVED, runs__order_id__in=list(order_ids)
+        )
+        .distinct()
+        .select_related("section__division")
+    )
+    wanted = set(order_ids)
+    for report in reports:
+        orders = dict(report.runs.values_list("pk", "order_id"))
+        for run_pk, rows in _actual_needs(report).items():
+            if orders[run_pk] not in wanted:
+                continue
+            for item, _, quantity, _ in rows:
+                out[(orders[run_pk], item.pk)] += quantity
     return dict(out)
 
 
@@ -218,14 +282,14 @@ def _post(user: User, report: ShiftReport) -> None:
         store = _store(division, "main")
     except StockError as error:
         raise ShiftReportError(str(error)) from None
-    needs = _needs(report)
+    needs = _actual_needs(report)
     runs = {r.pk: r for r in report.runs.select_related("order__item", "order__bom", "mould")}
     with audit_context("shift_report_approved", f"{report.section.code} {report.day}"):
         # 1. Backflush, one issue for the whole shift.
         grouped: dict[tuple, Decimal] = defaultdict(lambda: ZERO)
         for rows in needs.values():
-            for item, lot, quantity, _ in rows:
-                grouped[(item.pk, lot)] += quantity
+            for item, lots, quantity, _ in rows:
+                grouped[(item.pk, lots)] += quantity
         items = {item.pk: item for rows in needs.values() for item, *_ in rows}
         document = None
         unit_value: dict[int, Decimal] = {}
@@ -239,8 +303,9 @@ def _post(user: User, report: ShiftReport) -> None:
                     purpose=f"Backflush, shift report {report.section.code} {report.day} "
                     f"{report.shift.name}",
                     lines=[
-                        issues.IssueLine(item=items[pk], quantity=q, lot_no=lot, then_oldest=True)
-                        for (pk, lot), q in grouped.items()
+                        issues.IssueLine(item=items[pk], quantity=q, lots_first=lots)
+                        for (pk, lots), q in grouped.items()
+                        if q > 0
                     ],
                 )
             except StockError as error:

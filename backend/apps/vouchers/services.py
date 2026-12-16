@@ -1290,11 +1290,11 @@ def can_delete(user: User, voucher: Voucher) -> str | None:
     if pending_cancellation(voucher):
         return "A cancellation of this voucher is waiting for the Director."
     if voucher.status == Voucher.Status.DRAFT:
-        if voucher.created_by_id == user.pk or access.has("settings", "manage"):
+        if voucher.created_by_id == user.pk or access.can("delete_submitted_voucher"):
             return None
-        return "Only its creator or the Admin can delete a draft."
+        return "Only its creator or the Director can delete a draft."
     if not access.can("delete_submitted_voucher"):
-        return "Only the Director or the Admin can delete a submitted voucher."
+        return "Only the Director can delete a submitted voucher."
     return None
 
 
@@ -1336,7 +1336,7 @@ def actions(user: User, voucher: Voucher, waiting: dict[int, bool] | None = None
 def delete(user: User, voucher: Voucher, reason: str = "") -> Voucher:
     """Mark the voucher Deleted (spec 4.4). It leaves every working list but keeps its
     number, lines, files and history, listed in the Deleted Vouchers report. A submitted
-    voucher needs the Director or the Admin and a reason; a voucher with payments cannot be
+    voucher needs the Director and a reason; a voucher with payments cannot be
     deleted (also refused by the database)."""
     reason = (reason or "").strip()[:500]
     with audit_context("voucher_deleted", reason), transaction.atomic():

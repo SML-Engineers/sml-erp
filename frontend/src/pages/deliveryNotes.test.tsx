@@ -65,6 +65,7 @@ const draft: DNDetail = {
   cancel_reason: "",
   lines: [{ ...caps, quantity: "4000.000" }, moulds],
   can_edit: true,
+  can_issue: true,
   can_receive: false,
   can_cancel: false,
 };
@@ -240,4 +241,13 @@ test("a line shows its drawing with the revision", async () => {
   mockApi({ "GET /api/v1/delivery-notes/8/": { body: { ...draft, lines: [shaft] } } });
   renderAt("/delivery-notes/8", <DeliveryNotePage />, "/delivery-notes/:id");
   expect(await screen.findByText("dwg123456 rev 01")).toBeInTheDocument();
+});
+
+test("Sales cannot issue a delivery note: the stores do when the goods leave (retest round 6)", async () => {
+  mockApi({ "GET /api/v1/delivery-notes/8/": { body: { ...draft, can_issue: false } } });
+  renderAt("/delivery-notes/8", <DeliveryNotePage />, "/delivery-notes/:id");
+  expect(
+    await screen.findByText("The stores issue the note when the goods leave: tell the stores person it is ready."),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Issue/ })).not.toBeInTheDocument();
 });

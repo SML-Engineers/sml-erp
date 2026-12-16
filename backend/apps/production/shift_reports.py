@@ -35,7 +35,7 @@ from apps.core.access import division_scope, effective_access
 from apps.core.audit import audit_context
 from apps.core.models import User
 from apps.inventory import inspections
-from apps.inventory.models import Item, StockMovement
+from apps.inventory.models import Item, ReceiptPackage, StockMovement
 from apps.masters.models import Machine, Section, Shift
 from apps.payroll.models import Employee
 
@@ -283,6 +283,8 @@ class _Lookups:
         return self.machines[code]
 
     def lot(self, value) -> tuple[str, Item | None]:
+        """A bag's own label number, or the supplier's lot printed on the bags (retest round
+        6: the supervisor reads the lot off the bag)."""
         lot = _text(value).upper()
         if not lot:
             return "", None
@@ -291,9 +293,43 @@ class _Lookups:
             .select_related("item")
             .first()
         )
-        if found is None:
-            raise ShiftReportError(f"There is no material batch {lot} in this division's stock.")
-        return found.lot_no, found.item
+        if found is not None:
+            return found.lot_no, found.item
+        package = (
+            ReceiptPackage.objects.filter(
+                supplier_lot__iexact=lot, line__receipt__division=self.division
+            )
+            .select_related("line__item")
+            .first()
+        )
+        if package is None:
+            raise ShiftReportError(
+                f"There is no material batch {lot} in this division's stock: give the number "
+                "on our bag label or the supplier's lot printed on the bag."
+            )
+        return package.supplier_lot.upper(), package.line.item
+
+
+def stock_lots(division, item: Item, lot: str) -> list[str]:
+    """The stock lots a batch on a shift report stands for: the bag itself, or every bag of a
+    supplier's lot, in label order."""
+    lot = (lot or "").strip()
+    if not lot:
+        return []
+    found = (
+        StockMovement.objects.filter(lot_no__iexact=lot, division=division, item=item)
+        .values_list("lot_no", flat=True)
+        .first()
+    )
+    if found:
+        return [found]
+    return list(
+        ReceiptPackage.objects.filter(
+            supplier_lot__iexact=lot, line__item=item, line__receipt__division=division
+        )
+        .order_by("lot_no")
+        .values_list("lot_no", flat=True)
+    )
 
 
 def _runs(report: ShiftReport, values: dict, look: _Lookups) -> list[dict]:

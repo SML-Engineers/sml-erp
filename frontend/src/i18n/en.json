@@ -1275,7 +1275,7 @@
     "reset": "Reset",
     "reasonsMissing": "Give a reason for every voucher you reject (highlighted).",
     "check": "Check before confirming",
-    "summary": "Approve {{approve}} voucher(s) totalling LKR {{total}}, and reject {{reject}}?",
+    "summary": "Approve {{approve}} vouchers totalling LKR {{total}}, and reject {{reject}}?",
     "yes": "Yes, confirm",
     "no": "No, go back",
     "done": "Done: {{approved}} approved, {{rejected}} rejected.",
@@ -1284,7 +1284,8 @@
     "accountantSaid": "Checked by {{name}}",
     "noComment": "no comment",
     "sendBackReason": "Send it back instead: say what to check or correct",
-    "sentBack": "Voucher {{number}} was sent back."
+    "sentBack": "Voucher {{number}} was sent back.",
+    "summaryOne": "Approve 1 voucher of LKR {{total}}, and reject {{reject}}?"
   },
   "voucherActions": {
     "header": "Actions",
@@ -1440,7 +1441,8 @@
     "statusRefusedBy": "Paid (cancellation refused by {{person}})",
     "theDirector": "the Director",
     "moreThanLeft": "Only {{currency}} {{amount}} of voucher {{number}} is left to pay. Enter that or less.",
-    "notYours": "Someone else pays this (you made or approved it)"
+    "notYours": "Someone else pays this (you made or approved it)",
+    "overdraws": "Warning: {{account}} has LKR {{balance}} in the books; after this payment it will be LKR {{after}} (overdrawn). Check the bank has the money or the overdraft."
   },
   "exports": {
     "excel": "Excel",
@@ -2121,7 +2123,8 @@
     "stockValue": "Stock value",
     "signedBy": "Signed by {{person}}",
     "invoiced": "{{status}}, invoiced",
-    "drawingRev": "{{no}} rev {{rev}}"
+    "drawingRev": "{{no}} rev {{rev}}",
+    "storesIssue": "The stores issue the note when the goods leave: tell the stores person it is ready."
   },
   "ti": {
     "title": "Tax invoices",
@@ -2196,7 +2199,8 @@
       "paid": "Paid",
       "pending": "Paid, receipt waiting for approval",
       "credited": "Credited in full"
-    }
+    },
+    "noTin": "{{customer}} has no TIN on its customer record, so the invoice will print \"TIN: –\". Add the TIN under Customers first if the customer is VAT registered."
   },
   "sa": {
     "title": "Sales accounts",
@@ -5009,7 +5013,8 @@
     "inDrafts": "+ {{quantity}} in drafts not sent yet (not counted)",
     "packsTitle": "Round up to whole bags?",
     "packsRound": "{{code}}: {{bags}} × {{pack}} {{unit}} = {{rounded}} {{unit}} (exactly short: {{exact}} {{unit}})",
-    "packsCancel": "Cancel"
+    "packsCancel": "Cancel",
+    "weightDiffers": "The quotation was costed at {{quoted}} g of resin a piece, but the BOM uses {{bom}} g. Check the BOM or the costing: the margin will differ from the quote."
   },
   "plan": {
     "title": "Production plan",
@@ -5186,7 +5191,8 @@
     "mtAddAll": "Add all {{n}}",
     "mtRejected": "Team Leader: {{n}} rejected, give the reasons",
     "approvedByWorkshop": "Approved by {{name}}: the jobs' progress and costs have been updated.",
-    "deviationBatch": "Batch {{batch}} on {{machine}}: {{why}}. Tell the setter to check the machine settings."
+    "deviationBatch": "Batch {{batch}} on {{machine}}: {{why}}. Tell the setter to check the machine settings.",
+    "batchHint": "Bag label or supplier's lot"
   },
   "mouldMaint": {
     "title": "Mould maintenance",
@@ -6044,7 +6050,7 @@
     "qcReject": "Reject {{item}} on {{grn}} from {{supplier}}? The goods go to the rejected store.",
     "approveDeviation": "Accept {{item}} on {{grn}} from {{supplier}} under deviation?",
     "returnDeviation": "Send the deviation for {{item}} on {{grn}} back to QC?",
-    "submitQuotation": "Send quotation {{doc}} to {{customer}} ({{currency}} {{amount}}) to the Director for approval?",
+    "submitQuotation": "Send quotation {{doc}} for {{customer}} ({{currency}} {{amount}}) to the Director for approval? It is not sent to the customer yet.",
     "approveQuotation": "Approve quotation {{doc}}: {{currency}} {{amount}} to {{customer}}?",
     "returnQuotation": "Return quotation {{doc}} ({{customer}}) to the person who made it?",
     "markQuotationSent": "Mark quotation {{doc}} as sent to {{customer}}?",

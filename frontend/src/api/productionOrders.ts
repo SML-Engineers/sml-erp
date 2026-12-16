@@ -65,6 +65,8 @@ export interface ProductionOrder extends OrderRow {
   bom: { id: number; revision: number; item: string; status: string } | null;
   mould: string;
   family_shots: string;
+  /** Retest round 6: resin a piece was quoted at against the BOM, in grams. */
+  weight_check?: { quoted_g: string; bom_g: string; differs: boolean } | null;
   requirements: Requirement[];
   short: boolean;
   created_by: string;

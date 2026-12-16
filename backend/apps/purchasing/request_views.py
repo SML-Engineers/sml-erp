@@ -145,6 +145,17 @@ def _summary(r: PurchaseRequest, people=None) -> dict:
     return row
 
 
+def _last_price(item, supplier) -> dict:
+    last = service.last_line(item, supplier)
+    if last is None:
+        return {"last_price": None, "last_price_supplier": "", "last_price_currency": ""}
+    return {
+        "last_price": str(last.unit_price),
+        "last_price_supplier": last.order.supplier.name,
+        "last_price_currency": last.order.currency.code if last.order.currency_id else "",
+    }
+
+
 def _detail(r: PurchaseRequest, user) -> dict:
     lines = list(r.lines.select_related("item"))
     supplier = r.supplier if service.can_choose_supplier(user) else None
@@ -162,10 +173,9 @@ def _detail(r: PurchaseRequest, user) -> dict:
                 "unit": line.item.unit,
                 "quantity": _qty(line.quantity),
                 "notes": line.notes,
-                # The last price paid to the supplier, used when the order is made.
-                "last_price": None
-                if supplier is None or (last := service.last_line(line.item, supplier)) is None
-                else str(last.unit_price),
+                # The last price paid to the supplier, used when the order is made; with no
+                # supplier chosen, the last price paid to any supplier (retest round 6).
+                **_last_price(line.item, supplier),
             }
             for line in lines
         ],

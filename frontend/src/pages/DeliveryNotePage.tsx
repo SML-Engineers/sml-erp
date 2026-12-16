@@ -319,15 +319,23 @@ function Actions({ note }: { note: DNDetail }) {
           </a>
         </p>
       )}
-      {note.can_edit && (
+      {(note.can_edit || note.can_issue) && (
         <p>
-          <button type="button" disabled={act.isPending} onClick={() => void sure(t("confirm.issueDeliveryNote", about), t("dn.issue"), () => act.mutate(() => issueDeliveryNote(note.id)))}>
-            {t("dn.issue")}
-          </button>{" "}
-          <button type="button" className="secondary" disabled={remove.isPending} onClick={() => void sure(t("confirm.deleteDeliveryNote", about), t("dn.delete"), () => remove.mutate(), true)}>
-            {t("dn.delete")}
-          </button>{" "}
-          <span className="muted">{t("dn.issueHelp")}</span>
+          {note.can_issue && (
+            <>
+              <button type="button" disabled={act.isPending} onClick={() => void sure(t("confirm.issueDeliveryNote", about), t("dn.issue"), () => act.mutate(() => issueDeliveryNote(note.id)))}>
+                {t("dn.issue")}
+              </button>{" "}
+            </>
+          )}
+          {note.can_edit && (
+            <>
+              <button type="button" className="secondary" disabled={remove.isPending} onClick={() => void sure(t("confirm.deleteDeliveryNote", about), t("dn.delete"), () => remove.mutate(), true)}>
+                {t("dn.delete")}
+              </button>{" "}
+            </>
+          )}
+          <span className="muted">{note.can_issue ? t("dn.issueHelp") : t("dn.storesIssue")}</span>
         </p>
       )}
       {note.can_receive && (

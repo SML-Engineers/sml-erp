@@ -9,6 +9,7 @@
   to Partly received or Received. The goods are in the division's quarantine store.
 - Good quantity above what the PO still expects is an excess: the GRN then waits for the
   Director, who approves it (the excess is accepted) or sends it back to be corrected.
+  Weighed goods up to the item's weight tolerance (0.5%) over need no Director (retest 6).
 - A confirmed GRN never changes (database guard). A mistake is a reversal, with a reason,
   approved by the Director: the PO's received quantities go back down.
 """
@@ -358,6 +359,19 @@ def _po_status(order: PurchaseOrder) -> None:
         order.save(update_fields=["status"])
 
 
+WEIGHED_UNITS = ("kg", "g")
+
+
+def _within_weighing(line, outstanding: Decimal) -> bool:
+    """Retest round 6: weighed goods (resin by the kilo) come a little over; up to the item's
+    weight tolerance (0.5% unless set) over what the PO still expects is accepted without the
+    Director. The excess is still recorded on the line."""
+    if line.item.unit not in WEIGHED_UNITS or outstanding <= 0:
+        return False
+    allowed = outstanding * line.item.weight_tolerance_pct / 100
+    return line.excess_quantity <= allowed
+
+
 def confirm(user: User, grn: GoodsReceipt, comment: str = "") -> GoodsReceipt:
     """Confirm the receipt; an excess over the PO first goes to the Director."""
     with audit_context("goods_receipt_confirmed", comment), transaction.atomic():
@@ -389,7 +403,7 @@ def confirm(user: User, grn: GoodsReceipt, comment: str = "") -> GoodsReceipt:
             line.outstanding_quantity = outstanding
             line.excess_quantity = max(line.good_quantity - outstanding, Decimal("0"))
             line.save(update_fields=["outstanding_quantity", "excess_quantity"])
-            if line.excess_quantity:
+            if line.excess_quantity and not _within_weighing(line, outstanding):
                 excess.append(f"{line.item.code}: {line.excess_quantity.normalize():f} over")
         if not excess:
             _apply(grn, user)

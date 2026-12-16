@@ -1290,11 +1290,11 @@ def can_delete(user: User, voucher: Voucher) -> str | None:
     if pending_cancellation(voucher):
         return "A cancellation of this voucher is waiting for the Director."
     if voucher.status == Voucher.Status.DRAFT:
-        if voucher.created_by_id == user.pk or access.has("settings", "manage"):
+        if voucher.created_by_id == user.pk or access.can("delete_submitted_voucher"):
             return None
-        return "Only its creator or the Admin can delete a draft."
+        return "Only its creator or the Director can delete a draft."
     if not access.can("delete_submitted_voucher"):
-        return "Only the Director or the Admin can delete a submitted voucher."
+        return "Only the Director can delete a submitted voucher."
     return None
 
 

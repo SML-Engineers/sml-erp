@@ -37,7 +37,7 @@ The roles follow the usual ERP practice of separating three duties: whoever *rec
 
 | Role | From phase | Can | Cannot |
 | --- | --- | --- | --- |
-| System Administrator | 0 | Users, roles, settings pages, master codes; delete vouchers that have no payment (with reason) | Create, approve or pay vouchers; post journals |
+| System Administrator | 0 | Users, roles, settings pages, master codes | See, create, approve, pay or delete vouchers; post journals (owner, Round 6 retest, 16 Dec 2026: kept apart from vouchers altogether) |
 | Director | 1 | Final approval (L3); approve deletions, cancellations, quotation limits, period close; all reports | Record payments |
 | Accountant | 1 | Review and code vouchers (L2); suppliers and payees; chart of accounts; journals; bank reconciliation | Final approval; record payments |
 | Accounts Clerk | 1 | Create vouchers, upload scans, submit; create payees | Approve anything |
@@ -576,7 +576,7 @@ As in the current system, every row has an actions button (⋯) with the four ac
 | Resources | Opens the scanned invoices and other attachments in a viewer: page through, zoom, rotate, download. More files can be added while the voucher is still in Draft or Returned | Anyone who can see the voucher, at any status |
 | Print | Produces the payment voucher as a PDF in the company format (see below) | Anyone who can see the voucher. A reprint is marked "Copy" and logged |
 | Edit | Opens the voucher form | **Clerk:** Draft or Returned vouchers. **Accountant:** while waiting at L2. **Director:** while waiting at L3, can correct description and coding; a change to payee, amount or lines sends the voucher back to the Accountant, with the change highlighted. After Director approval, Edit becomes **Amend** (new revision, spec 4.2) |
-| Delete | Removes the voucher | A Draft never submitted: its creator or the Admin. A submitted voucher with no payment: the Director or the Admin only, with a mandatory reason. A deleted voucher is marked Deleted and removed from all working lists, but kept with its full history in a Deleted Vouchers report; its number is never reused. A voucher with any payment cannot be deleted |
+| Delete | Removes the voucher | A Draft never submitted: its creator or the Director. A submitted voucher with no payment: the Director only, with a mandatory reason (owner, Round 6 retest, 16 Dec 2026: the Admin no longer sees vouchers). A deleted voucher is marked Deleted and removed from all working lists, but kept with its full history in a Deleted Vouchers report; its number is never reused. A voucher with any payment cannot be deleted |
 
 Every edit, deletion and print is written to the audit log.
 

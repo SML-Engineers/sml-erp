@@ -38,6 +38,8 @@ export interface PayAccount {
   currency: string;
   has_ledger: boolean;
   next_cheque: string | null;
+  /** Book balance of an LKR account (retest round 6), to warn before it is overdrawn. */
+  balance?: string | null;
 }
 
 export interface Payment {

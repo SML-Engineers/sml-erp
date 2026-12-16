@@ -93,7 +93,19 @@ export default function PurchaseRequestPage() {
                 <td className="num">
                   {formatQuantity(line.quantity)} {line.unit}
                 </td>
-                <td className="num">{line.last_price ? formatDecimal(line.last_price) : "—"}</td>
+                <td className="num">
+                  {line.last_price ? (
+                    <>
+                      {line.last_price_currency && line.last_price_currency !== "LKR"
+                        ? `${line.last_price_currency} `
+                        : ""}
+                      {formatDecimal(line.last_price)}
+                      {line.last_price_supplier && <div className="muted">{line.last_price_supplier}</div>}
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -107,7 +119,7 @@ export default function PurchaseRequestPage() {
           <ol className="changes">
             {r.approvals.map((a, i) => (
               <li key={i}>
-                {formatDateTime(a.acted_at)} · {a.user} · {a.action}
+                {formatDateTime(a.acted_at)} · {a.user} · {t(`vouchers.actions.${a.action}`, { defaultValue: a.action })}
                 {a.reason && `: ${a.reason}`}
               </li>
             ))}

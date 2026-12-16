@@ -157,12 +157,13 @@ STANDARD_ROLES_V1 = {
         True,
         [
             ("dashboard", V, "system"),
-            ("vouchers", V, "to delete unpaid vouchers"),
+            # Retest round 6 (owner, 16 Dec 2026): the Admin no longer sees vouchers at all;
+            # the Director deletes unpaid vouchers.
             ("settings", M, ""),
             ("users", M, ""),
             ("audit_logs", V, ""),
         ],
-        ["delete_submitted_voucher"],
+        [],
     ),
     "director": (
         "Director",

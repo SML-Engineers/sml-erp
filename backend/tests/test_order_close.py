@@ -12,7 +12,7 @@ from django.db import transaction
 from django.db.utils import DatabaseError
 
 from apps.accounting.models import Account
-from apps.core.models import Company, Division
+from apps.core.models import Company, Division, User
 from apps.inventory.models import Item, StockMovement, Store
 from apps.masters.models import Machine, Section
 from apps.production import closing, jobs, orders, shift_approval, shift_reports
@@ -22,7 +22,7 @@ from apps.sales import orders as sales_orders
 from apps.sales.models import QuotationCosting, QuotationCostingOperation
 from apps.sales.services import LineInput as QuoteLine
 
-from .test_access import as_user
+from .test_access import as_user, person
 from .test_job_cards import line, open_report, save, supervisor  # noqa: F401
 from .test_job_orders import accountant, give, manager, planner, shaft, storeman  # noqa: F401
 from .test_order_profit import moulded  # noqa: F401
@@ -127,9 +127,16 @@ def made(
     return jobs.complete(planner, job)
 
 
+def dispatcher():
+    """The stores person who issues delivery notes (retest round 6: not Sales)."""
+    return User.objects.filter(email="dispatch@sml.lk").first() or person(
+        "dispatch@sml.lk", "store_supervisor", all_divisions=True
+    )
+
+
 def deliver(user, order, quantity):
     note = deliveries.create(user, order, lines=[deliveries.LineInput(order.lines.get(), quantity)])
-    return deliveries.issue(user, note)
+    return deliveries.issue(dispatcher(), note)
 
 
 def test_the_last_delivery_closes_the_job_with_its_variances(
@@ -159,7 +166,7 @@ def test_the_last_delivery_closes_the_job_with_its_variances(
     job.refresh_from_db()
     assert (job.status, job.closed_at is not None) == ("closed", True)
     closed = OrderClose.objects.get(job=job)
-    assert (closed.automatic, closed.closed_by, closed.cost) == (True, executive, D("3080.00"))
+    assert (closed.automatic, closed.closed_by, closed.cost) == (True, dispatcher(), D("3080.00"))
     r = closed.report
     assert (r["basis"], r["good"], r["rejected"]) == ("quotation", "18", "2")
     # Revenue: 18 good at 400 (no invoice yet: the sales order's price and rate).

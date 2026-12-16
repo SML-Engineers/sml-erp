@@ -190,11 +190,20 @@ function NewOrder({ onClose, onSaved }: { onClose: () => void; onSaved: (o: Prod
                 onChange={(e) => {
                   // Retest round 3: the line's part fills the part code (it can still be changed).
                   const picked = lines.data?.results.find((l) => l.id === Number(e.target.value));
-                  setValues({ ...values, sales_line: Number(e.target.value) || undefined, item: picked?.part || values.item });
+                  // Retest round 6: and what is left to plan fills the quantity.
+                  setValues({
+                    ...values,
+                    sales_line: Number(e.target.value) || undefined,
+                    item: picked?.part || values.item,
+                    quantity: picked && Number(picked.left) > 0 ? picked.left : values.quantity,
+                  });
                 }}
               >
                 <option value="">{t("prodOrder.choose")}</option>
-                {lines.data?.results.map((l) => (
+                {lines.data?.results
+                  // Retest round 6: only lines of the part typed (or with no part yet).
+                  .filter((l) => !values.item.trim() || !l.part || l.part.toUpperCase() === values.item.trim().toUpperCase() || l.id === values.sales_line)
+                  .map((l) => (
                   <option key={l.id} value={l.id}>
                     {t("prodOrder.lineOption", {
                       order: l.order,
@@ -329,6 +338,9 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
           </tbody>
         </table>
       </div>
+      {o.weight_check?.differs && (
+        <p className="notice">{t("prodOrder.weightDiffers", { quoted: formatDecimal(o.weight_check.quoted_g), bom: formatDecimal(o.weight_check.bom_g) })}</p>
+      )}
       {o.short && <p className="notice">{o.can_request ? t("prodOrder.shortCanRequest") : t("prodOrder.shortTold")}</p>}
       {asking && (
         <fieldset className="panel" aria-label={t("prodOrder.packsTitle")}>

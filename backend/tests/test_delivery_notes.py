@@ -150,7 +150,7 @@ def test_never_more_than_is_still_to_deliver(order, stores, executive):
     deliveries.issue(stores, first)
     # Two drafts together came to more than the order: the second is stopped at issue.
     with pytest.raises(SalesError, match="only 3000 pcs is still to deliver"):
-        deliveries.issue(executive, second)
+        deliveries.issue(stores, second)
 
 
 def test_the_database_refuses_delivering_too_much(order, stores):

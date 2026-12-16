@@ -17,7 +17,7 @@ import {
   whtCertificateUrl,
 } from "../api/payments";
 import { voucherPrintUrl, vouchersKey } from "../api/vouchers";
-import { compareDecimal, formatDecimal, isDecimal } from "../lib/decimal";
+import { compareDecimal, formatDecimal, isDecimal, sumDecimal } from "../lib/decimal";
 import { factoryToday } from "../lib/time";
 import { useConfirm } from "../components/ConfirmDialog";
 import { WithJournal } from "../components/JournalLink";
@@ -101,6 +101,14 @@ function PayForm(props: { voucher: ToPayRow; accounts: PayAccount[]; onDone: (p:
 
   const confirm = useConfirm();
   const [tooMuch, setTooMuch] = useState("");
+  // Retest round 6 (owner): warn, before saving, when the payment takes the account below zero.
+  const typedAmount = amount.replace(/,/g, "").trim();
+  const after =
+    account?.balance && isDecimal(typedAmount) ? sumDecimal([account.balance, `-${typedAmount.replace(/^-/, "")}`]) : null;
+  const overdraws = after !== null && compareDecimal(after, "0") < 0;
+  const overdrawText = overdraws
+    ? t("payments.overdraws", { account: account?.code ?? "", balance: formatDecimal(account?.balance), after: formatDecimal(after) })
+    : "";
   async function submit(event: FormEvent) {
     event.preventDefault();
     const currency = account && account.currency !== "LKR" ? account.currency : "LKR";
@@ -113,7 +121,7 @@ function PayForm(props: { voucher: ToPayRow; accounts: PayAccount[]; onDone: (p:
     }
     setTooMuch("");
     const yes = await confirm({
-      question: t("confirm.pay", {
+      question: (overdraws ? `${overdrawText} ` : "") + t("confirm.pay", {
         currency,
         amount: formatDecimal(amount),
         payee: voucher.payee?.name ?? t("confirm.thePayee"),
@@ -188,6 +196,11 @@ function PayForm(props: { voucher: ToPayRow; accounts: PayAccount[]; onDone: (p:
       {account && account.currency !== "LKR" && voucher.foreign && (
         <p className="muted wide">
           {t("payments.foreignNote", { currency: voucher.foreign.currency, left: formatDecimal(voucher.foreign.left) })}
+        </p>
+      )}
+      {overdraws && (
+        <p className="wide notice" role="status">
+          {overdrawText}
         </p>
       )}
       <label>

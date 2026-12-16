@@ -644,7 +644,10 @@ function ReadOnly({ voucher }: { voucher: VoucherDetail }) {
                 <td data-label={t("vouchers.invoiceDate")}>{l.invoice_date ?? ""}</td>
                 <td data-label={t("vouchers.lineDescription")}>{l.description}</td>
                 <td className="num" data-label={t("vouchers.amount")}>{formatDecimal(l.amount)}</td>
-                <td className="num" data-label={t("vouchers.tax")}>{formatDecimal(l.tax_amount)}</td>
+                <td className="num" data-label={t("vouchers.tax")}>
+                  {/* Retest round 6: a matched supplier invoice's VAT is inside its amount, not 0.00. */}
+                  {l.supplier_invoice ? <span className="muted">{t("vouchers.taxOnInvoice")}</span> : formatDecimal(l.tax_amount)}
+                </td>
                 <td className="num" data-label={t("vouchers.total")}>{formatDecimal(l.total)}</td>
               </tr>
             ))}

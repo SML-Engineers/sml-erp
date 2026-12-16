@@ -124,6 +124,20 @@ def entry_lines(payment):
     )
 
 
+def accrual_lines(voucher):
+    """The voucher's booking as owed on the Director's approval (Round 5, answer A)."""
+    entry = fresh(voucher).accrual_entry
+    return sorted(
+        (
+            line.account.number,
+            line.division.code if line.division else None,
+            line.debit,
+            line.credit,
+        )
+        for line in entry.lines.select_related("account", "division")
+    )
+
+
 # --- Paying ---------------------------------------------------------------------------
 
 
@@ -132,10 +146,17 @@ def test_a_full_payment_posts_a_balanced_entry_and_the_voucher_is_paid(cashier, 
     assert payment.number.startswith(f"PY{TODAY:%y%m}")
     assert (payment.method, payment.reference) == ("cheque", "000100")
     assert payment.cheque.number == 100 and payment.cheque.status == "issued"
-    assert entry_lines(payment) == [
-        ("1030", None, Decimal("0.00"), Decimal("1000.00")),
+    # The cost was booked when the Director approved; the payment pays off the payable.
+    assert accrual_lines(voucher) == [
+        ("2000", "IM", Decimal("0.00"), Decimal("400.00")),
+        ("2000", "WS", Decimal("0.00"), Decimal("600.00")),
         ("6210", "IM", Decimal("400.00"), Decimal("0.00")),
         ("6210", "WS", Decimal("600.00"), Decimal("0.00")),
+    ]
+    assert entry_lines(payment) == [
+        ("1030", None, Decimal("0.00"), Decimal("1000.00")),
+        ("2000", "IM", Decimal("400.00"), Decimal("0.00")),
+        ("2000", "WS", Decimal("600.00"), Decimal("0.00")),
     ]
     assert payment.journal_entry.source_type == "supplier_payment"
     assert fresh(voucher).status == "paid"
@@ -156,7 +177,7 @@ def test_part_payments_up_to_the_approved_amount(cashier, bank, voucher):
     second = pay(cashier, voucher, bank, "666.67", cheque_date=date(2026, 12, 1))
     assert second.reference == "000101" and second.cheque_date == date(2026, 12, 1)
     assert fresh(voucher).status == "paid"
-    # Together the two entries cover the voucher's coding exactly.
+    # Together the two entries pay off exactly what was booked as owed, by division.
     totals = (
         JournalLine.objects.filter(entry__in=[first.journal_entry, second.journal_entry])
         .values_list("account__number", "division__code")
@@ -164,8 +185,8 @@ def test_part_payments_up_to_the_approved_amount(cashier, bank, voucher):
     )
     assert sorted(totals) == [
         ("1030", None, Decimal("0.00"), Decimal("1000.00")),
-        ("6210", "IM", Decimal("400.00"), Decimal("0.00")),
-        ("6210", "WS", Decimal("600.00"), Decimal("0.00")),
+        ("2000", "IM", Decimal("400.00"), Decimal("0.00")),
+        ("2000", "WS", Decimal("600.00"), Decimal("0.00")),
     ]
 
 
@@ -196,11 +217,16 @@ def test_recoverable_vat_goes_to_vat_receivable(clerk, accountant, director, cas
     vouchers.approve(director, fresh(v))
     with pytest.raises(PaymentError, match="reference"):
         pay(cashier, v, bank, "590.00", method="transfer")
+    assert accrual_lines(v) == [
+        ("1340", None, Decimal("180.00"), Decimal("0.00")),
+        ("2000", "WS", Decimal("0.00"), Decimal("1180.00")),
+        ("6210", "WS", Decimal("1000.00"), Decimal("0.00")),
+    ]
     half = pay(cashier, v, bank, "590.00", method="transfer", reference="CEFT 778812")
     assert entry_lines(half) == [
         ("1030", None, Decimal("0.00"), Decimal("590.00")),
-        ("1340", None, Decimal("90.00"), Decimal("0.00")),
-        ("6210", "WS", Decimal("500.00"), Decimal("0.00")),
+        ("2000", "WS", Decimal("90.00"), Decimal("0.00")),
+        ("2000", "WS", Decimal("500.00"), Decimal("0.00")),
     ]
     rest = pay(cashier, v, bank, "590.00", method="qr", reference="LQR-55")
     assert rest.get_method_display() == "QR code (LankaQR)"

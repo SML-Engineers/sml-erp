@@ -69,9 +69,9 @@ def test_a_cancelled_cheque_payment_is_reversed_and_the_voucher_paid_again(
     assert (reversal.reversal_of, reversal.entry_date) == (payment.journal_entry, TODAY)
     assert sorted((x.account.number, x.debit, x.credit) for x in reversal.lines.all()) == [
         ("1030", D("1000.00"), 0),
-        ("6210", 0, D("400.00")),
-        ("6210", 0, D("600.00")),
-    ]
+        ("2000", 0, D("400.00")),
+        ("2000", 0, D("600.00")),
+    ]  # owed again: the bill stays booked from the Director's approval
     leaf = ChequeLeaf.objects.get(number=100)
     assert leaf.status == "spoiled" and "Cheque torn" in leaf.reason
     assert (fresh(voucher).status, services.paid_on(voucher)) == ("director_approved", 0)

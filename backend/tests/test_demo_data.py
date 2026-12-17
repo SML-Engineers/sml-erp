@@ -211,7 +211,7 @@ def test_a_pc_with_the_earlier_demo_gets_only_the_missing_part(settings, monkeyp
     call_command("load_demo_data", stdout=out)
     assert (
         "Demo data loaded: purchasing, production, machining, workshop_operators, "
-        "workshop_inspection, retest, tax_details." in out.getvalue()
+        "workshop_inspection, retest, tax_details, round6_details." in out.getvalue()
     )
     assert Voucher.objects.count() == vouchers
     assert Customer.objects.count() == 3
@@ -245,8 +245,8 @@ def test_a_pc_with_the_earlier_demo_gets_the_workshop_operators(settings, monkey
     out = io.StringIO()
     call_command("load_demo_data", stdout=out)
     assert (
-        "Demo data loaded: workshop_operators, workshop_inspection, retest, tax_details."
-        in out.getvalue()
+        "Demo data loaded: workshop_operators, workshop_inspection, retest, tax_details, "
+        "round6_details." in out.getvalue()
     )
     # Owner's testing (W10): the drive shaft's check is there for QC.
     check = InspectionPlan.objects.get(item__code="SH-600").parameters.get()
@@ -277,7 +277,8 @@ def test_a_pc_with_the_earlier_demo_gets_the_retest_people(settings, monkeypatch
     Accountant, on the next run, with the same password and authenticator entry."""
     settings.DEBUG = True
     monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
-    monkeypatch.setattr(load_demo_data, "PARTS", load_demo_data.PARTS[:-2])
+    parts = load_demo_data.PARTS
+    monkeypatch.setattr(load_demo_data, "PARTS", parts[: parts.index("retest")])
     call_command("load_demo_data", stdout=io.StringIO())
     assert not User.objects.filter(email="sales2@demo.sml.lk").exists()
 
@@ -286,7 +287,7 @@ def test_a_pc_with_the_earlier_demo_gets_the_retest_people(settings, monkeypatch
     monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
     out = io.StringIO()
     call_command("load_demo_data", stdout=out)
-    assert "Demo data loaded: retest, tax_details." in out.getvalue()
+    assert "Demo data loaded: retest, tax_details, round6_details." in out.getvalue()
     kamani = User.objects.get(email="sales2@demo.sml.lk")
     assert kamani.check_password("Demo-SML-2026!")
     assert (
@@ -309,7 +310,8 @@ def test_the_demo_has_tax_details_and_an_earlier_demo_gets_them(settings, monkey
 
     settings.DEBUG = True
     monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
-    monkeypatch.setattr(load_demo_data, "PARTS", load_demo_data.PARTS[:-1])
+    parts = load_demo_data.PARTS
+    monkeypatch.setattr(load_demo_data, "PARTS", parts[: parts.index("tax_details")])
     call_command("load_demo_data", stdout=io.StringIO())
     assert Division.objects.get(code="IM").tax_invoice_code == ""
     Supplier.objects.filter(name="Ceylon Oxygen Ltd").update(vat_no="999999999-7000")
@@ -319,7 +321,7 @@ def test_the_demo_has_tax_details_and_an_earlier_demo_gets_them(settings, monkey
     monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
     out = io.StringIO()
     call_command("load_demo_data", stdout=out)
-    assert "Demo data loaded: tax_details." in out.getvalue()
+    assert "Demo data loaded: tax_details, round6_details." in out.getvalue()
     assert Supplier.objects.get(name="Polymer Resins Lanka (Pvt) Ltd").vat_no == "114567002-7000"
     assert Supplier.objects.get(name="Ceylon Oxygen Ltd").vat_no == "999999999-7000"  # kept
     assert Supplier.objects.get(name="Ceylon Electricity Board").vat_no == ""
@@ -327,3 +329,57 @@ def test_the_demo_has_tax_details_and_an_earlier_demo_gets_them(settings, monkey
     assert company.tin == "114500001"
     codes = dict(Division.objects.values_list("code", "tax_invoice_code"))
     assert codes["WS"] == "W1" and codes["IM"] == "M1" and codes["HO"] == ""
+
+
+def test_an_earlier_demo_gets_the_masterbatch_and_unilevers_tin(settings, monkeypatch):
+    """Owner's retest, Round 6 (17 Dec 2026): on a PC whose sales demo was loaded before the
+    fix, the costing's masterbatch list stayed empty, because a part loads only once. The next
+    run adds the white masterbatch, priced from today, so a new quotation's costing offers it,
+    and gives Unilever its TIN; a TIN typed in on that PC is kept."""
+    from apps.masters import costing_rates
+    from apps.masters.models import Material
+    from apps.sales import costing
+
+    settings.DEBUG = True
+    monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
+    parts = load_demo_data.PARTS
+    monkeypatch.setattr(load_demo_data, "PARTS", parts[: parts.index("round6_details")])
+    call_command("load_demo_data", stdout=io.StringIO())
+    assert not Material.objects.filter(code="MB-WHT").exists()
+    unilever = Customer.objects.get(name="Unilever Sri Lanka Ltd")
+    assert unilever.tin == ""
+
+    monkeypatch.undo()
+    settings.DEBUG = True
+    monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
+    out = io.StringIO()
+    call_command("load_demo_data", stdout=out)
+    assert "Demo data loaded: round6_details." in out.getvalue()
+    mb = Material.objects.get(code="MB-WHT")
+    assert mb.kind == "masterbatch"
+    assert costing_rates.material_rate_on(mb, timezone.localdate()) == Decimal("1500.00")
+    unilever.refresh_from_db()
+    assert (unilever.tin, unilever.vat_no) == ("114203678", "114203678-7000")
+
+    # The costing of the draft quotation made today offers it.
+    draft = Quotation.objects.get(status="draft", quote_date=timezone.localdate())
+    page = costing.page(draft.created_by, draft)
+    assert "MB-WHT" in [m["code"] for m in page["materials"] if m["kind"] == "masterbatch"]
+
+    with pytest.raises(CommandError, match="already loaded"):
+        call_command("load_demo_data", stdout=io.StringIO())
+
+
+def test_a_tin_typed_in_on_the_pc_is_kept(settings, monkeypatch):
+    settings.DEBUG = True
+    monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
+    parts = load_demo_data.PARTS
+    monkeypatch.setattr(load_demo_data, "PARTS", parts[: parts.index("round6_details")])
+    call_command("load_demo_data", stdout=io.StringIO())
+    Customer.objects.filter(name="Unilever Sri Lanka Ltd").update(tin="999")
+
+    monkeypatch.undo()
+    settings.DEBUG = True
+    monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
+    call_command("load_demo_data", stdout=io.StringIO())
+    assert Customer.objects.get(name="Unilever Sri Lanka Ltd").tin == "999"

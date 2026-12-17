@@ -1036,3 +1036,26 @@ test("asks before approving a quotation, naming the customer and the amount (tes
   fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
   await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/quotations/12/approve/", expect.objectContaining({ method: "POST" })));
 });
+
+test("an empty masterbatch list, and a moulded part on a Workshop quotation, say why", async () => {
+  // Owner's retest, 17 Dec 2026: the lists were empty with no reason given.
+  mockApi({
+    "GET /api/v1/quotations/12/costing/": {
+      body: { ...mouldingPage, division: "WS", default_method: "machining", materials: mouldingPage.materials.slice(0, 1) },
+    },
+  });
+  renderAt("/quotations/12/costing", <QuotationCostingPage />, "/quotations/:id/costing");
+  const form = await screen.findByRole("form", { name: "Costing of line 1" });
+  fireEvent.change(within(form).getByLabelText("Costing for"), { target: { value: "moulding" } });
+  expect(within(form).getByText(/No masterbatch has a price per kg on 2026-10-31/)).toBeInTheDocument();
+  expect(within(form).getByText(/This quotation is for WS, so only WS machines are listed/)).toBeInTheDocument();
+});
+
+test("a moulding quotation with every list filled shows no such notes", async () => {
+  mockApi({ "GET /api/v1/quotations/12/costing/": { body: mouldingPage } });
+  renderAt("/quotations/12/costing", <QuotationCostingPage />, "/quotations/:id/costing");
+  const form = await screen.findByRole("form", { name: "Costing of line 1" });
+  expect(within(form).queryByText(/No masterbatch has a price/)).not.toBeInTheDocument();
+  expect(within(form).queryByText(/only WS machines/)).not.toBeInTheDocument();
+  expect(within(form).queryByText(/machine has an hourly rate/)).not.toBeInTheDocument();
+});

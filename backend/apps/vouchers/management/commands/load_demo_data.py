@@ -105,6 +105,7 @@ PARTS = (
     "workshop_inspection",
     "retest",
     "tax_details",
+    "round6_details",
 )
 # Owner's retest, Round 5 (16 Dec 2026): made-up tax details, so VAT is added by default on
 # POs to VAT-registered suppliers and the first tax invoice can be issued straight away.
@@ -119,6 +120,13 @@ DEMO_SUPPLIER_VAT = [
 ]
 DEMO_COMPANY_TAX = {"tin": "114500001", "vat_no": "114500001-7000"}
 DEMO_INVOICE_CODES = {"WS": "W1", "IM": "M1"}
+# Owner's retest, Round 6 (16-17 Dec 2026): the costing's masterbatch list was empty and
+# Unilever had no TIN. A separate part, so a PC whose sales demo was loaded earlier gets them
+# too. (masterbatch for costing, its price per kg); the customer given a TIN and VAT number.
+DEMO_MASTERBATCH = {"code": "MB-WHT", "name": "White masterbatch", "kind": "masterbatch"}
+DEMO_MASTERBATCH_RATE = "1500"
+DEMO_UNILEVER = "Unilever Sri Lanka Ltd"
+DEMO_UNILEVER_TAX = {"tin": "114203678", "vat_no": "114203678-7000"}
 # Owner's answer to Q3 (12 Nov 2026): made-up workshop operators, so the Operator list of a
 # workshop shift report is not empty. (number, name, section)
 WORKSHOP_OPERATORS = [
@@ -188,6 +196,8 @@ class Command(BaseCommand):
                     self.retest(people)
                 if "tax_details" in missing:
                     self.tax_details(people)
+                if "round6_details" in missing:
+                    self.round6_details(people)
         except CommandError:
             raise
         except Exception as error:  # a clash with data already typed in on this PC
@@ -204,6 +214,12 @@ class Command(BaseCommand):
             return InspectionPlan.objects.filter(item__code="SH-600", is_active=True).exists()
         if part == "tax_details":
             return Division.objects.filter(code="IM").exclude(tax_invoice_code="").exists()
+        if part == "round6_details":
+            from apps.masters.models import Material
+
+            return Material.objects.filter(code=DEMO_MASTERBATCH["code"]).exists() and not (
+                Customer.objects.filter(name=DEMO_UNILEVER, tin="").exists()
+            )
         if part == "workshop_operators":
             from apps.payroll.models import Employee
 
@@ -485,11 +501,6 @@ class Command(BaseCommand):
             accountant, {"code": "PP-H", "name": "Polypropylene homopolymer", "kind": "resin"}
         )
         costing_rates.add_material_rate(accountant, pp, effective_from=today, rate="520")
-        # Retest round 6: the costing offered no masterbatch.
-        mb = costing_rates.create_material(
-            accountant, {"code": "MB-WHT", "name": "White masterbatch", "kind": "masterbatch"}
-        )
-        costing_rates.add_material_rate(accountant, mb, effective_from=today, rate="1500")
         for code, overhead, margin, setup in (
             ("WS", "15", "20", "1500"),
             ("IM", "12", "18", "2500"),
@@ -526,8 +537,6 @@ class Command(BaseCommand):
             return c
 
         unilever = customer("Unilever Sri Lanka Ltd", "Grandpass, Colombo 14", "Nimali Perera")
-        # Retest round 6: a VAT-registered customer has its TIN (the others show the warning).
-        Customer.objects.filter(pk=unilever.pk).update(tin="114203678", vat_no="114203678-7000")
         rhino = customer("Rhino Roofing Products Ltd", "Wattala", "Sunil Gamage", days=45)
         tea = customer("Lanka Tea Machinery (Pvt) Ltd", "Kandy Road, Kadawatha", "Ajith Kumara")
 
@@ -1267,6 +1276,24 @@ class Command(BaseCommand):
                 organisation.update_division(
                     division, {"tax_invoice_code": invoice_code}, reason="Demo tax details"
                 )
+
+    def round6_details(self, p: dict) -> None:
+        """Owner's retest, Round 6: the white masterbatch for quotation costing, priced from
+        today, and Unilever's TIN (a VAT-registered customer; the others show the no-TIN
+        warning). Only what is missing is added: anything typed in on this PC is kept."""
+        from apps.masters.models import Material
+
+        accountant = p["accountant"]
+        if not Material.objects.filter(code=DEMO_MASTERBATCH["code"]).exists():
+            mb = costing_rates.create_material(accountant, DEMO_MASTERBATCH)
+            costing_rates.add_material_rate(
+                accountant,
+                mb,
+                effective_from=timezone.localdate(),
+                rate=DEMO_MASTERBATCH_RATE,
+                reason="Demo data",
+            )
+        Customer.objects.filter(name=DEMO_UNILEVER, tin="").update(**DEMO_UNILEVER_TAX)
 
     def report(self, secret: str, parts: list[str]) -> None:
         uri = pyotp.TOTP(secret).provisioning_uri(

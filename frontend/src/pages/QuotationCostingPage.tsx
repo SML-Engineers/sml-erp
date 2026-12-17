@@ -259,6 +259,7 @@ function CostingForm({ page, line }: { page: CostingPage; line: CostingLine }) {
             {t("quoteCosting.masterbatchPct")}
             <input inputMode="decimal" className="num" value={values.masterbatch_pct} onChange={(e) => set("masterbatch_pct")(e.target.value)} />
           </label>
+          {masterbatches.length === 0 && <p className="muted wide">{t("quoteCosting.noMasterbatches", { date: page.quote_date })}</p>}
 
           <h3 className="wide">{t("quoteCosting.press")}</h3>
           <label>
@@ -280,6 +281,11 @@ function CostingForm({ page, line }: { page: CostingPage; line: CostingLine }) {
             {t("quoteCosting.rejectPct")}
             <input inputMode="decimal" className="num" value={values.reject_pct} onChange={(e) => set("reject_pct")(e.target.value)} />
           </label>
+          {page.default_method !== "moulding" ? (
+            <p className="muted wide">{t("quoteCosting.notMouldingDivision", { division: page.division })}</p>
+          ) : (
+            machines.length === 0 && <p className="muted wide">{t("quoteCosting.noMachines", { division: page.division, date: page.quote_date })}</p>
+          )}
 
           <h3 className="wide">{t("quoteCosting.packing")}</h3>
           <label>

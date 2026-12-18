@@ -1,4 +1,5 @@
 import type { TaxRow } from "../components/TaxTotals";
+import type { LastPaid } from "./costing";
 import type { TFunction } from "i18next";
 
 import type { StatusPeople } from "../lib/docStatus";
@@ -222,6 +223,7 @@ export interface LineCosting {
   rates_date: string;
   material: { id: number; code: string; name: string } | null;
   material_rate: string | null;
+  material_last_paid?: LastPaid | null;
   density: string | null;
   form: string;
   size_a_mm: string | null;
@@ -313,7 +315,7 @@ export interface CostingPage {
   can_edit: boolean;
   default_method: CostingMethod;
   defaults: { overhead_pct: string; margin_pct: string; setup_rate: string } | null;
-  materials: { id: number; code: string; name: string; kind: string; form: string; density: string | null; rate: string }[];
+  materials: { id: number; code: string; name: string; kind: string; form: string; density: string | null; rate: string; last_paid?: LastPaid | null }[];
   machines: { id: number; code: string; name: string; rate: string }[];
   lines: CostingLine[];
 }

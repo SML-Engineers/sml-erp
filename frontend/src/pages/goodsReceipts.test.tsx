@@ -174,6 +174,12 @@ test("the stores person adds 2 bags of 25 kg at once, weighs them and sees the v
   fireEvent.change(within(panel).getByLabelText("How many"), { target: { value: "2" } });
   fireEvent.change(within(panel).getByLabelText("Declared kg each"), { target: { value: "25" } });
   fireEvent.click(within(panel).getByRole("button", { name: "Add packages" }));
+  // Retest round 7: the scale reading is the marked box; the tare is a default until changed.
+  expect(within(panel).getByLabelText("Gross kg, package 1")).toHaveAttribute("aria-required", "true");
+  expect(within(panel).queryByLabelText("Tare kg, package 1")).toBeNull();
+  fireEvent.click(within(panel).getByRole("button", { name: "Change the tare of package 1" }));
+  expect(within(panel).getByLabelText("Tare kg, package 1")).toHaveValue("");
+  expect(within(panel).queryByLabelText("Tare kg, package 2")).toBeNull();
   fireEvent.change(within(panel).getByLabelText("Gross kg, package 1"), { target: { value: "25.15" } });
   fireEvent.change(within(panel).getByLabelText("Gross kg, package 2"), { target: { value: "24.80" } });
   fireEvent.click(within(panel).getByRole("button", { name: "Save the packages" }));

@@ -149,13 +149,16 @@ def _number(value, what: str, places: int, *, positive=False, maximum=Decimal("1
         return None
     if isinstance(value, float):
         raise SalesError(f"The {what} must be an exact number.")
+    typed = str(value).strip()[:30]
     try:
-        number = Decimal(str(value).replace(",", "").strip())
+        number = Decimal(typed.replace(",", ""))
     except ArithmeticError:
-        raise SalesError(f"The {what} must be a number.") from None
+        # Retest round 7: say what was typed, so a box that looks empty (a dash, a lone
+        # dot, a unit such as "4 g") can be found.
+        raise SalesError(f'The {what} must be a number, not "{typed}".') from None
     step = Decimal(1).scaleb(-places)
     if not number.is_finite():
-        raise SalesError(f"The {what} must be a number.")
+        raise SalesError(f'The {what} must be a number, not "{typed}".')
     if number != number.quantize(step):
         if places == 0:
             raise SalesError(f"The {what} must be a whole number.")
@@ -722,6 +725,11 @@ def _costing_body(costing: QuotationCosting) -> dict:
             "name": costing.material.name,
         },
         "material_rate": _text(costing.material_rate),
+        # Retest round 7: the last price paid for the material's stock item, against the
+        # price this costing used.
+        "material_last_paid": None
+        if costing.material is None
+        else costing_rates.last_paid(costing.material, costing.material_rate),
         "density": _text(costing.density),
         "form": costing.form,
         "size_a_mm": _text(costing.size_a_mm),
@@ -798,7 +806,7 @@ def page(user: User, quotation: Quotation) -> dict:
             "setup_rate": str(rates.setup_rate),
         }
     if editable:
-        for material in Material.objects.filter(is_active=True):
+        for material in Material.objects.filter(is_active=True).select_related("stock_item"):
             rate = costing_rates.material_rate_on(material, on)
             if rate is not None:
                 body["materials"].append(
@@ -810,6 +818,8 @@ def page(user: User, quotation: Quotation) -> dict:
                         "form": material.form,
                         "density": _text(material.density),
                         "rate": str(rate),
+                        # Retest round 7: the last price paid for its stock item.
+                        "last_paid": costing_rates.last_paid(material, rate),
                     }
                 )
         machines = Machine.objects.filter(section__division=quotation.division).exclude(

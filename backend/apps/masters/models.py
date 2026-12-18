@@ -827,6 +827,11 @@ class Material(models.Model):
         "Density (g/cm³)", max_digits=6, decimal_places=3, null=True, blank=True
     )
     notes = models.TextField(blank=True)
+    # Owner, retest round 7: the stock item this costing material is bought as (e.g. PP-H
+    # costed, PP-H-25 bought), so the costing shows the last price paid next to its own.
+    stock_item = models.ForeignKey(
+        "inventory.Item", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
     is_active = models.BooleanField(default=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"

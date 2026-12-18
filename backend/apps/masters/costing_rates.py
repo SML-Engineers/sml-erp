@@ -87,6 +87,8 @@ def _check_material(values: dict) -> dict:
         if values["form"] not in Material.Form.values:
             raise MastersError("Choose the form of the material.")
         cleaned["form"] = values["form"]
+    if "stock_item" in values:
+        cleaned["stock_item"] = _stock_item(values["stock_item"])
     if "density" in values:
         density = values["density"]
         if density in (None, ""):
@@ -96,6 +98,55 @@ def _check_material(values: dict) -> dict:
             if cleaned["density"] == 0:
                 raise MastersError("The density must be more than 0, for example 7.850 for steel.")
     return cleaned
+
+
+def _stock_item(value):
+    """The stock item a costing material is bought as, by its code; empty for none. Its unit is
+    kg, as the costing price is per kg."""
+    from apps.inventory.models import Item
+
+    code = str(value or "").strip().upper()
+    if not code:
+        return None
+    item = Item.objects.filter(code=code).first()
+    if item is None:
+        raise MastersError(f"There is no stock item {code}.")
+    if item.unit != Item.Unit.KG:
+        raise MastersError(
+            f"Stock item {code} is counted in {item.unit}: link an item kept in kg, as the "
+            "costing price is per kg."
+        )
+    return item
+
+
+# A costing price more than this % away from the last price paid is pointed out.
+PRICE_GAP_PCT = Decimal("10")
+
+
+def last_paid(material: Material, costing_rate: Decimal | None = None) -> dict | None:
+    """The last price paid for the material's stock item (its latest purchase order that left
+    draft, in LKR per kg), and how far the costing price is from it."""
+    if material.stock_item_id is None:
+        return None
+    from apps.purchasing.requests import last_line
+
+    line = last_line(material.stock_item, None)
+    out = {
+        "item": {"code": material.stock_item.code, "name": material.stock_item.name},
+        "price": None,
+        "order": None,
+        "date": None,
+        "gap_pct": None,
+        "far": False,
+    }
+    if line is None:
+        return out
+    price = (line.unit_price * line.order.exchange_rate).quantize(Decimal("0.01"))
+    out |= {"price": str(price), "order": line.order.label, "date": line.order.po_date}
+    if costing_rate is not None and price > 0:
+        gap = ((costing_rate - price) / price * 100).quantize(Decimal("0.1"))
+        out |= {"gap_pct": str(gap), "far": abs(gap) > PRICE_GAP_PCT}
+    return out
 
 
 def create_material(user: User, values: dict) -> Material:

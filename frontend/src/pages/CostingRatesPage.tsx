@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import LastPaidNote from "../components/LastPaidNote";
 
 import { can } from "../api/access";
 import { listDivisions } from "../api/admin";
@@ -215,6 +216,14 @@ function Materials({ canManage }: { canManage: boolean }) {
             { id: "form", header: t("costing.form"), value: (m) => t(`costing.forms.${m.form}`) },
             { id: "grade", header: t("costing.grade"), value: (m) => m.grade },
             { id: "price", header: t("costing.priceToday"), value: (m) => m.current_rate ?? "", money: true, noTotal: true },
+            { id: "stock", header: t("costing.stockItem"), value: (m) => m.stock_item ?? "" },
+            {
+              id: "paid",
+              header: t("costing.lastPaid"),
+              value: (m) => m.last_paid?.price ?? "",
+              money: true,
+              noTotal: true,
+            },
             {
               id: "status",
               header: t("users.status"),
@@ -240,6 +249,7 @@ function MaterialForm(props: { material?: Material; onDone: (id: number | null) 
     grade: material?.grade ?? "",
     density: material?.density ?? "",
     notes: material?.notes ?? "",
+    stock_item: material?.stock_item ?? "",
   });
   const [reason, setReason] = useState("");
   const done = (saved: Material) => {
@@ -304,6 +314,11 @@ function MaterialForm(props: { material?: Material; onDone: (id: number | null) 
         {t("costing.density")}
         <input inputMode="decimal" className="num" value={values.density} placeholder="7.850" onChange={(e) => set("density")(e.target.value)} />
       </label>
+      <label>
+        {t("costing.stockItem")}
+        <input value={values.stock_item} placeholder="PP-H-25" onChange={(e) => set("stock_item")(e.target.value)} />
+      </label>
+      {material && <LastPaidNote lastPaid={material.last_paid} />}
       <label className="wide">
         {t("customers.field.notes")}
         <input value={values.notes} onChange={(e) => set("notes")(e.target.value)} />

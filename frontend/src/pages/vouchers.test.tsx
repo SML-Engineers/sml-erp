@@ -151,6 +151,32 @@ test("scans are uploaded and a duplicate file is flagged", async () => {
   expect(within(files).getByLabelText("Take a photo")).toHaveAttribute("capture", "environment");
 });
 
+// Retest round 7: the refusal "Attach the scanned invoice" goes once a scan is attached.
+test("the missing scan message goes away once a scan is attached", async () => {
+  mockApi({
+    ...formApi,
+    "GET /api/v1/vouchers/9/": { body: draft },
+    "POST /api/v1/vouchers/9/submit/": { status: 400, body: { detail: "Attach the scanned invoice or receipt before submitting." } },
+    "POST /api/v1/vouchers/9/attachments/": {
+      status: 201,
+      body: {
+        ...draft,
+        attachments: [{ id: 4, file_name: "invoice.pdf", content_type: "application/pdf", size: 2048, sha256: "ab", uploaded_at: "" }],
+      },
+    },
+  });
+  renderAt("/vouchers/9", <VoucherPage me={clerk} />, "/vouchers/:id");
+  const panel = await screen.findByRole("region", { name: "Submit for approval" });
+  fireEvent.click(within(panel).getByRole("button", { name: "Submit for approval" }));
+  expect(await within(panel).findByRole("alert")).toHaveTextContent("Attach the scanned invoice or receipt");
+  const files = screen.getByRole("region", { name: "Scanned invoices and receipts" });
+  fireEvent.change(within(files).getByLabelText("Choose files"), {
+    target: { files: [new File(["%PDF-1.7"], "invoice.pdf", { type: "application/pdf" })] },
+  });
+  expect(await within(files).findByRole("link", { name: "invoice.pdf" })).toBeInTheDocument();
+  await waitFor(() => expect(within(screen.getByRole("region", { name: "Submit for approval" })).queryByRole("alert")).toBeNull());
+});
+
 test("a submitted voucher is shown read-only with its approval history", async () => {
   mockApi({
     ...formApi,

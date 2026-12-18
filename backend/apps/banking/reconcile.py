@@ -364,7 +364,12 @@ def summary(account: CompanyAccount, period_end: date) -> dict:
         or ZERO
     )
     start = history_start(account)
-    unpresented = book_items(account, period_end, start) if start else []
+    unpresented = book_items(account, period_end, start)
+    if start is None:
+        # Retest round 7: before any statement is imported, every deposit and cheque in the
+        # books is still waiting for one, and is listed; the opening balance brought forward
+        # is not an item awaiting the bank.
+        unpresented = [i for i in unpresented if i.entry.source_type != "opening_balances"]
     not_in_books = list(lines.filter(match__isnull=True).order_by("date", "id"))
     u = sum((i.amount for i in unpresented), ZERO)
     b = sum((amount(x) for x in not_in_books), ZERO)

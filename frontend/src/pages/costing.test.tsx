@@ -27,6 +27,8 @@ const en8: Material = {
   is_active: true,
   current_rate: "400.00",
   in_use: false,
+  stock_item: null,
+  last_paid: null,
 };
 
 const ws: DivisionRate = {
@@ -139,4 +141,53 @@ test("removing a price not started yet asks for the reason right there (owner, 1
       expect.objectContaining({ method: "DELETE", body: JSON.stringify({ reason: "Supplier withdrew the offer" }) }),
     ),
   );
+});
+
+// Retest round 7 (owner): a costing material names the stock item it is bought as, and the
+// last price paid for it is shown, flagged when the costing price is far from it.
+test("the Accountant links a material to its stock item and sees the last price paid", async () => {
+  const pp: Material = {
+    ...en8,
+    id: 4,
+    code: "PP-H",
+    name: "Polypropylene",
+    kind: "resin",
+    form: "granules",
+    current_rate: "520.00",
+    stock_item: "PP-H-25",
+    last_paid: {
+      item: { code: "PP-H-25", name: "PP homopolymer, 25 kg bags" },
+      price: "420.00",
+      order: "PO26121606",
+      date: "2026-12-16",
+      gap_pct: "23.8",
+      far: true,
+    },
+  };
+  const calls = mockApi(
+    api({
+      "GET /api/v1/costing/materials/": { body: [en8, pp] },
+      "GET /api/v1/costing/materials/4/rates/": { body: [] },
+      "PATCH /api/v1/costing/materials/3/": { body: { ...en8, stock_item: "EN8-40" } },
+    }),
+  );
+  renderAt("/costing-rates", <CostingRatesPage me={accountant} />);
+  const materials = await screen.findByRole("table", { name: "Materials" });
+  expect(within(materials).getByText("PP-H-25")).toBeInTheDocument();
+  expect(within(materials).getByText("420.00")).toBeInTheDocument();
+  fireEvent.click(within(materials).getByRole("button", { name: "PP-H" }));
+  const form = await screen.findByRole("form", { name: "PP-H Polypropylene" });
+  expect(within(form).getByRole("status")).toHaveTextContent(
+    "Bought as PP-H-25 PP homopolymer, 25 kg bags: last paid 420.00 a kg on PO26121606 (2026-12-16). The costing price is 23.8% above it.",
+  );
+  fireEvent.click(within(form).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(within(materials).getByRole("button", { name: "EN8-BAR" }));
+  const en8Form = await screen.findByRole("form", { name: "EN8-BAR EN8 steel bar" });
+  fireEvent.change(within(en8Form).getByLabelText("Bought as (stock item code)"), { target: { value: "EN8-40" } });
+  fireEvent.click(within(en8Form).getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(calls).toHaveBeenCalledWith("/api/v1/costing/materials/3/", expect.objectContaining({ method: "PATCH" })),
+  );
+  const [, init] = calls.mock.calls.find(([url]) => url === "/api/v1/costing/materials/3/")!;
+  expect(JSON.parse(String(init!.body))).toMatchObject({ stock_item: "EN8-40" });
 });

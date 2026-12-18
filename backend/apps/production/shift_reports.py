@@ -250,6 +250,7 @@ def _rows(values: dict, key: str) -> list[dict]:
 class _Lookups:
     def __init__(self, report: ShiftReport):
         division = report.section.division
+        self.report = report
         self.division = division
         self.machines = {
             m.code: m
@@ -521,7 +522,53 @@ def _materials(values: dict, look: _Lookups) -> list[dict]:
         if not quantity:
             raise ShiftReportError(f"The quantity of material line {n} is more than 0.")
         out.append({"kind": kind, "item": item, "lot_no": lot, "quantity": quantity})
+    _bag_room(look, out)
     return out
+
+
+def _bag_room(look: _Lookups, materials: list[dict]) -> None:
+    """Retest round 7: the kg issued against a bag label (or a supplier's lot) cannot be more
+    than is left in the bag(s): what was received less what other shift reports issued
+    against the same label. 100 kg against one 25 kg bag is refused, so the supervisor names
+    each bag, or gives the supplier's lot printed on all of them."""
+    issued: dict[tuple[int, str], Decimal] = defaultdict(lambda: ZERO)
+    units = {m["item"].pk: m["item"].unit for m in materials}
+    for m in materials:
+        if m["lot_no"] and m["kind"] != MaterialEntry.Kind.REGRIND:
+            sign = 1 if m["kind"] == MaterialEntry.Kind.ISSUE else -1
+            issued[(m["item"].pk, m["lot_no"].upper())] += sign * m["quantity"]
+    for (item_pk, lot), quantity in issued.items():
+        if quantity <= 0:
+            continue
+        bags = ReceiptPackage.objects.filter(
+            line__item_id=item_pk, line__receipt__division=look.division, damaged=False
+        )
+        own = bags.filter(lot_no__iexact=lot)
+        packages = own if own.exists() else bags.filter(supplier_lot__iexact=lot)
+        sizes = [q for q in packages.values_list("quantity", flat=True) if q is not None]
+        if not sizes:
+            continue  # not a weighed bag (e.g. an opening-stock lot): nothing to check against
+        size = sum(sizes, ZERO)
+        before = ZERO
+        for kind, q in (
+            MaterialEntry.objects.filter(item_id=item_pk, lot_no__iexact=lot)
+            .exclude(report=look.report)
+            .values_list("kind", "quantity")
+        ):
+            if kind == MaterialEntry.Kind.ISSUE:
+                before += q
+            elif kind == MaterialEntry.Kind.RETURN:
+                before -= q
+        left = max(size - max(before, ZERO), ZERO)
+        if quantity > left:
+            what = "Bag" if own.exists() else "Supplier lot"
+            unit = units[item_pk]
+            room = f"{_n(left)} {unit} left" if before > 0 else f"{_n(size)} {unit}"
+            raise ShiftReportError(
+                f"{what} {lot} has only {room}, but {_n(quantity)} {unit} is issued against it. "
+                "Add a line for each bag the material came from, or give the supplier's lot "
+                "printed on the bags."
+            )
 
 
 def _manpower(values: dict, look: _Lookups) -> list[dict]:

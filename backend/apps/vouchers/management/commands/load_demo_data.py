@@ -106,6 +106,7 @@ PARTS = (
     "retest",
     "tax_details",
     "round6_details",
+    "round7_details",
 )
 # Owner's retest, Round 5 (16 Dec 2026): made-up tax details, so VAT is added by default on
 # POs to VAT-registered suppliers and the first tax invoice can be issued straight away.
@@ -123,6 +124,7 @@ DEMO_INVOICE_CODES = {"WS": "W1", "IM": "M1"}
 # Owner's retest, Round 6 (16-17 Dec 2026): the costing's masterbatch list was empty and
 # Unilever had no TIN. A separate part, so a PC whose sales demo was loaded earlier gets them
 # too. (masterbatch for costing, its price per kg); the customer given a TIN and VAT number.
+DEMO_STOCK_ITEMS = (("PP-H", "PP-H-25"), ("MB-WHT", "MB-WHT"))  # costing material, stock item
 DEMO_MASTERBATCH = {"code": "MB-WHT", "name": "White masterbatch", "kind": "masterbatch"}
 DEMO_MASTERBATCH_RATE = "1500"
 DEMO_UNILEVER = "Unilever Sri Lanka Ltd"
@@ -198,6 +200,8 @@ class Command(BaseCommand):
                     self.tax_details(people)
                 if "round6_details" in missing:
                     self.round6_details(people)
+                if "round7_details" in missing:
+                    self.round7_details(people)
         except CommandError:
             raise
         except Exception as error:  # a clash with data already typed in on this PC
@@ -220,6 +224,11 @@ class Command(BaseCommand):
             return Material.objects.filter(code=DEMO_MASTERBATCH["code"]).exists() and not (
                 Customer.objects.filter(name=DEMO_UNILEVER, tin="").exists()
             )
+        if part == "round7_details":
+            from apps.masters.models import Material
+
+            linked = Material.objects.filter(code__in=[m for m, _ in DEMO_STOCK_ITEMS])
+            return linked.exists() and not linked.filter(stock_item=None).exists()
         if part == "workshop_operators":
             from apps.payroll.models import Employee
 
@@ -1294,6 +1303,17 @@ class Command(BaseCommand):
                 reason="Demo data",
             )
         Customer.objects.filter(name=DEMO_UNILEVER, tin="").update(**DEMO_UNILEVER_TAX)
+
+    def round7_details(self, p: dict) -> None:
+        """Owner's retest, Round 7: each costing material names the stock item it is bought
+        as (PP-H is bought as PP-H-25), where none is set yet."""
+        from apps.inventory.models import Item
+        from apps.masters.models import Material
+
+        for material, item in DEMO_STOCK_ITEMS:
+            stock = Item.objects.filter(code=item, unit=Item.Unit.KG).first()
+            if stock is not None:
+                Material.objects.filter(code=material, stock_item=None).update(stock_item=stock)
 
     def report(self, secret: str, parts: list[str]) -> None:
         uri = pyotp.TOTP(secret).provisioning_uri(

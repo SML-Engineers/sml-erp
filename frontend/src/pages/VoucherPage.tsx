@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type DragEvent, type FormEvent } from "react";
+import { useEffect, useState, type DragEvent, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -776,6 +776,10 @@ function Submit({ voucher }: { voucher: VoucherDetail }) {
       void queryClient.invalidateQueries({ queryKey: vouchersKey });
     },
   });
+  // A refusal such as "Attach the scanned invoice" is stale once the files change (round 7).
+  const fileCount = voucher.attachments.length;
+  const { reset } = send;
+  useEffect(() => reset(), [fileCount, reset]);
   return (
     <section className="panel" aria-label={t("vouchers.submit")}>
       <h2>{t("vouchers.submit")}</h2>

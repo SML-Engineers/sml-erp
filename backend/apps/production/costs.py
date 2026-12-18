@@ -9,9 +9,11 @@ approved, each as an `OrderCost` entry naming its source:
 - **Labour:** job card hours (less the machine's downtime in them) × the section's labour
   rate; for moulding, run hours × the people on the machine (manpower, at least 1) × it.
 - **Machine time and overhead:** the same hours × the machine's (or section's) overhead
-  rate per machine hour.
+  rate per machine hour; for moulding also × the press's hourly rate (owner, retest round 7:
+  the rate the quotation costing charges, spec 7.7 "Machine time").
 - **Setup and mould change:** a job card that includes the setup, up to the routing's setup
-  minutes, at labour + overhead; for moulding, setup and mould change downtime, charged to
+  minutes, at labour + overhead; for moulding, setup and mould change downtime at labour +
+  overhead + the press's hourly rate, charged to
   the order run next on that machine.
 - **Mould amortisation:** shots × the mould's rate per shot (company moulds).
 - **Subcontract and direct expenses:** supplier bills coded to the order (approved or paid
@@ -39,6 +41,7 @@ from django.utils import timezone
 from apps.core.access import effective_access
 from apps.core.models import User
 from apps.inventory.models import StockIssue, StockIssueLine
+from apps.masters import services as masters
 from apps.purchasing.models import SupplierInvoice, SupplierInvoiceLine
 from apps.vouchers.models import Voucher, VoucherLine
 
@@ -210,9 +213,23 @@ def want_job(job: JobOrder) -> _Want:
     return want
 
 
-def _people(report: ShiftReport, machine) -> int:
+def _people(report: ShiftReport, machine) -> Decimal:
+    """The people on a machine: its own manpower lines; else (retest round 7) the people
+    entered for the whole section, shared equally by the machines that ran in the report;
+    at least 1."""
     on_machine = report.manpower.filter(machine=machine).aggregate(p=Sum("people"))["p"]
-    return max(on_machine or 1, 1)
+    if on_machine:
+        return Decimal(on_machine)
+    section = report.manpower.filter(machine__isnull=True).aggregate(p=Sum("people"))["p"]
+    if section:
+        own = set(
+            report.manpower.filter(machine__isnull=False).values_list("machine_id", flat=True)
+        )
+        running = set(report.runs.values_list("machine_id", flat=True)) - own
+        if machine.pk in running:
+            share = (Decimal(section) / len(running)).quantize(CENT, ROUND_HALF_UP)
+            return max(share, Decimal(1))
+    return Decimal(1)
 
 
 def want_order(order: ProductionOrder) -> _Want:
@@ -254,7 +271,7 @@ def want_order(order: ProductionOrder) -> _Want:
             E.LABOUR,
             day,
             hours * people * labour,
-            f"{people} on {where}",
+            f"{people.normalize():f} on {where}",
             hours * people,
             "h",
             labour,
@@ -262,6 +279,20 @@ def want_order(order: ProductionOrder) -> _Want:
         want.add(
             f"run:{run.pk}:overhead", E.OVERHEAD, day, hours * overhead, where, hours, "h", overhead
         )
+        # Owner, retest round 7: press hours also cost the press's hourly rate (spec 7.7
+        # "Machine time"), the rate the quotation costing charges.
+        press = masters.rate_on(run.machine, day) or ZERO
+        if press:
+            want.add(
+                f"run:{run.pk}:machine",
+                E.OVERHEAD,
+                day,
+                hours * press,
+                f"Machine time {where}",
+                hours,
+                "h",
+                press,
+            )
         per_shot = rates.mould_on(run.mould, day)
         want.add(
             f"run:{run.pk}:mould",
@@ -287,7 +318,7 @@ def want_order(order: ProductionOrder) -> _Want:
         labour, overhead, _ = _rates(d.machine.section, d.machine, day)
         hours = _hours(d.started_at, d.ended_at)
         people = _people(d.report, d.machine)
-        rate = labour * people + overhead
+        rate = labour * people + overhead + (masters.rate_on(d.machine, day) or ZERO)
         want.add(
             f"downtime:{d.pk}:setup",
             E.SETUP,

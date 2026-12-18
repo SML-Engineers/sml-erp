@@ -304,3 +304,36 @@ def test_the_api_costs_a_moulded_line(executive, unilever, pp, white, press):
     detail = client.get(f"/api/v1/quotations/{q.pk}/").json()
     assert detail["lines"][0]["is_tooling"] is False
     assert not {"costing", "results"} & set(detail["lines"][0])
+
+
+# Retest round 7: an empty runner weight is no runner (a hot runner), never refused.
+
+
+@pytest.mark.parametrize("runner", [None, "", "  "])
+def test_an_empty_runner_weight_is_no_runner(executive, unilever, pp, press, runner):  # noqa: F811
+    q = quotation(executive, unilever)
+    body = {
+        "method": "moulding",
+        "material": pp.id,
+        "masterbatch": None,
+        "masterbatch_pct": None,
+        "part_weight_g": "10",
+        "runner_weight_g": runner,
+        "cavities": "4",
+        "machine": press.id,
+        "cycle_time_s": "20",
+        "reject_pct": None,
+        "packing_per": "piece",
+        "tooling": "none",
+    }
+    saved = as_user(executive).put(f"/api/v1/quotations/{q.pk}/costing/1/", body, format="json")
+    assert saved.status_code == 200, saved.json()
+    assert saved.json()["lines"][0]["costing"]["runner_weight_g"] in (None, "")
+
+
+def test_a_refused_number_says_what_was_typed(executive, unilever, pp, press):
+    q = quotation(executive, unilever)
+    with pytest.raises(SalesError, match='The runner weight must be a number, not "4 g"'):
+        costing.save(
+            executive, q, 1, cap(pp, None, press, runner_weight_g="4 g", masterbatch_pct=None)
+        )

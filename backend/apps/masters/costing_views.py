@@ -59,6 +59,8 @@ class MaterialRateSerializer(serializers.ModelSerializer):
 class MaterialSerializer(serializers.ModelSerializer):
     current_rate = serializers.SerializerMethodField()
     in_use = serializers.SerializerMethodField()
+    stock_item = serializers.SlugRelatedField(read_only=True, slug_field="code")
+    last_paid = serializers.SerializerMethodField()
 
     class Meta:
         model = Material
@@ -74,6 +76,8 @@ class MaterialSerializer(serializers.ModelSerializer):
             "is_active",
             "current_rate",
             "in_use",
+            "stock_item",
+            "last_paid",
         ]
 
     def get_current_rate(self, material):
@@ -82,6 +86,10 @@ class MaterialSerializer(serializers.ModelSerializer):
 
     def get_in_use(self, material) -> bool:
         return material.first_used_at is not None
+
+    def get_last_paid(self, material):
+        rate = costing_rates.material_rate_on(material, timezone.localdate())
+        return costing_rates.last_paid(material, rate)
 
 
 class CostingRateSerializer(serializers.ModelSerializer):
@@ -125,6 +133,10 @@ class MaterialInput(serializers.Serializer):
         max_length=20, required=False, allow_blank=True, allow_null=True
     )
     notes = serializers.CharField(required=False, allow_blank=True)
+    # The stock item's code; empty for none (retest round 7).
+    stock_item = serializers.CharField(
+        max_length=30, required=False, allow_blank=True, allow_null=True
+    )
     is_active = serializers.BooleanField(required=False)
     reason = serializers.CharField(required=False, allow_blank=True, default="")
 
@@ -147,7 +159,7 @@ class CostingRateInput(serializers.Serializer):
 
 class MaterialListView(_Costing):
     def get(self, request):
-        rows = Material.objects.prefetch_related("rates")
+        rows = Material.objects.prefetch_related("rates").select_related("stock_item")
         if request.query_params.get("include_inactive") not in ("1", "true"):
             rows = rows.filter(is_active=True)
         if request.query_params.get("kind"):

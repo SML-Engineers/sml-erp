@@ -13,6 +13,7 @@ from django.db.utils import DatabaseError
 
 from apps.accounting.models import Account
 from apps.inventory.models import Item, StockMovement
+from apps.masters import services as masters
 from apps.masters.models import Section
 from apps.production import costs, orders, shift_approval, shift_reports
 from apps.production.models import CostRate, JobOrder, Mould, OrderCost, ProductionReceipt
@@ -104,7 +105,16 @@ def test_costs_follow_the_approvals_on_commit(
     assert entries(job) == [("material", D("216.00"), False)]
 
 
+# Retest round 7: 2 people entered for the whole section are charged to the one machine
+# that ran, as if entered on the machine (they used to count as 1). Owner, the same round:
+# press hours also cost the press's hourly rate (here 2,800), on the run and its setup.
+@pytest.mark.parametrize(
+    "on,press_rate",
+    [("IMM-250", None), ("", None), ("IMM-250", "2800")],
+)
 def test_a_production_orders_costs_from_its_shift(
+    on,
+    press_rate,
     django_capture_on_commit_callbacks,
     clock,  # noqa: F811
     planner,  # noqa: F811
@@ -116,6 +126,9 @@ def test_a_production_orders_costs_from_its_shift(
 ):
     """500 shots × 8 caps from 08:30 to 10:00 with 2 people, after a 30-minute mould change;
     labour 500, overhead 300 an hour, the mould 0.10 a shot."""
+    if press_rate:
+        masters.add_rate(press, effective_from=TODAY, rate=D(press_rate))
+    machine = D(press_rate or 0)
     Item.objects.filter(category="raw_material").update(
         inventory_account=Account.objects.get(name="Raw materials")
     )
@@ -155,7 +168,7 @@ def test_a_production_orders_costs_from_its_shift(
                     "end_time": "08:30",
                 }
             ],  # noqa: E501
-            "manpower": [{"machine": "IMM-250", "people": "2"}],
+            "manpower": [{"machine": on, "people": "2"}],
         },
     )
     shift_reports.submit(moulding_supervisor, report)
@@ -165,9 +178,9 @@ def test_a_production_orders_costs_from_its_shift(
     assert by_element(order) == {
         "material": receipt.value,
         "labour": D("1500.00"),
-        "overhead": D("450.00"),
+        "overhead": D("450.00") + machine * D("1.5"),
         "mould": D("50.00"),
-        "setup": D("650.00"),
+        "setup": D("650.00") + machine * D("0.5"),
     }
     # Part 2: the material is in the caps already; the rest is added to their stock value.
     ledger = {e.element: e.ledger for e in OrderCost.objects.filter(production_order=order)}
@@ -181,9 +194,9 @@ def test_a_production_orders_costs_from_its_shift(
     added = StockMovement.objects.filter(kind="costed", lot_no=order.number).aggregate(
         v=Sum("value")
     )
-    assert added["v"] == D("2650.00")
+    assert added["v"] == D("2650.00") + machine * 2
     body = as_user(accountant).get(f"/api/v1/production-orders/{order.pk}/").json()["costs"]
-    total = receipt.value + D("2650.00")
+    total = receipt.value + D("2650.00") + machine * 2
     assert (body["good"], body["rejected"], body["total"]) == ("3960", "40", str(total))
     assert body["on_rejects"] == str((total * 40 / 4000).quantize(D("0.01")))
     # The planner, who does not see costs, gets none.

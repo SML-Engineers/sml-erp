@@ -7,13 +7,17 @@ from decimal import Decimal
 import pytest
 
 from apps.banking import reconcile
+from apps.inventory import items
 from apps.inventory.models import ReceiptPackage
+from apps.masters import costing_rates
+from apps.masters.services import MastersError
 from apps.production import shift_reports
 from apps.production.shift_reports import ShiftReportError
 
 from .test_access import as_user
 from .test_bank_reconciliation import END, book, day
 from .test_bank_statements import accountant, bank  # noqa: F401
+from .test_goods_receipts import buyer, director, po  # noqa: F401
 from .test_production_orders import cap, manager, planner  # noqa: F401
 from .test_retest_round6 import released, supplier_bags  # noqa: F401
 from .test_shift_reports import TODAY, at, clock, press, report, run, supervisor  # noqa: F401
@@ -100,3 +104,44 @@ def test_uncleared_items_are_listed_before_a_statement_is_imported(accountant, b
 def test_flash_is_a_moulding_reject_reason(report, supervisor):  # noqa: F811
     body = shift_reports.payload(report, supervisor)
     assert "Flash" in [r["name"] for r in body["options"]["reject_reasons"]]
+
+
+# --- 3: a costing material names the stock item it is bought as (owner, 18 Dec 2026) --------
+
+
+def test_the_costing_material_shows_the_last_price_paid_for_its_stock_item(accountant, po):
+    resin = costing_rates.create_material(
+        accountant,
+        {"code": "PP-C", "name": "Polypropylene", "kind": "resin", "stock_item": "pp-h-white"},
+    )
+    costing_rates.add_material_rate(accountant, resin, effective_from=TODAY, rate="520")
+    assert resin.stock_item.code == "PP-H-WHITE"
+    paid = costing_rates.last_paid(resin, D("520"))
+    assert (paid["price"], paid["order"], paid["gap_pct"], paid["far"]) == (
+        "420.00",
+        po.label,
+        "23.8",
+        True,
+    )
+    assert costing_rates.last_paid(resin, D("440"))["far"] is False
+    body = as_user(accountant).get("/api/v1/costing/materials/").json()
+    row = next(m for m in body if m["code"] == "PP-C")
+    assert row["stock_item"] == "PP-H-WHITE"
+    assert row["last_paid"]["price"] == "420.00" and row["last_paid"]["far"] is True
+    # Unlinked: nothing to compare with.
+    changed = as_user(accountant).patch(
+        f"/api/v1/costing/materials/{resin.pk}/", {"stock_item": ""}, format="json"
+    )
+    assert changed.status_code == 200 and changed.json()["last_paid"] is None
+
+
+def test_only_a_stock_item_kept_in_kg_can_be_linked(accountant, buyer):
+    items.create_item(buyer, {"code": "BAG-25", "name": "Resin bag", "category": "packing"})
+    with pytest.raises(MastersError, match="counted in pcs"):
+        costing_rates.create_material(
+            accountant, {"code": "PP-X", "name": "PP", "kind": "resin", "stock_item": "BAG-25"}
+        )
+    with pytest.raises(MastersError, match="no stock item NOPE"):
+        costing_rates.create_material(
+            accountant, {"code": "PP-X", "name": "PP", "kind": "resin", "stock_item": "NOPE"}
+        )

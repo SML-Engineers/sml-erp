@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 
 import { ApiError } from "../api/client";
+import LastPaidNote from "../components/LastPaidNote";
 import {
   applyCostingPrice,
   getCosting,
@@ -232,6 +233,7 @@ function CostingForm({ page, line }: { page: CostingPage; line: CostingLine }) {
               ))}
             </select>
           </label>
+          <LastPaidNote lastPaid={material?.last_paid} />
           <label>
             {t("quoteCosting.partWeight")}
             <input inputMode="decimal" className="num" value={values.part_weight_g} onChange={(e) => set("part_weight_g")(e.target.value)} />
@@ -347,6 +349,7 @@ function CostingForm({ page, line }: { page: CostingPage; line: CostingLine }) {
             ))}
           </select>
         </label>
+        <LastPaidNote lastPaid={material?.last_paid} />
         {material && (
           <>
             {sizes.map((size, i) => {
@@ -499,6 +502,7 @@ function CostingSummary({ line }: { line: CostingLine }) {
             })
           : t("quoteCosting.noMaterial")}
       </p>
+      <LastPaidNote lastPaid={c.material_last_paid} />
       {c.method === "moulding" && (
         <p>
           {t("quoteCosting.mouldingSummary", {

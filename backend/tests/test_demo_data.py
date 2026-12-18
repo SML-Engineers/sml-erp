@@ -211,7 +211,8 @@ def test_a_pc_with_the_earlier_demo_gets_only_the_missing_part(settings, monkeyp
     call_command("load_demo_data", stdout=out)
     assert (
         "Demo data loaded: purchasing, production, machining, workshop_operators, "
-        "workshop_inspection, retest, tax_details, round6_details." in out.getvalue()
+        "workshop_inspection, retest, tax_details, round6_details, round7_details."
+        in out.getvalue()
     )
     assert Voucher.objects.count() == vouchers
     assert Customer.objects.count() == 3
@@ -246,7 +247,7 @@ def test_a_pc_with_the_earlier_demo_gets_the_workshop_operators(settings, monkey
     call_command("load_demo_data", stdout=out)
     assert (
         "Demo data loaded: workshop_operators, workshop_inspection, retest, tax_details, "
-        "round6_details." in out.getvalue()
+        "round6_details, round7_details." in out.getvalue()
     )
     # Owner's testing (W10): the drive shaft's check is there for QC.
     check = InspectionPlan.objects.get(item__code="SH-600").parameters.get()
@@ -287,7 +288,9 @@ def test_a_pc_with_the_earlier_demo_gets_the_retest_people(settings, monkeypatch
     monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
     out = io.StringIO()
     call_command("load_demo_data", stdout=out)
-    assert "Demo data loaded: retest, tax_details, round6_details." in out.getvalue()
+    assert (
+        "Demo data loaded: retest, tax_details, round6_details, round7_details." in out.getvalue()
+    )
     kamani = User.objects.get(email="sales2@demo.sml.lk")
     assert kamani.check_password("Demo-SML-2026!")
     assert (
@@ -321,7 +324,7 @@ def test_the_demo_has_tax_details_and_an_earlier_demo_gets_them(settings, monkey
     monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
     out = io.StringIO()
     call_command("load_demo_data", stdout=out)
-    assert "Demo data loaded: tax_details, round6_details." in out.getvalue()
+    assert "Demo data loaded: tax_details, round6_details, round7_details." in out.getvalue()
     assert Supplier.objects.get(name="Polymer Resins Lanka (Pvt) Ltd").vat_no == "114567002-7000"
     assert Supplier.objects.get(name="Ceylon Oxygen Ltd").vat_no == "999999999-7000"  # kept
     assert Supplier.objects.get(name="Ceylon Electricity Board").vat_no == ""
@@ -354,7 +357,10 @@ def test_an_earlier_demo_gets_the_masterbatch_and_unilevers_tin(settings, monkey
     monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
     out = io.StringIO()
     call_command("load_demo_data", stdout=out)
-    assert "Demo data loaded: round6_details." in out.getvalue()
+    assert "Demo data loaded: round6_details, round7_details." in out.getvalue()
+    # Round 7 (owner): the costing materials name the stock items they are bought as.
+    assert Material.objects.get(code="PP-H").stock_item.code == "PP-H-25"
+    assert Material.objects.get(code="MB-WHT").stock_item.code == "MB-WHT"
     mb = Material.objects.get(code="MB-WHT")
     assert mb.kind == "masterbatch"
     assert costing_rates.material_rate_on(mb, timezone.localdate()) == Decimal("1500.00")

@@ -1643,7 +1643,9 @@
       "tube": "Tube or pipe",
       "granules": "Granules",
       "other": "Other"
-    }
+    },
+    "stockItem": "Bought as (stock item code)",
+    "lastPaid": "Last paid a kg"
   },
   "quotations": {
     "title": "Quotations",
@@ -6223,5 +6225,11 @@
     "cancel": "Cancel",
     "perPerson": "Given person by person only",
     "perPersonHelp": "These are sensitive: give them on the person's page; the Director confirms."
+  },
+  "lastPaid": {
+    "notBought": "Bought as {{item}}: not bought on a purchase order yet.",
+    "paid": "Bought as {{item}}: last paid {{price}} a kg on {{order}} ({{date}}).",
+    "above": "The costing price is {{pct}}% above it.",
+    "below": "The costing price is {{pct}}% below it."
   }
 }

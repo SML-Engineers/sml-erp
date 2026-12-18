@@ -5,6 +5,19 @@ export const MATERIAL_KINDS: MaterialKind[] = ["metal", "resin", "masterbatch", 
 export type MaterialForm = "round_bar" | "hex_bar" | "flat_bar" | "plate" | "tube" | "granules" | "other";
 export const MATERIAL_FORMS: MaterialForm[] = ["round_bar", "hex_bar", "flat_bar", "plate", "tube", "granules", "other"];
 
+/** Retest round 7: the last price paid for the stock item a costing material is bought as. */
+export interface LastPaid {
+  item: { code: string; name: string };
+  /** LKR per kg on the latest purchase order that left draft; null if never bought. */
+  price: string | null;
+  order: string | null;
+  date: string | null;
+  /** How far the costing price is from it, in % (+ above, − below). */
+  gap_pct: string | null;
+  /** More than 10% away. */
+  far: boolean;
+}
+
 export interface Material {
   id: number;
   code: string;
@@ -19,6 +32,9 @@ export interface Material {
   /** LKR per kg in force today, as text; null when no price has started. */
   current_rate: string | null;
   in_use: boolean;
+  /** The stock item's code, or null. */
+  stock_item: string | null;
+  last_paid: LastPaid | null;
 }
 
 export interface MaterialRate {
@@ -46,7 +62,7 @@ export interface DivisionRate {
   current: boolean;
 }
 
-export type MaterialChange = Partial<Pick<Material, "code" | "name" | "kind" | "form" | "grade" | "density" | "notes" | "is_active">> & {
+export type MaterialChange = Partial<Pick<Material, "code" | "name" | "kind" | "form" | "grade" | "density" | "notes" | "is_active" | "stock_item">> & {
   reason?: string;
 };
 

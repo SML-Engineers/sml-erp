@@ -2556,6 +2556,10 @@
       "notes": "Notes"
     },
     "fieldOf": "{{field}}, package {{n}}",
+    "grossRequired": "Type the scale reading of the full bag here",
+    "grossPlaceholder": "scale reading",
+    "changeTare": "Change",
+    "changeTareOf": "Change the tare of package {{n}}",
     "quantityIn": "Counts as ({{unit}})",
     "check": "Check",
     "checkBasis": {

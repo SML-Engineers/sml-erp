@@ -210,9 +210,23 @@ def want_job(job: JobOrder) -> _Want:
     return want
 
 
-def _people(report: ShiftReport, machine) -> int:
+def _people(report: ShiftReport, machine) -> Decimal:
+    """The people on a machine: its own manpower lines; else (retest round 7) the people
+    entered for the whole section, shared equally by the machines that ran in the report;
+    at least 1."""
     on_machine = report.manpower.filter(machine=machine).aggregate(p=Sum("people"))["p"]
-    return max(on_machine or 1, 1)
+    if on_machine:
+        return Decimal(on_machine)
+    section = report.manpower.filter(machine__isnull=True).aggregate(p=Sum("people"))["p"]
+    if section:
+        own = set(
+            report.manpower.filter(machine__isnull=False).values_list("machine_id", flat=True)
+        )
+        running = set(report.runs.values_list("machine_id", flat=True)) - own
+        if machine.pk in running:
+            share = (Decimal(section) / len(running)).quantize(CENT, ROUND_HALF_UP)
+            return max(share, Decimal(1))
+    return Decimal(1)
 
 
 def want_order(order: ProductionOrder) -> _Want:
@@ -254,7 +268,7 @@ def want_order(order: ProductionOrder) -> _Want:
             E.LABOUR,
             day,
             hours * people * labour,
-            f"{people} on {where}",
+            f"{people.normalize():f} on {where}",
             hours * people,
             "h",
             labour,

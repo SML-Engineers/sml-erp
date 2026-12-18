@@ -18,7 +18,9 @@ type Field = Exclude<keyof PackageFields, "damaged">;
 
 /** The columns typed for each way material arrives (spec 6A.2). */
 const COLUMNS: Record<Exclude<PackageType, "none">, Field[]> = {
-  bag: ["supplier_lot", "declared_weight", "gross_weight", "tare_weight"],
+  // Retest round 7: the scale reading (gross) comes straight after the lot, and the tare is
+  // a default shown as text until "Change" is pressed, so the two are not mixed up.
+  bag: ["supplier_lot", "gross_weight", "declared_weight", "tare_weight"],
   coil: ["supplier_lot", "gross_weight", "tare_weight"],
   bar: ["supplier_lot", "pieces", "piece_length", "gross_weight"],
   plate: ["supplier_lot", "length_mm", "width_mm", "thickness_mm", "pieces", "gross_weight"],
@@ -59,6 +61,7 @@ export default function PackagesPanel({ grn, line }: { grn: GRNDetail; line: GRN
   const editable = grn.can_edit;
   const [rows, setRows] = useState<PackageFields[]>(() => line.packages.map(toRow));
   const [fast, setFast] = useState({ count: "", each: "" });
+  const [tareOpen, setTareOpen] = useState<Set<number>>(() => new Set());
   const save = useMutation({
     mutationFn: () => saveGoodsReceiptPackages(grn.id, line.line_no, rows),
     onSuccess: (latest) => {
@@ -128,6 +131,11 @@ export default function PackagesPanel({ grn, line }: { grn: GRNDetail; line: GRN
                 {columns.map((c) => (
                   <th key={c} className={c === "supplier_lot" ? "" : "num"}>
                     {t(`grn.field.${c}`, { tare: line.item.package_tare })}
+                    {editable && c === "gross_weight" && (
+                      <span className="required-mark" title={t("grn.grossRequired")}>
+                        {" *"}
+                      </span>
+                    )}
                   </th>
                 ))}
                 <th className="num">{t("grn.quantityIn", { unit: line.item.unit })}</th>
@@ -144,8 +152,23 @@ export default function PackagesPanel({ grn, line }: { grn: GRNDetail; line: GRN
                     <td className="mono card-title">{saved?.lot_no ?? i + 1}</td>
                     {columns.map((c) => (
                       <td key={c} className={c === "supplier_lot" ? "" : "num"} data-label={t(`grn.field.${c}`, { tare: line.item.package_tare })}>
-                        {editable ? (
+                        {editable && c === "tare_weight" && !tareOpen.has(i) ? (
+                          <span className="tare-default">
+                            {formatQuantity(row.tare_weight || line.item.package_tare)}{" "}
+                            <button
+                              type="button"
+                              className="small secondary"
+                              aria-label={t("grn.changeTareOf", { n: i + 1 })}
+                              onClick={() => setTareOpen((now) => new Set(now).add(i))}
+                            >
+                              {t("grn.changeTare")}
+                            </button>
+                          </span>
+                        ) : editable ? (
                           <input
+                            className={c === "gross_weight" ? "key-input" : undefined}
+                            aria-required={c === "gross_weight" ? true : undefined}
+                            placeholder={c === "gross_weight" ? t("grn.grossPlaceholder") : undefined}
                             aria-label={t("grn.fieldOf", { field: t(`grn.field.${c}`, { tare: "" }), n: i + 1 })}
                             inputMode={c === "supplier_lot" ? "text" : "decimal"}
                             value={row[c] ?? ""}
@@ -181,7 +204,14 @@ export default function PackagesPanel({ grn, line }: { grn: GRNDetail; line: GRN
                     </td>
                     {editable && (
                       <td>
-                        <button type="button" className="secondary" onClick={() => setRows((now) => now.filter((_, j) => j !== i))}>
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => {
+                            setRows((now) => now.filter((_, j) => j !== i));
+                            setTareOpen(new Set());
+                          }}
+                        >
                           {t("grn.removePackage")}
                         </button>
                       </td>

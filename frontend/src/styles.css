@@ -1867,3 +1867,15 @@ table.packages-table td {
   padding-left: 6px;
   padding-right: 6px;
 }
+
+/* Retest round 7: the scale reading is the box to fill on a GRN package row. */
+.required-mark {
+  color: var(--danger, #b42318);
+}
+input.key-input {
+  border-width: 2px;
+  font-weight: 600;
+}
+.tare-default {
+  white-space: nowrap;
+}

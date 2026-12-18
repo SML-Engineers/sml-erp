@@ -104,7 +104,11 @@ def test_costs_follow_the_approvals_on_commit(
     assert entries(job) == [("material", D("216.00"), False)]
 
 
+# Retest round 7: 2 people entered for the whole section are charged to the one machine
+# that ran, as if entered on the machine (they used to count as 1).
+@pytest.mark.parametrize("on", ["IMM-250", ""])
 def test_a_production_orders_costs_from_its_shift(
+    on,
     django_capture_on_commit_callbacks,
     clock,  # noqa: F811
     planner,  # noqa: F811
@@ -155,7 +159,7 @@ def test_a_production_orders_costs_from_its_shift(
                     "end_time": "08:30",
                 }
             ],  # noqa: E501
-            "manpower": [{"machine": "IMM-250", "people": "2"}],
+            "manpower": [{"machine": on, "people": "2"}],
         },
     )
     shift_reports.submit(moulding_supervisor, report)

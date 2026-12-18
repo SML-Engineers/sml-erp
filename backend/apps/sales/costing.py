@@ -149,13 +149,16 @@ def _number(value, what: str, places: int, *, positive=False, maximum=Decimal("1
         return None
     if isinstance(value, float):
         raise SalesError(f"The {what} must be an exact number.")
+    typed = str(value).strip()[:30]
     try:
-        number = Decimal(str(value).replace(",", "").strip())
+        number = Decimal(typed.replace(",", ""))
     except ArithmeticError:
-        raise SalesError(f"The {what} must be a number.") from None
+        # Retest round 7: say what was typed, so a box that looks empty (a dash, a lone
+        # dot, a unit such as "4 g") can be found.
+        raise SalesError(f'The {what} must be a number, not "{typed}".') from None
     step = Decimal(1).scaleb(-places)
     if not number.is_finite():
-        raise SalesError(f"The {what} must be a number.")
+        raise SalesError(f'The {what} must be a number, not "{typed}".')
     if number != number.quantize(step):
         if places == 0:
             raise SalesError(f"The {what} must be a whole number.")

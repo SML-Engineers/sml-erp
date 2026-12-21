@@ -43,6 +43,13 @@ DEFAULT_INVENTORY_ACCOUNT = {
     Item.Category.FINISHED: "1230",
 }
 INVENTORY_TYPES = ("other_current_asset",)
+# Counted in whole units: a part-filled polybag or carton still uses a whole one, and stock of
+# them is never a fraction (retest 20-21 Dec 2026: 15.7 polybags taken, 480.04 left).
+WHOLE_UNITS = ("pcs", "set", "box", "roll", "sheet", "pair")
+
+
+def counted_whole(item: Item) -> bool:
+    return item.unit in WHOLE_UNITS
 EXPENSE_TYPES = ("expense", "cost_of_goods_sold", "other_expense")
 TEXT_FIELDS = ("name", "description", "notes")
 

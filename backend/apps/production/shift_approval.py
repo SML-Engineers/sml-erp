@@ -77,8 +77,7 @@ QTY = Decimal("0.001")
 K = StockMovement.Kind
 MOULDED = (T.RAW, T.MASTERBATCH)  # used for every piece moulded, good or rejected
 FOR_GOOD = (T.PACKING, T.BOUGHT, T.SUB_ASSEMBLY)  # used for good pieces only
-# Counted in whole units: a part-filled polybag or carton still uses a whole one.
-WHOLE_UNITS = ("pcs", "set", "box", "roll", "sheet", "pair")
+WHOLE_UNITS = item_master.WHOLE_UNITS  # a part-filled polybag still uses a whole one
 
 
 def _money(value: Decimal) -> Decimal:

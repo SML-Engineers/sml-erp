@@ -4,10 +4,13 @@ Every value that differs between machines, or is secret, comes from environment 
 See `.env.example` at the repository root for the full list.
 """
 
+import sys
 from pathlib import Path
 
 import environ
 from celery.schedules import crontab
+
+from config.db import connection_max_age
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -78,7 +81,11 @@ TEMPLATES = [
 # --- Database (PostgreSQL only) ---------------------------------------------------------
 DATABASES = {"default": env.db("DATABASE_URL")}
 DATABASES["default"]["ATOMIC_REQUESTS"] = True
-DATABASES["default"]["CONN_MAX_AGE"] = env.int("DATABASE_CONN_MAX_AGE", default=60)
+DATABASES["default"]["CONN_MAX_AGE"] = connection_max_age(
+    sys.argv, env.int("DATABASE_CONN_MAX_AGE", default=60)
+)
+# Check a kept connection still works before using it (e.g. after the database restarted).
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- Users, passwords and sign-in (P0-03) ----------------------------------------------

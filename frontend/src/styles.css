@@ -1879,3 +1879,25 @@ input.key-input {
 .tare-default {
   white-space: nowrap;
 }
+
+/* "Saved." after a Save button (retest 20-21 Dec 2026), bottom centre, also on a phone. */
+.saved-toast-place {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 24px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 1000;
+}
+
+.saved-toast {
+  margin: 0 16px;
+  padding: 10px 18px;
+  background: #067647;
+  color: #fff;
+  font-weight: 600;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgb(16 24 40 / 20%);
+}

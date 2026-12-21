@@ -9,7 +9,8 @@
     "noMatches": "Nothing matches",
     "moreMatches": "{{count}} more: type more to narrow the list",
     "cancel": "Cancel",
-    "no": "No"
+    "no": "No",
+    "saved": "Saved."
   },
   "home": {
     "checking": "Checking connection to the server…",
@@ -3457,6 +3458,12 @@
     "accepted": "{{count}} line(s) matched.",
     "note": "Note (optional)",
     "finish": "Finish and lock the month",
+    "cannotFinish": {
+      "noStatement": "Import the bank statement up to this date before finishing the month.",
+      "notInBooks": "Match or post every statement line before finishing the month.",
+      "difference": "The difference must be nil before finishing the month; it is {{amount}}.",
+      "locked": "This month is already reconciled and locked (to {{date}})."
+    },
     "lines": "Statement lines",
     "inBooks": "In the books",
     "unmatch": "Undo",
@@ -5611,7 +5618,7 @@
   },
   "oee": {
     "title": "Machine OEE",
-    "help": "How well each moulding machine was used, from approved work shift reports and the roster. Availability: run time out of the planned time (off days and planned stops not counted as lost). Performance: the mould's standard cycle against the actual. Quality: good pieces out of all moulded. OEE = availability × performance × quality. Choose a machine to see it day by day and shift by shift.",
+    "help": "How well each moulding machine was used, from approved work shift reports and the production plan. Availability: run time out of the planned time, which counts only shifts that were worked or that the plan put the machine on, up to today (days with neither, and planned stops, are not counted as lost). Performance: the mould's standard cycle against the actual. Quality: good pieces out of all moulded. OEE = availability × performance × quality. Choose a machine to see it day by day and shift by shift.",
     "availability": "Availability",
     "performance": "Performance",
     "quality": "Quality",

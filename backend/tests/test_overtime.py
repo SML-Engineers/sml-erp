@@ -106,7 +106,10 @@ def test_a_rule_for_a_confirmed_month_is_refused_and_a_future_rule_can_be_withdr
     attendance.confirm(hr, "WS", "2026-10")
     with pytest.raises(OvertimeError, match="already confirmed"):
         overtime.add_rule(hr, "WS", {"effective_from": "2026-10", "reason": "late"})
-    future = overtime.add_rule(hr, "WS", {"effective_from": "2027-01", "reason": "New year"})
+    # A month well ahead: a pay month can start in the month before (from 21 Dec 2026 the
+    # January 2027 rule was already in force, so this test failed on that date).
+    ahead = f"{date.today().year + 2}-01"
+    future = overtime.add_rule(hr, "WS", {"effective_from": ahead, "reason": "New year"})
     with pytest.raises(OvertimeError, match="reason"):
         overtime.withdraw_rule(hr, future, "")
     overtime.withdraw_rule(hr, future, "Not agreed")

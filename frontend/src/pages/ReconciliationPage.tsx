@@ -20,7 +20,7 @@ import {
   type RecLine,
 } from "../api/reconciliation";
 import SearchSelect from "../components/SearchSelect";
-import { formatDecimal } from "../lib/decimal";
+import { compareDecimal, formatDecimal } from "../lib/decimal";
 import { useSure } from "../components/ConfirmDialog";
 
 function ErrorLine({ error }: { error: unknown }) {
@@ -63,6 +63,19 @@ export default function ReconciliationPage() {
   const accept = useMutation({ mutationFn: () => acceptSuggestions(account, periodEnd), onSuccess: refresh });
   const finish = useMutation({ mutationFn: () => finishReconciliation(account, periodEnd, note), onSuccess: refresh });
   const d = rec.data;
+  // Retest 20-21 Dec 2026: the month could be "finished" with no statement imported (the
+  // difference showed "—"). The button now waits until the month can really be locked.
+  const notReady = !d
+    ? null
+    : d.locked_to !== null && d.locked_to >= periodEnd
+      ? t("rec.cannotFinish.locked", { date: d.locked_to })
+      : d.bank_balance === null
+        ? t("rec.cannotFinish.noStatement")
+        : compareDecimal(d.not_in_books_total, "0") !== 0
+          ? t("rec.cannotFinish.notInBooks")
+          : d.difference === null || compareDecimal(d.difference, "0") !== 0
+            ? t("rec.cannotFinish.difference", { amount: formatDecimal(d.difference) })
+            : null;
 
   return (
     <main className="page">
@@ -114,10 +127,11 @@ export default function ReconciliationPage() {
                 {t("rec.acceptAll")}
               </button>
               <input aria-label={t("rec.note")} placeholder={t("rec.note")} value={note} onChange={(e) => setNote(e.target.value)} />
-              <button type="button" disabled={finish.isPending} onClick={() => void sure(t("confirm.finishReconciliation", { date: periodEnd }), t("rec.finish"), () => finish.mutate())}>
+              <button type="button" disabled={finish.isPending || notReady !== null} onClick={() => void sure(t("confirm.finishReconciliation", { date: periodEnd }), t("rec.finish"), () => finish.mutate())}>
                 {t("rec.finish")}
               </button>
             </div>
+            {notReady && <p className="muted">{notReady}</p>}
             {accept.data && <p role="status">{t("rec.accepted", { count: accept.data.matched })}</p>}
             <ErrorLine error={accept.error ?? finish.error} />
           </section>

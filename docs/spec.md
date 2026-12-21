@@ -1115,7 +1115,7 @@ Both divisions run day and night. The roster changes with the season, so shift p
 - **Seasonal change:** a roster assignment links a pattern to a division or section for a date range. Switching from 3 shifts to 12-hour rotation is a new assignment from a date; past data is unaffected.
 - **Mixed rosters:** staff on the General shift and crews on rotation can work in the same section at once.
 - **Night shifts crossing midnight** belong to the date the shift started, for production reports, OEE and costing.
-- **Planned time** for OEE availability comes from the active roster; off days are not counted as lost time.
+- **Planned time** for OEE availability is the working time of each shift that was worked (an approved shift report) or that the production plan put the machine on; shifts with neither, off days and days still to come are not counted as lost time (owner, retest of 20-21 Dec 2026).
 - Roster and attendance give overtime hours for payroll when it is added.
 
 Added tables: `division`, `shift_pattern`, `shift_pattern_day`, `crew`, `crew_member`, `roster_assignment`.

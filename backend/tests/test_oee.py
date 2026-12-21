@@ -1,5 +1,5 @@
-"""OEE of the moulding machines (backlog P3-19): planned time from the roster (off days not
-counted, planned stops taken off), availability, performance against the mould's standard
+"""OEE of the moulding machines (backlog P3-19): planned time on shifts worked or planned
+(planned stops taken off), availability, performance against the mould's standard
 cycle, quality, OEE = A × P × Q, by machine, shift, day and month."""
 
 from datetime import timedelta
@@ -101,20 +101,19 @@ def test_oee_per_machine_shift_and_day(manager, week):  # noqa: F811
         "99.0",
         "82.5",
     )
-    # Yesterday was rostered but nothing ran: all lost.
-    yesterday = next(d for d in big["days"] if d["day"] == YESTERDAY)
-    assert (yesterday["availability"], yesterday["oee"]) == ("0.0", "0.0")
-    # The two days together: 2 h run of 10 h available.
+    # Yesterday was rostered, but with no plan and no shift report it is not counted
+    # (retest 20-21 Dec 2026: 8 hours on every such day made the period's OEE about 4%).
+    assert [d["day"] for d in big["days"]] == [TODAY]
     assert (big["availability"], big["performance"], big["quality"], big["oee"]) == (
-        "20.0",
+        "100.0",
         "83.3",
         "99.0",
-        "16.5",
+        "82.5",
     )
-    assert [s["shift"] for s in big["shifts"]] == ["G", "G"]
-    assert [m["month"] for m in big["months"]] == sorted({f"{d:%Y-%m}" for d in (YESTERDAY, TODAY)})
-    # The idle press: planned both days, nothing run.
-    assert (by["IMM-120"]["planned_h"], by["IMM-120"]["oee"]) == ("16.00", "0.0")
+    assert [s["shift"] for s in big["shifts"]] == ["G"]
+    assert [m["month"] for m in big["months"]] == [f"{TODAY:%Y-%m}"]
+    # The idle press: today's shift was worked (a report exists), nothing run on it: lost.
+    assert (by["IMM-120"]["planned_h"], by["IMM-120"]["oee"]) == ("8.00", "0.0")
     assert found["sections"] == ["IM-MLD"]
 
 

@@ -4,12 +4,14 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 
 import { ConfirmProvider } from "./components/ConfirmDialog";
+import SavedToast from "./components/SavedToast";
+import { savedToastMutationCache } from "./lib/savedToast";
 
 import App from "./App";
 import "./i18n";
 import "./styles.css";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({ mutationCache: savedToastMutationCache() });
 
 // P3-21: on the servers, the app's own files are kept on the device so it opens without Wi-Fi.
 const built = (import.meta as unknown as { env?: { PROD?: boolean } }).env?.PROD === true;
@@ -25,6 +27,7 @@ createRoot(document.getElementById("root")!).render(
       <BrowserRouter>
         <ConfirmProvider>
           <App />
+          <SavedToast />
         </ConfirmProvider>
       </BrowserRouter>
     </QueryClientProvider>

@@ -32,6 +32,7 @@ from apps.core.audit import audit_context
 from apps.core.models import Division, User
 from apps.core.notifications import notify
 from apps.core.numbering import NumberSeriesError, allocate
+from apps.inventory import items as item_master
 from apps.inventory.models import Item, StockMovement, Store
 from apps.purchasing import requests as purchase_requests
 from apps.purchasing.models import (
@@ -148,6 +149,9 @@ def _needs(bom: Bom, factor: Decimal) -> list[dict]:
     out = []
     for x in bom.lines.select_related("component", "supplier"):
         required = (x.quantity * (1 + x.scrap_pct / 100) * factor).quantize(NEED, ROUND_HALF_UP)
+        if x.component is not None and item_master.counted_whole(x.component):
+            # Retest 20-21 Dec 2026: 15,700 caps need 16 polybags, not 15.7.
+            required = required.to_integral_value(ROUND_CEILING)
         out.append(
             {
                 "seq": x.seq,

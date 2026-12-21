@@ -227,6 +227,11 @@ def issue_for(
             if not isinstance(item, Item) or not item.is_stock:
                 raise StockError(f"{where}: choose a stock item.")
             quantity = _quantity(wanted.quantity, where)
+            if item_master.counted_whole(item) and quantity != quantity.to_integral_value():
+                raise StockError(
+                    f"{where}: {item.code} is counted in whole {item.unit}; "
+                    f"issue a whole number, not {quantity.normalize():f}."
+                )
             available = lots(item, store)
             if wanted.lots_first:
                 order = {lot: n for n, lot in enumerate(wanted.lots_first)}

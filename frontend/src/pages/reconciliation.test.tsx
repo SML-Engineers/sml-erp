@@ -19,7 +19,7 @@ const rec: Reconciliation = {
   bank_balance: "18750.00",
   book_balance: "17250.00",
   unpresented_total: "-1500.00",
-  not_in_books_total: "-250.00",
+  not_in_books_total: "0.00",
   difference: "0.00",
   unpresented: [],
   lines: [
@@ -92,4 +92,27 @@ test("asks before finishing and locking the month; No sends nothing (testing T49
   });
   fireEvent.click(within(dialog).getByRole("button", { name: "No, go back" }));
   expect(calls).not.toHaveBeenCalledWith("/api/v1/reconciliation/finish/", expect.anything());
+});
+
+// Retest 20-21 Dec 2026: the month could be locked with no statement imported.
+test.each([
+  [{ bank_balance: null, difference: null }, "Import the bank statement up to this date before finishing the month."],
+  [{ difference: "120.00" }, "The difference must be nil before finishing the month; it is 120.00."],
+  [{ not_in_books_total: "-250.00" }, "Match or post every statement line before finishing the month."],
+])("the month cannot be finished until it is reconciled (%o)", async (change, why) => {
+  mockApi({
+    "GET /api/v1/payments/accounts/": {
+      body: [
+        { id: 2, code: "COM-CUR", name: "Commercial Bank current", kind: "current", currency: "LKR", has_ledger: true, next_cheque: null },
+      ],
+    },
+    [`GET /api/v1/reconciliation/?account=2&period_end=${lastMonthEnd()}`]: { body: { ...rec, ...change } },
+    "GET /api/v1/bank-rules/": { body: [] },
+    "GET /api/v1/chart-of-accounts/": { body: [] },
+  });
+  renderAt("/reconciliation", <ReconciliationPage />);
+  await screen.findByRole("option", { name: "COM-CUR Commercial Bank current" });
+  fireEvent.change(screen.getByLabelText("Bank account"), { target: { value: "2" } });
+  expect(await screen.findByText(why)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Finish and lock the month" })).toBeDisabled();
 });

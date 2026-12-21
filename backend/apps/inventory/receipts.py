@@ -9,7 +9,10 @@
   to Partly received or Received. The goods are in the division's quarantine store.
 - Good quantity above what the PO still expects is an excess: the GRN then waits for the
   Director, who approves it (the excess is accepted) or sends it back to be corrected.
-  Weighed goods up to the item's weight tolerance (0.5%) over need no Director (retest 6).
+  Weighed goods up to the item's weight tolerance (0.5%) over need no Director (retest 6),
+  and as little as that tolerance under still receives the PO line in full (retest of 20-21
+  Dec 2026); anything shorter leaves the PO Partly received, to receive the rest or close
+  short.
 - A confirmed GRN never changes (database guard). A mistake is a reversal, with a reason,
   approved by the Director: the PO's received quantities go back down.
 """
@@ -346,9 +349,22 @@ def _apply(grn: GoodsReceipt, user: User) -> None:
     mark_used(grn.store)
 
 
+def _received_in_full(line) -> bool:
+    """Retest 20-21 Dec 2026: 498.44 kg of a 500 kg PO line left the PO "Partly received" for
+    good. Weighed goods within the item's weight tolerance (0.5% unless set) under the order
+    count as received in full, as they do over it (retest 6)."""
+    if line.received_quantity >= line.quantity:
+        return True
+    item = line.item
+    if item is None or item.unit not in WEIGHED_UNITS or line.received_quantity <= 0:
+        return False
+    short = line.quantity - line.received_quantity
+    return short <= line.quantity * item.weight_tolerance_pct / 100
+
+
 def _po_status(order: PurchaseOrder) -> None:
-    lines = list(order.lines.all())
-    if all(line.received_quantity >= line.quantity for line in lines):
+    lines = list(order.lines.select_related("item"))
+    if all(_received_in_full(line) for line in lines):
         status = PO.RECEIVED
     elif any(line.received_quantity > 0 for line in lines):
         status = PO.PARTLY_RECEIVED

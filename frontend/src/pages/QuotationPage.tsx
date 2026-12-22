@@ -36,6 +36,7 @@ import {
 } from "../api/quotations";
 import { createProforma } from "../api/proformas";
 import { orderFromQuotation } from "../api/salesOrders";
+import { listDefaultTaxCodes } from "../api/taxInvoices";
 import { getTaxes, taxesKey } from "../api/taxes";
 import { offeredTaxCodes } from "../lib/taxCodes";
 import AskAgain from "../components/AskAgain";
@@ -189,8 +190,35 @@ function QuotationForm({ quotation }: { quotation?: QuotationDetail }) {
     })) ?? [emptyLine()],
   );
   const set = (field: keyof typeof values) => (value: string) => setValues((now) => ({ ...now, [field]: value }));
+  // Round 8: a new line starts with its division's tax code (made goods: VAT-SSCL-M), set by
+  // the Accountant on the Sales accounts page; tooling lines with the tooling one.
+  const taxDefaults = useQuery({ queryKey: ["sales-tax-defaults"], queryFn: listDefaultTaxCodes });
+  const defaultCode = (division: string, tooling: boolean): string | null => {
+    const row = taxDefaults.data?.find((d) => d.division === division);
+    return (tooling ? row?.tooling_tax_code : row?.tax_code) ?? null;
+  };
+  const division = quotation?.division ?? values.division;
   const setLine = (index: number, change: Partial<LineInput>) =>
-    setLines((now) => now.map((l, i) => (i === index ? { ...l, ...change } : l)));
+    setLines((now) =>
+      now.map((l, i) => {
+        if (i !== index) return l;
+        // Ticking or unticking "Tooling" swaps a code still at its default for the other one.
+        if (change.is_tooling !== undefined && change.tax_code === undefined && l.tax_code === defaultCode(division, !change.is_tooling)) {
+          return { ...l, ...change, tax_code: defaultCode(division, change.is_tooling) };
+        }
+        return { ...l, ...change };
+      }),
+    );
+  const chooseDivision = (code: string) => {
+    set("division")(code);
+    setLines((now) =>
+      now.map((l) =>
+        l.tax_code === null || l.tax_code === defaultCode(values.division, l.is_tooling ?? false)
+          ? { ...l, tax_code: defaultCode(code, l.is_tooling ?? false) }
+          : l,
+      ),
+    );
+  };
   const salesCodes = offeredTaxCodes(taxes.data?.codes, "sales", lines.map((l) => l.tax_code));
   const production = (divisions.data ?? []).filter((d) => d.division_type !== "shared");
 
@@ -253,7 +281,7 @@ function QuotationForm({ quotation }: { quotation?: QuotationDetail }) {
       {!quotation && (
         <label>
           {t("vouchers.division")}
-          <select value={values.division} required onChange={(e) => set("division")(e.target.value)}>
+          <select value={values.division} required onChange={(e) => chooseDivision(e.target.value)}>
             <option value="">—</option>
             {production.map((d) => (
               <option key={d.code} value={d.code}>
@@ -473,7 +501,7 @@ function QuotationForm({ quotation }: { quotation?: QuotationDetail }) {
             </fieldset>
           );
         })}
-        <button type="button" className="secondary" onClick={() => setLines((now) => [...now, emptyLine()])}>
+        <button type="button" className="secondary" onClick={() => setLines((now) => [...now, { ...emptyLine(), tax_code: defaultCode(division, false) }])}>
           {t("quotations.addLine")}
         </button>
       </div>

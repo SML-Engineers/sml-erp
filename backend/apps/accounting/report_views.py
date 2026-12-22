@@ -52,7 +52,7 @@ def division_of(request):
 
 
 def _money(amount: Decimal) -> str:
-    return f"{amount:.2f}"
+    return f"{amount + 0:.2f}"  # never "-0.00" (round 8)
 
 
 def _ref(ref: reports.AccountRef) -> dict:

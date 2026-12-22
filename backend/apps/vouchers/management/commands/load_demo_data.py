@@ -107,7 +107,13 @@ PARTS = (
     "tax_details",
     "round6_details",
     "round7_details",
+    "round8_details",
 )
+# Round 8 (22 Dec 2026): goods SML makes carry SSCL at the manufactured rate (owner, 2 Nov
+# 2026: 2.125%), not the services rate of VAT-SSCL. Each production division's new quotation
+# lines start with this code. Tooling is left without a default until the tax advisor says
+# which code mould making takes.
+MADE_GOODS_TAX_CODE = "VAT-SSCL-M"
 # Owner's retest, Round 5 (16 Dec 2026): made-up tax details, so VAT is added by default on
 # POs to VAT-registered suppliers and the first tax invoice can be issued straight away.
 # (supplier name, VAT registration no.); the company's TIN and VAT no.; division -> tax
@@ -202,6 +208,8 @@ class Command(BaseCommand):
                     self.round6_details(people)
                 if "round7_details" in missing:
                     self.round7_details(people)
+                if "round8_details" in missing:
+                    self.round8_details(people)
         except CommandError:
             raise
         except Exception as error:  # a clash with data already typed in on this PC
@@ -229,6 +237,12 @@ class Command(BaseCommand):
 
             linked = Material.objects.filter(code__in=[m for m, _ in DEMO_STOCK_ITEMS])
             return linked.exists() and not linked.filter(stock_item=None).exists()
+        if part == "round8_details":
+            from apps.sales.models import SalesAccount
+
+            return not SalesAccount.objects.filter(
+                division__code__in=["WS", "IM"], tax_code__isnull=True
+            ).exists()
         if part == "workshop_operators":
             from apps.payroll.models import Employee
 
@@ -549,8 +563,9 @@ class Command(BaseCommand):
         rhino = customer("Rhino Roofing Products Ltd", "Wattala", "Sunil Gamage", days=45)
         tea = customer("Lanka Tea Machinery (Pvt) Ltd", "Kandy Road, Kadawatha", "Ajith Kumara")
 
-        # Testing T9 (20 Nov 2026): local sales carry VAT and SSCL, not "No tax".
-        vat_sscl = TaxCode.objects.get(code="VAT-SSCL")
+        # Testing T9 (20 Nov 2026): local sales carry VAT and SSCL, not "No tax"; round 8:
+        # at the rate for goods SML makes.
+        vat_sscl = TaxCode.objects.get(code=MADE_GOODS_TAX_CODE)
 
         def quote(customer, division, lines, **values):
             for row in lines:
@@ -1259,7 +1274,7 @@ class Command(BaseCommand):
                     description="Closure 24 mm, PP, blue",
                     quantity="30000",
                     unit_price="1.95",
-                    tax_code=TaxCode.objects.get(code="VAT-SSCL"),
+                    tax_code=TaxCode.objects.get(code=MADE_GOODS_TAX_CODE),
                 )
             ],
         )
@@ -1303,6 +1318,22 @@ class Command(BaseCommand):
                 reason="Demo data",
             )
         Customer.objects.filter(name=DEMO_UNILEVER, tin="").update(**DEMO_UNILEVER_TAX)
+
+    def round8_details(self, p: dict) -> None:
+        """Owner's retest, Round 8: the production divisions' new quotation lines start with
+        the made-goods tax code (SSCL 2.125%), where no default is set yet."""
+        from apps.sales import invoices
+        from apps.sales.models import SalesAccount
+
+        code = TaxCode.objects.filter(code=MADE_GOODS_TAX_CODE, is_active=True).first()
+        if code is None:
+            return
+        for row in SalesAccount.objects.filter(
+            division__code__in=["WS", "IM"], tax_code__isnull=True
+        ).select_related("division", "account", "tooling_account"):
+            invoices.set_sales_account(
+                p["accountant"], row.division, row.account, row.tooling_account, tax_code=code
+            )
 
     def round7_details(self, p: dict) -> None:
         """Owner's retest, Round 7: each costing material names the stock item it is bought

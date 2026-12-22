@@ -21,6 +21,9 @@ test("refuses values that would lose precision or are not numbers", () => {
 test("formats with thousands separators", () => {
   expect(formatDecimal("230150.00")).toBe("230,150.00");
   expect(formatDecimal("-1234567.5")).toBe("-1,234,567.5");
+  // Round 8: a nil balance on the balance sheet showed "-0.00".
+  expect(formatDecimal("-0.00")).toBe("0.00");
+  expect(formatDecimal("-0.05")).toBe("-0.05");
   expect(formatDecimal("999")).toBe("999");
 });
 

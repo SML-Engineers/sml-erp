@@ -13,7 +13,7 @@ from apps.core import exports
 from apps.core.exports import Column
 from apps.core.permissions import AreaAccess
 
-from . import budgets, close, journal, sources
+from . import budgets, close, journal, manual, sources
 from .catalogue import TYPES
 from .models import Account, JournalEntry, JournalLine
 from .report_views import division_of
@@ -101,6 +101,15 @@ class JournalDetailView(_Journal):
         body["source_page"] = sources.paths([(entry.source_type, entry.source_id)]).get(
             (entry.source_type, entry.source_id)
         )
+        # Round 8, problem 1: only manual journals are reversed here, with the Director's
+        # approval; a document's entry is corrected on the document.
+        body["reverse_refused"] = manual.why_not_reversible(entry)
+        waiting = manual.waiting_reversal(entry)
+        body["reversal_request"] = (
+            None
+            if waiting is None
+            else {"id": waiting.pk, "number": waiting.number, "status": waiting.status}
+        )
         body["lines"] = [
             {
                 "line_no": line.line_no,
@@ -123,13 +132,14 @@ class JournalDetailView(_Journal):
 
 
 class JournalReverseView(_Journal):
-    """The Accountant reverses a posted entry, with a reason."""
+    """The Accountant asks to reverse a manual journal's entry, with a reason. The reversal
+    is a journal of its own, sent to the Director at once; approving it posts the reversal."""
 
     def post(self, request, pk):
         entry = get_object_or_404(JournalEntry, pk=pk)
         try:
             on_date = request.data.get("date")
-            reversal = journal.reverse(
+            mj = manual.request_reversal(
                 request.user,
                 entry,
                 reason=str(request.data.get("reason", "")),
@@ -137,7 +147,10 @@ class JournalReverseView(_Journal):
             )
         except AccountingError as error:
             return _error(error)
-        return Response(_summary(_entries().get(pk=reversal.pk)), status=status.HTTP_201_CREATED)
+        return Response(
+            {"manual_journal": {"id": mj.pk, "number": mj.number, "status": mj.status}},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class PeriodListView(_Journal):

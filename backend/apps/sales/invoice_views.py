@@ -9,9 +9,9 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounting.models import Account
+from apps.accounting.models import Account, TaxCode
 from apps.core.models import Division
-from apps.core.permissions import AreaAccess
+from apps.core.permissions import AreaAccess, IsFullyAuthenticated
 
 from . import invoice_email, invoice_printing, invoices, receipts, tracking
 from .models import DeliveryNote, TaxInvoice
@@ -346,6 +346,11 @@ class SalesAccountsView(APIView):
                     "tooling_account": _account(rows[d.pk].tooling_account)
                     if d.pk in rows
                     else None,
+                    # Round 8: the tax codes new quotation lines start with.
+                    "tax_code": _code(rows[d.pk].tax_code) if d.pk in rows else None,
+                    "tooling_tax_code": _code(rows[d.pk].tooling_tax_code)
+                    if d.pk in rows
+                    else None,
                 }
                 for d in Division.objects.order_by("code")
             ]
@@ -355,11 +360,30 @@ class SalesAccountsView(APIView):
         division = get_object_or_404(Division, code=str(request.data.get("division", "")))
         account = get_object_or_404(Account, pk=request.data.get("account"))
         tooling = get_object_or_404(Account, pk=request.data.get("tooling_account"))
+        codes = {}
+        for field in ("tax_code", "tooling_tax_code"):
+            if field in request.data:
+                given = str(request.data.get(field) or "")
+                codes[field] = get_object_or_404(TaxCode, code=given) if given else None
         try:
-            invoices.set_sales_account(request.user, division, account, tooling)
+            invoices.set_sales_account(request.user, division, account, tooling, **codes)
         except SalesError as error:
             return _error(error)
         return self.get(request)
+
+
+def _code(code) -> str | None:
+    return None if code is None else code.code
+
+
+class DefaultTaxCodesView(APIView):
+    """The tax codes a division's new quotation lines start with (round 8), for anyone who
+    makes quotations; the codes are no secret."""
+
+    permission_classes = [IsFullyAuthenticated]
+
+    def get(self, request):
+        return Response(invoices.default_tax_codes())
 
 
 class CardLinkView(_Invoices):

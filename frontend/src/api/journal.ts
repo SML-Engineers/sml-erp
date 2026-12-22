@@ -28,6 +28,14 @@ export interface JournalDetail extends JournalSummary {
   lines: JournalLine[];
   /** The page of the document that posted the entry, with its scans (P2-03). */
   source_page?: string | null;
+  /** Why the entry cannot be reversed here (a document's entry, already reversed…). */
+  reverse_refused?: string | null;
+  /** A reversal asked for and waiting for the Director (round 8). */
+  reversal_request?: { id: number; number: string; status: string } | null;
+}
+
+export interface ReversalAsked {
+  manual_journal: { id: number; number: string; status: string };
 }
 
 export interface PeriodMonth {
@@ -60,7 +68,7 @@ export function listJournal(filter: JournalFilter) {
 }
 export const getJournal = (id: number) => apiGet<JournalDetail>(`/journal/${id}/`);
 export const reverseJournal = (id: number, reason: string) =>
-  apiSend<JournalSummary>("POST", `/journal/${id}/reverse/`, { reason });
+  apiSend<ReversalAsked>("POST", `/journal/${id}/reverse/`, { reason });
 
 export const listPeriods = (year: number) => apiGet<PeriodYear>(`/accounting-periods/?year=${year}`);
 export const changePeriod = (month: string, action: "close" | "reopen", reason: string) =>

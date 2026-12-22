@@ -60,19 +60,23 @@ const journalApi = (extra: Parameters<typeof mockApi>[0] = {}) => ({
   ...extra,
 });
 
-test("an entry's lines are shown and the accountant reverses it with a reason", async () => {
+test("an entry's lines are shown and the accountant asks the Director to reverse it", async () => {
   const calls = mockApi(
     journalApi({
       "POST /api/v1/journal/7/reverse/": {
         status: 201,
-        body: { ...entry, id: 8, number: "JV26100002", reversal_of: { id: 7, number: "JV26100001" } },
+        body: { manual_journal: { id: 31, number: "MJ2610210001", status: "awaiting_approval" } },
       },
     }),
   );
+  const scrolled = vi.fn();
+  Element.prototype.scrollIntoView = scrolled;
   renderAt("/journal", <JournalPage me={accountant} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "JV26100001" }));
   const panel = await screen.findByRole("region", { name: "JV26100001 · 2026-10-21" });
+  // Round 8: the details open below the whole list, so they are brought into view.
+  await waitFor(() => expect(scrolled).toHaveBeenCalled());
   const lines = within(panel).getByRole("table", { name: "Lines" });
   expect(within(lines).getAllByText("115,750.00")).toHaveLength(4); // two lines and both totals
   const reverse = within(panel).getByRole("form", { name: "Reverse entry" });
@@ -84,6 +88,21 @@ test("an entry's lines are shown and the accountant reverses it with a reason", 
       expect.objectContaining({ method: "POST", body: JSON.stringify({ reason: "entered twice" }) }),
     ),
   );
+  expect(await within(panel).findByText(/waiting for the Director as journal/)).toBeInTheDocument();
+  expect(within(panel).getByRole("link", { name: "MJ2610210001" })).toHaveAttribute("href", "/journals/manual/31");
+  expect(within(panel).queryByRole("form", { name: "Reverse entry" })).not.toBeInTheDocument();
+});
+
+// Round 8, problem 1: a document's entry is corrected on the document, not reversed here.
+test("an entry made by a document says why it is not reversed here", async () => {
+  const refused = "JV26100001 was posted by a document (tax invoice 26DEC_M1_01). Correct that document instead.";
+  mockApi(journalApi({ "GET /api/v1/journal/7/": { body: { ...detail, reverse_refused: refused } } }));
+  renderAt("/journal", <JournalPage me={accountant} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "JV26100001" }));
+  const panel = await screen.findByRole("region", { name: "JV26100001 · 2026-10-21" });
+  expect(within(panel).getByText(refused)).toBeInTheDocument();
+  expect(within(panel).queryByRole("form", { name: "Reverse entry" })).not.toBeInTheDocument();
 });
 
 test("the Director views entries but cannot reverse them; a reversed entry says so", async () => {
@@ -170,7 +189,7 @@ test("asks before reversing an entry and before closing a month; No sends nothin
   fireEvent.change(within(reverse).getByLabelText("Reason"), { target: { value: "entered twice" } });
   fireEvent.click(within(reverse).getByRole("button", { name: "Reverse entry" }));
   const dialog = await screen.findByRole("alertdialog", {
-    name: "Reverse entry JV26100001? A new entry with the opposite amounts is posted.",
+    name: "Ask to reverse entry JV26100001? A journal with the opposite amounts goes to the Director, and is posted once approved.",
   });
   fireEvent.click(within(dialog).getByRole("button", { name: "No, go back" }));
   expect(calls).not.toHaveBeenCalledWith("/api/v1/journal/7/reverse/", expect.anything());

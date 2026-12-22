@@ -172,6 +172,7 @@ def test_the_admin_sets_the_reminders(admin, accountant):
         ("shift_correction", True, 1),
         ("asset_terms", True, 2),
         ("asset_class_rate", True, 2),
+        ("asset_disposal", True, 2),  # round 8: the Director approves asset sales
     }
     changed = client.put(
         "/api/v1/settings/approval-reminders/",

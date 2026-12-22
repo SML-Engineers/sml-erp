@@ -115,7 +115,7 @@ def record(
     amount = _money(amount)
     if not isinstance(receipt_date, date) or receipt_date > timezone.localdate():
         raise SalesError("The receipt date cannot be in the future.")
-    if method not in Method.values:
+    if method not in Method.values or method == Method.CREDIT_NOTE:
         raise SalesError("Choose how the money was received.")
     reference = (reference or "").strip()[:50]
     if method in NEEDS_REFERENCE and not reference:

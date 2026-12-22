@@ -64,6 +64,15 @@ export default function ManualJournalPage() {
           <p className="muted">
             {journalStatus(t, data)} · {data.entry_date} · {t("mj.enteredBy")} {data.created_by}
             {data.reverse_on && ` · ${t("mj.reversesOn", { date: data.reverse_on })}`}
+            {data.reverses && (
+              <>
+                {" · "}
+                {t("mj.reversalOf")}{" "}
+                <Link to={`/journal?q=${encodeURIComponent(data.reverses.number)}`} className="mono">
+                  {data.reverses.number}
+                </Link>
+              </>
+            )}
             {data.recurring && (
               <>
                 {" · "}

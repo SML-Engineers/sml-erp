@@ -13,7 +13,14 @@ from django.utils import timezone
 from apps.accounting import services as chart
 from apps.accounting.models import DetailType
 from apps.assets import services
-from apps.assets.models import AssetClass, AssetClassRate, AssetTerms, DepreciationRun, FixedAsset
+from apps.assets.models import (
+    AssetClass,
+    AssetClassRate,
+    AssetDisposal,
+    AssetTerms,
+    DepreciationRun,
+    FixedAsset,
+)
 from apps.assets.services import AssetError, month_end, month_start
 from apps.core.models import Division, User
 from apps.masters import banking
@@ -209,7 +216,7 @@ def test_a_disposal_posts_the_gain_or_loss(accountant):
             reason="Sold to Lanka Engineering",
         )
     services.post(accountant, services.prepare(accountant, M1))
-    lathe = services.dispose(
+    disposal = services.dispose(
         accountant,
         lathe,
         disposed_on=sold,
@@ -217,6 +224,19 @@ def test_a_disposal_posts_the_gain_or_loss(accountant):
         account=bank,
         reason="Sold to Lanka Engineering",
     )
+    # Round 8, problem 4: nothing is posted until the Director approves the sale.
+    lathe.refresh_from_db()
+    assert lathe.status == "active" and lathe.disposal_entry is None
+    with pytest.raises(AssetError, match="already waiting"):
+        services.dispose(accountant, lathe, disposed_on=sold, reason="again")
+    with pytest.raises(AssetError, match="waits for the Director"):
+        services.prepare(accountant, M2)  # decided before the month it went is worked out
+    with pytest.raises(AssetError, match="Director"):
+        services.decide_disposal(accountant, disposal, "approve")
+    services.decide_disposal(the_director(), disposal, "approve")
+    assert AssetDisposal.objects.get(pk=disposal.pk).status == "approved"
+    lathe.refresh_from_db()
+    assert lathe.status == "disposed"
     assert lines_of(lathe.disposal_entry) == [
         ("1030", None, D("1150000.00"), D("0")),
         ("1520", "WS", D("0"), D("1200000.00")),
@@ -226,6 +246,52 @@ def test_a_disposal_posts_the_gain_or_loss(accountant):
     assert not services.prepare(accountant, M2).lines.exists()  # gone in the month it went
     with pytest.raises(DatabaseError, match="disposed"), transaction.atomic():
         FixedAsset.objects.filter(pk=lathe.pk).update(name="changed")
+    with pytest.raises(DatabaseError, match="never"), transaction.atomic():
+        AssetDisposal.objects.filter(pk=disposal.pk).update(reason="changed")
+
+
+def test_the_director_rejects_a_disposal_and_nothing_is_posted(accountant):
+    rate(accountant)
+    lathe = buy(accountant)
+    services.post(accountant, services.prepare(accountant, M1))
+    disposal = services.dispose(
+        accountant, lathe, disposed_on=M2 + timedelta(days=2), reason="Scrapped, cracked bed"
+    )
+    services.decide_disposal(the_director(), disposal, "reject", "It can be repaired")
+    lathe.refresh_from_db()
+    assert lathe.status == "active" and lathe.disposal_entry is None
+    assert services.prepare(accountant, M2).lines.exists()  # still depreciated
+
+
+def test_an_asset_is_sold_in_a_month_whose_depreciation_is_posted(accountant):
+    """Round 8, problem 2: once a month's depreciation was posted, no asset could be sold
+    until the next month. A sale in that month is now allowed; one dated before a posted
+    month is refused with a message saying which date is possible."""
+    rate(accountant)
+    lathe = buy(accountant)
+    press = buy(accountant, name="Press")
+    services.post(accountant, services.prepare(accountant, M1))
+    services.post(accountant, services.prepare(accountant, M2))
+    with pytest.raises(AssetError, match=f"Date the disposal on or after {M2:%d/%m/%Y}"):
+        services.dispose(accountant, press, disposed_on=M1 + timedelta(days=5), reason="Sold")
+    disposal = services.dispose(
+        accountant, lathe, disposed_on=M2 + timedelta(days=3), reason="Scrapped"
+    )
+    services.decide_disposal(the_director(), disposal, "approve")
+    lathe.refresh_from_db()
+    # Two months charged (12,000 each): the loss is the 1,176,000 left, nothing received.
+    assert lines_of(lathe.disposal_entry) == [
+        ("1520", "WS", D("0"), D("1200000.00")),
+        ("1590", "WS", D("24000.00"), D("0")),
+        ("8020", "WS", D("1176000.00"), D("0")),
+    ]
+    row = next(
+        a
+        for a in as_user(accountant).get("/api/v1/fixed-assets/").json()
+        if a["code"] == lathe.code
+    )
+    assert row["status"] == "disposed"
+    assert row["book_value"] == "0.00"  # round 8: the register agrees with the ledger
 
 
 def test_through_the_api(accountant):

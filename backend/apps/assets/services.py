@@ -19,9 +19,13 @@
 - The month is a draft for the Accountant to check, then posted: Dr depreciation, Cr
   accumulated depreciation, per class and division, dated the last day of the month. Months
   are posted in order and never change.
-- A disposal (sale or scrapping) posts: Dr accumulated depreciation, Dr the bank or cash the
-  money went into, Cr the asset's cost, and the difference as a gain or loss on disposal. The
-  months before it must be posted first; it is not depreciated in the month it goes.
+- A disposal (sale or scrapping) is recorded by the Accountant and approved by the Director
+  (round 8, owner 22 Dec 2026: "asset_disposal"); approval posts: Dr accumulated
+  depreciation, Dr the bank or cash the money went into, Cr the asset's cost, and the
+  difference as a gain or loss on disposal. The months before it must be posted first; it is
+  not depreciated in the month it goes. If that month's depreciation was posted already (it
+  is posted at any time in the month), the sale is still allowed and the gain or loss allows
+  for it (round 8, problem 2); only a month after the disposal must not be posted yet.
 """
 
 import calendar
@@ -47,6 +51,7 @@ from .models import (
     Approval,
     AssetClass,
     AssetClassRate,
+    AssetDisposal,
     AssetTerms,
     DepreciationLine,
     DepreciationRun,
@@ -525,6 +530,13 @@ def prepare(user: User, end: date) -> DepreciationRun:
         .select_related("asset_class")
         .order_by("code")
     )
+    deciding = AssetDisposal.objects.filter(status=Approval.AWAITING, disposed_on__lte=end)
+    if deciding.exists():
+        codes = ", ".join(sorted({d.asset.code for d in deciding.select_related("asset")}))
+        raise AssetError(
+            f"The disposal of {codes} waits for the Director. It is approved or rejected "
+            "before this month is worked out, so the asset is not depreciated after it went."
+        )
     waiting = [a.code for a in assets if terms_on(a, end) is None]
     if waiting:
         raise AssetError(
@@ -627,6 +639,35 @@ def discard(user: User, run: DepreciationRun) -> None:
 # --- Disposal ------------------------------------------------------------------------------
 
 
+def _check_disposal(asset: FixedAsset, disposed_on: date) -> None:
+    """Refuse a disposal the depreciation does not allow (when recorded and when approved)."""
+    if asset.status != FixedAsset.Status.ACTIVE:
+        raise AssetError(f"{asset.code} is disposed of already.")
+    if disposed_on < asset.acquisition_date:
+        raise AssetError("An asset is disposed of after it was bought.")
+    last = DepreciationRun.objects.filter(status=DepreciationRun.Status.POSTED).first()
+    # Round 8, problem 2: the month's depreciation is posted during the month, which used to
+    # stop every sale until the next month. A sale in the last posted month is fine; only a
+    # disposal dated before a posted month is refused, because that month charged
+    # depreciation on an asset already gone.
+    if last is not None and last.month_end > month_end(disposed_on):
+        raise AssetError(
+            f"Depreciation is already posted for {last.month_end:%B %Y}, so the asset was "
+            f"still in the books then. Date the disposal on or after "
+            f"{month_start(last.month_end):%d/%m/%Y}."
+        )
+    before = month_start(disposed_on) - timedelta(days=1)
+    rate = rate_on(asset.asset_class, before)
+    needs_months = (
+        rate is not None and rate.method != Method.NONE and asset.depreciation_from <= before
+    )
+    if needs_months and (last is None or last.month_end < before):
+        raise AssetError(
+            f"Post the depreciation up to {before:%B %Y} first (Monthly depreciation), so the "
+            "gain or loss is worked out on the right book value."
+        )
+
+
 def dispose(
     user: User,
     asset: FixedAsset,
@@ -635,8 +676,9 @@ def dispose(
     proceeds=0,
     account: CompanyAccount | None = None,
     reason: str = "",
-) -> FixedAsset:
-    """Sold or scrapped: the asset leaves the books with the gain or loss on disposal."""
+) -> AssetDisposal:
+    """Sold or scrapped: the Accountant records it and it waits for the Director, who
+    approves it to post it (round 8, problem 4)."""
     _accountant(user)
     reason = (reason or "").strip()
     if not reason:
@@ -646,27 +688,69 @@ def dispose(
     proceeds = _money(proceeds, "amount received")
     if proceeds and (account is None or account.ledger_account_id is None):
         raise AssetError("Choose the bank or cash account the money went into.")
-    with audit_context("fixed_asset_disposed", reason), transaction.atomic():
+    with audit_context("fixed_asset_disposal_recorded", reason), transaction.atomic():
         asset = (
             FixedAsset.objects.select_for_update().select_related("asset_class").get(pk=asset.pk)
         )
-        if asset.status != FixedAsset.Status.ACTIVE:
-            raise AssetError(f"{asset.code} is disposed of already.")
-        if disposed_on < asset.acquisition_date:
-            raise AssetError("An asset is disposed of after it was bought.")
-        last = DepreciationRun.objects.filter(status=DepreciationRun.Status.POSTED).first()
-        if last is not None and last.month_end >= month_start(disposed_on):
-            raise AssetError(
-                f"Depreciation is posted to {last.month_end:%d/%m/%Y}, after this date; the "
-                "disposal is dated after it."
-            )
-        before = month_start(disposed_on) - timedelta(days=1)
-        rate = rate_on(asset.asset_class, before)
-        needs_months = (
-            rate is not None and rate.method != Method.NONE and asset.depreciation_from <= before
+        _check_disposal(asset, disposed_on)
+        if asset.disposals.filter(status=Approval.AWAITING).exists():
+            raise AssetError(f"A disposal of {asset.code} is already waiting for the Director.")
+        made = AssetDisposal.objects.create(
+            asset=asset,
+            disposed_on=disposed_on,
+            proceeds=proceeds,
+            account=account if proceeds else None,
+            reason=reason[:2000],
+            created_by=user,
         )
-        if needs_months and (last is None or last.month_end < before):
-            raise AssetError(f"Post the depreciation up to {before:%B %Y} first.")
+        try:
+            approvals.submit(
+                user,
+                "asset_disposal",
+                made.pk,
+                created_by=user,
+                amount=proceeds,
+                division=asset.division,
+                title=f"Disposal of {asset.code} {asset.name}: {reason}"[:200],
+                link="/fixed-assets",
+                comment=reason[:500],
+            )
+        except ApprovalError as error:
+            raise AssetError(str(error)) from None
+        return made
+
+
+def decide_disposal(
+    user: User, disposal: AssetDisposal, action: str, reason: str = ""
+) -> AssetDisposal:
+    """The Director approves (which posts the disposal) or rejects it."""
+    with audit_context("fixed_asset_disposal_decided", reason), transaction.atomic():
+        disposal = AssetDisposal.objects.select_for_update().get(pk=disposal.pk)
+        if disposal.status != Approval.AWAITING:
+            raise AssetError("This disposal is not waiting for approval.")
+        status = _decide(user, "asset_disposal", disposal.pk, action, reason)
+        if status == Approval.APPROVED:
+            _post_disposal(user, disposal)
+        if status:
+            disposal.status = status
+            disposal.decided_at = timezone.now()
+            disposal.save(update_fields=["status", "decided_at"])
+        return disposal
+
+
+def _post_disposal(user: User, disposal: AssetDisposal) -> FixedAsset:
+    """The asset leaves the books with the gain or loss on disposal."""
+    asset = (
+        FixedAsset.objects.select_for_update()
+        .select_related("asset_class")
+        .get(pk=disposal.asset_id)
+    )
+    _check_disposal(asset, disposal.disposed_on)
+    proceeds, reason, disposed_on = disposal.proceeds, disposal.reason, disposal.disposed_on
+    account = disposal.account
+    if proceeds and (account is None or account.ledger_account_id is None):
+        raise AssetError("The bank or cash account the money went into has no ledger account.")
+    with audit_context("fixed_asset_disposed", reason):
         c = asset.asset_class
         charged = accumulated(asset)
         left = asset.cost - charged

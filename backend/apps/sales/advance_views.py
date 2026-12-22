@@ -63,6 +63,14 @@ def _row(a: CustomerAdvance, people=None) -> dict:
     return row
 
 
+def _from_note(a: CustomerAdvance) -> dict | None:
+    try:
+        note = a.credit_note
+    except CustomerAdvance.credit_note.RelatedObjectDoesNotExist:
+        return None
+    return {"id": note.pk, "number": note.number, "invoice": note.invoice.number}
+
+
 def _detail(a: CustomerAdvance, user) -> dict:
     body = _row(a, approvals.people_for(advances.DOC, [a.pk]))
     can_set_off = (
@@ -71,7 +79,11 @@ def _detail(a: CustomerAdvance, user) -> dict:
         and receipts.can_set_off(user)
     )
     body |= {
-        "account": {"id": a.account_id, "code": a.account.code, "name": a.account.name},
+        # None for an advance kept from a credit note on a paid invoice (round 8).
+        "account": None
+        if a.account_id is None
+        else {"id": a.account_id, "code": a.account.code, "name": a.account.name},
+        "credit_note": _from_note(a),
         "reference": a.reference,
         "exchange_rate": str(a.exchange_rate),
         "rate_date": a.rate_date,

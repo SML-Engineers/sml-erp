@@ -239,12 +239,13 @@ def approve(user: User, adjustment: StockAdjustment, comment: str = "") -> Stock
         return adjustment
 
 
-def _post(user: User, adjustment: StockAdjustment) -> None:
-    _check_stock(adjustment)
-    store = adjustment.store
-    division = store.division
-    lines = list(adjustment.lines.select_related("item__inventory_account").order_by("line_no"))
+def values(lines) -> list[Decimal | None]:
+    """Each line's value at today's average cost, as approval would post it: stock leaving
+    at the average cost (the last of an item takes exactly the value left), stock found at
+    the average cost or the cost typed. None where an item found has no cost yet. Shown to
+    the Director before approving (round 8, problem 5), and used when posting."""
     taken: dict[int, tuple[Decimal, Decimal]] = {}
+    found: list[Decimal | None] = []
     for line in lines:
         item = line.item
         if line.quantity < 0:
@@ -256,15 +257,25 @@ def _post(user: User, adjustment: StockAdjustment) -> None:
             else:
                 worth = (out * cost_of(item)).quantize(CENT, ROUND_HALF_UP)
             taken[item.pk] = (so_far[0] + out, so_far[1] + worth)
-            line.value = -worth
+            found.append(-worth)
         else:
             cost = cost_of(item) or line.unit_cost
-            if not cost:
-                raise StockError(
-                    f"Line {line.line_no}: {item.code} has no cost in the stores; type the cost "
-                    "of the stock found."
-                )
-            line.value = (line.quantity * cost).quantize(CENT, ROUND_HALF_UP)
+            found.append((line.quantity * cost).quantize(CENT, ROUND_HALF_UP) if cost else None)
+    return found
+
+
+def _post(user: User, adjustment: StockAdjustment) -> None:
+    _check_stock(adjustment)
+    store = adjustment.store
+    division = store.division
+    lines = list(adjustment.lines.select_related("item__inventory_account").order_by("line_no"))
+    for line, value in zip(lines, values(lines), strict=True):
+        if value is None:
+            raise StockError(
+                f"Line {line.line_no}: {line.item.code} has no cost in the stores; type the cost "
+                "of the stock found."
+            )
+        line.value = value
         line.save(update_fields=["value"])
     other = system_account("stock_adjustment", "Stock adjustments and write-offs")
     journal_lines = []

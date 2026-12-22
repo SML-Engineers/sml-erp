@@ -87,7 +87,16 @@ export default function AdvancePage() {
             </dd>
             <dt>{t("advances.method")}</dt>
             <dd>
-              {t(`advances.methods.${a.method}`)} {a.reference} → {a.account.code} {a.account.name}
+              {a.credit_note ? (
+                <>
+                  {t("advances.fromCreditNote", { invoice: a.credit_note.invoice })}{" "}
+                  <Link to={`/credit-notes/${a.credit_note.id}`}>{a.credit_note.number}</Link>
+                </>
+              ) : (
+                <>
+                  {t(`advances.methods.${a.method}`)} {a.reference} → {a.account?.code} {a.account?.name}
+                </>
+              )}
             </dd>
             {a.journal_entry && (
               <>

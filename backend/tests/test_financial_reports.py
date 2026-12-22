@@ -152,6 +152,9 @@ def test_the_balance_sheet_balances_with_the_profit_in_equity(books):
     assert got["assets"][1] == got["liabilities"][1] + got["equity"][1]
     last = {r.label: r.compare for r in sections[0].rows}
     assert last["1010 Cash on hand"] == D("1000000.00")
+    # Round 8: a liability with nothing at the end of last month showed "-0.00".
+    nil = [r for r in sections[1].rows if r.compare == 0]
+    assert nil and all(f"{r.compare:.2f}" == "0.00" for r in nil)
 
 
 def test_a_division_s_balance_sheet_shows_what_the_company_funds(books):

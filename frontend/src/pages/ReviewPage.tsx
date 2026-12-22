@@ -21,6 +21,7 @@ import {
   type VoucherSummary,
 } from "../api/vouchers";
 import { formatDecimal } from "../lib/decimal";
+import WaitingList from "../components/WaitingList";
 import { useConfirm } from "../components/ConfirmDialog";
 
 interface Waiting extends VoucherSummary {
@@ -89,6 +90,7 @@ export default function ReviewPage() {
     <main className="page">
       <h1>{t("voucherReview.title")}</h1>
       <p className="muted">{t("voucherReview.help")}</p>
+      <WaitingList exclude="voucher" title={t("waiting.otherTitle")} />
       <div className="review-layout">
         <section className="panel" aria-label={t("voucherReview.queue")}>
           <h2>{t("voucherReview.queue")}</h2>

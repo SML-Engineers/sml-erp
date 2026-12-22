@@ -370,10 +370,20 @@ function AdjustmentCard({ doc }: { doc: StockAdjustmentDoc }) {
           </>
         )}
       </p>
+      {doc.status !== "posted" && doc.status !== "rejected" && (
+        // Round 8: the Director sees the value before approving, not only after.
+        <p>
+          <strong>
+            {doc.value_now != null ? t("sw.valueNow", { amount: formatDecimal(doc.value_now) }) : t("sw.valueUnknown")}
+          </strong>
+        </p>
+      )}
       <ul className="plain-list">
         {doc.lines.map((x, i) => (
           <li key={i}>
             {x.item.code} · {t("sw.lot")} {x.lot_no} · {formatQuantity(x.quantity)} {x.item.unit}
+            {doc.status !== "posted" && x.value_now != null && ` · LKR ${formatDecimal(x.value_now)}`}
+            {doc.status === "posted" && ` · LKR ${formatDecimal(x.value)}`}
             {x.notes && <span className="muted"> · {x.notes}</span>}
           </li>
         ))}

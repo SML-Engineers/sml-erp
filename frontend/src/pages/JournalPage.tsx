@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 
@@ -117,6 +117,9 @@ export default function JournalPage({ me }: { me: CurrentUser }) {
 
 function EntryPanel({ id, canReverse }: { id: number; canReverse: boolean }) {
   const { t } = useTranslation();
+  // Round 8: the details open under the whole list, off the screen, so clicking a number
+  // looked like it did nothing. Bring them into view once they have loaded.
+  const panel = useRef<HTMLElement>(null);
   const sure = useSure();
   const queryClient = useQueryClient();
   const entry = useQuery({ queryKey: [...journalKey, "entry", id], queryFn: () => getJournal(id) });
@@ -125,12 +128,17 @@ function EntryPanel({ id, canReverse }: { id: number; canReverse: boolean }) {
     mutationFn: () => reverseJournal(id, reason),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: journalKey }),
   });
+  const loaded = Boolean(entry.data);
+  useEffect(() => {
+    if (loaded) panel.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [loaded]);
   if (!entry.data) return <ErrorLine error={entry.error} />;
   const e = entry.data;
   const title = `${e.number} · ${e.entry_date}`;
+  const asked = reverse.data?.manual_journal ?? e.reversal_request ?? null;
 
   return (
-    <section className="panel" aria-label={title}>
+    <section className="panel" aria-label={title} ref={panel}>
       <h2>{title}</h2>
       <p>{e.narration}</p>
       <p className="muted">
@@ -178,7 +186,16 @@ function EntryPanel({ id, canReverse }: { id: number; canReverse: boolean }) {
         </table>
       </div>
       {e.reversed_by && <p className="notice">{t("journal.reversedBy", { number: e.reversed_by.number })}</p>}
-      {canReverse && !e.reversed_by && !e.reversal_of && (
+      {asked && !e.reversed_by && (
+        <p className="notice" role="status">
+          {t("journal.reversalWaiting")}{" "}
+          <Link to={`/journals/manual/${asked.id}`}>{asked.number}</Link>
+        </p>
+      )}
+      {canReverse && !e.reversed_by && !e.reversal_of && !asked && e.reverse_refused && (
+        <p className="muted">{e.reverse_refused}</p>
+      )}
+      {canReverse && !e.reversed_by && !e.reversal_of && !asked && !e.reverse_refused && (
         <form
           className="inline-form"
           aria-label={t("journal.reverse")}

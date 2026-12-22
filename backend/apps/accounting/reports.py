@@ -209,7 +209,9 @@ def balance_sheet(
             continue
         sign = 1 if section == ASSETS else -1
         label = f"{ref.number} {ref.name}".strip()
-        sections[section].rows.append(SheetRow(label, sign * a, sign * b, ref))
+        # "+ ZERO" drops the minus of a nil credit balance: -1 × 0 is Decimal("-0"), which
+        # showed as "-0.00" (round 8).
+        sections[section].rows.append(SheetRow(label, sign * a + ZERO, sign * b + ZERO, ref))
     if profit_now or profit_then:
         sections[EQUITY].rows.append(SheetRow(PROFIT_LABEL, profit_now, profit_then, kind="profit"))
     if division is not None:

@@ -37,12 +37,14 @@ export interface StockAdjustmentDoc {
   reason: string;
   count: { id: number; number: string } | null;
   total_value: string;
+  /** Until posted, the value approval would post now (round 8); null while a line has no cost. */
+  value_now?: string | null;
   journal_entry: string | null;
   created_by: string;
   can_edit: boolean;
   can_submit: boolean;
   can_approve: boolean;
-  lines: { item: ItemRef; lot_no: string; quantity: string; unit_cost: string | null; value: string; notes: string }[];
+  lines: { item: ItemRef; lot_no: string; quantity: string; unit_cost: string | null; value: string; value_now?: string | null; notes: string }[];
 }
 
 export interface StockCountDoc {

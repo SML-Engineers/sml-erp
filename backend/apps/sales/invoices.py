@@ -129,7 +129,19 @@ def sales_accounts() -> list[SalesAccount]:
     )
 
 
-def set_sales_account(user: User, division: Division, account: Account, tooling: Account):
+_KEEP = object()
+
+
+def set_sales_account(
+    user: User,
+    division: Division,
+    account: Account,
+    tooling: Account,
+    tax_code=_KEEP,
+    tooling_tax_code=_KEEP,
+):
+    """The division's income accounts and (round 8) the tax codes its new quotation lines
+    start with. A tax code left out is kept as it was; None clears it."""
     if not effective_access(user).has("accounting", "manage"):
         raise SalesError("Only the Accountant sets the sales accounts.")
     for chosen in (account, tooling):
@@ -137,11 +149,33 @@ def set_sales_account(user: User, division: Division, account: Account, tooling:
             raise SalesError(f"{chosen.name} is not an income account.")
         if not chosen.is_active or chosen.merged_into_id:
             raise SalesError(f"{chosen.name} is inactive or merged.")
+    defaults = {"account": account, "tooling_account": tooling}
+    for field, code in (("tax_code", tax_code), ("tooling_tax_code", tooling_tax_code)):
+        if code is _KEEP:
+            continue
+        if code is not None:
+            if not code.is_active:
+                raise SalesError(f"Tax code {code.code} is inactive.")
+            if code.use == "purchases":
+                raise SalesError(f"Tax code {code.code} is for purchases, not sales.")
+        defaults[field] = code
     with audit_context("sales_account_set"), transaction.atomic():
-        row, _ = SalesAccount.objects.update_or_create(
-            division=division, defaults={"account": account, "tooling_account": tooling}
-        )
+        row, _ = SalesAccount.objects.update_or_create(division=division, defaults=defaults)
         return row
+
+
+def default_tax_codes() -> list[dict]:
+    """Per division, the tax codes a new quotation line starts with (round 8)."""
+    return [
+        {
+            "division": row.division.code,
+            "tax_code": row.tax_code.code if row.tax_code_id else None,
+            "tooling_tax_code": row.tooling_tax_code.code if row.tooling_tax_code_id else None,
+        }
+        for row in SalesAccount.objects.select_related(
+            "division", "tax_code", "tooling_tax_code"
+        ).order_by("division__code")
+    ]
 
 
 # --- Figures ---------------------------------------------------------------------------------

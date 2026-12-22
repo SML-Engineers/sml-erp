@@ -40,7 +40,9 @@ export function advanceStatus(t: TFunction, a: Pick<AdvanceRow, "status" | "crea
 }
 
 export interface AdvanceDetail extends AdvanceRow {
-  account: { id: number; code: string; name: string };
+  /** null for an advance kept from a credit note on a paid invoice (round 8). */
+  account: { id: number; code: string; name: string } | null;
+  credit_note?: { id: number; number: string; invoice: string } | null;
   reference: string;
   exchange_rate: string;
   rate_date: string | null;

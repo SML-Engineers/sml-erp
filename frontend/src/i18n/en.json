@@ -347,8 +347,9 @@
     "settings": "Settings",
     "accounts": "Accounts",
     "vouchers": "Vouchers",
-    "waiting": "Waiting for my approval",
+    "waiting": "Vouchers waiting for my approval",
     "approveVouchers": "Approve vouchers",
+    "allWaiting": "Everything waiting for my approval",
     "sales": "Sales",
     "purchasing": "Purchasing and stores",
     "people": "People and payroll",
@@ -800,7 +801,7 @@
   },
   "journal": {
     "title": "Journal",
-    "help": "Every posted entry, newest first. A posted entry never changes: a mistake is corrected by reversing it, which posts the mirror entry.",
+    "help": "Every posted entry, newest first. A posted entry never changes. A manual journal is corrected by reversing it, with the Director's approval; an entry made by a document (an invoice, a payment…) is corrected on that document.",
     "filter": "Filter the journal",
     "from": "From",
     "to": "To",
@@ -823,7 +824,8 @@
     "credit": "Credit",
     "total": "Total",
     "reverse": "Reverse entry",
-    "reverseHelp": "Posts the mirror entry, dated like this one if its month is open, otherwise today. This entry stays as it is.",
+    "reverseHelp": "Makes a journal with the opposite amounts and sends it to the Director. Once approved, it is posted, dated like this one if its month is open, otherwise today. This entry stays as it is.",
+    "reversalWaiting": "The reversal is waiting for the Director as journal",
     "openDocument": "Open the document",
     "sources": {
       "manual": "Entered by hand",
@@ -1931,8 +1933,10 @@
       "cheque": "Cheque",
       "cash": "Cash",
       "card": "Card",
-      "qr": "QR (LankaQR)"
+      "qr": "QR (LankaQR)",
+      "credit": "Credit note on a paid invoice"
     },
+    "fromCreditNote": "Already paid on invoice {{invoice}}, kept as an advance by credit note",
     "account": "Into account",
     "amountIn": "Amount {{currency}}",
     "receiptDate": "Date received",
@@ -2215,9 +2219,16 @@
     "tooling": "Tooling",
     "goodsOf": "Goods and services account, {{code}}",
     "toolingOf": "Tooling account, {{code}}",
-    "save": "Save"
+    "save": "Save",
+    "taxCode": "New lines' tax code",
+    "toolingTaxCode": "Tooling lines' tax code",
+    "taxCodeOf": "Tax code new quotation lines start with, {{code}}",
+    "toolingTaxCodeOf": "Tax code new tooling lines start with, {{code}}",
+    "noDefault": "None (Sales picks)",
+    "taxHelp": "A new quotation line of the division starts with its tax code, which Sales can still change on the line. Goods SML makes take VAT-SSCL-M (SSCL at the manufactured-goods rate)."
   },
   "cn": {
+    "keptAsAdvance": "The invoice was already paid, so {{amount}} of this credit note stays with the customer as an advance for their next invoice:",
     "title": "Credit notes",
     "help": "Corrections of issued tax invoices: goods returned, a price corrected or another reason. Made from the invoice by Sales or the Accountant; approved by the Director, or by a person the Admin has given the right to approve credit notes (confirmed by the Director). Approval numbers the note and posts the reverse of the invoice. A credit note never credits more than was invoiced.",
     "new": "Make a credit note",
@@ -2973,6 +2984,7 @@
     "reject": "Reject (needs a reason)",
     "reverseNextMonth": "Accrual: reverse it automatically on the first day of the next month",
     "reversesOn": "reversed automatically on {{date}}",
+    "reversalOf": "reverses entry",
     "fromRecurring": "made by the recurring journal"
   },
   "rj": {
@@ -3048,7 +3060,7 @@
     },
     "divisionNote": "A division's balance sheet shows only the lines that carry the division. Bank, loans and share capital belong to the company, so the difference is shown as funded at company level.",
     "profit": "Profit (loss)",
-    "plNote": "Income is shown positive and costs negative, so the total is the profit. Comparisons with last year and the budget come with the budgets task.",
+    "plNote": "Income is shown positive and costs negative, so the total is the profit.",
     "allAccounts": "Every account that moved",
     "withSub": "Include sub-accounts",
     "entry": "Entry",
@@ -3521,6 +3533,8 @@
     "makeVoucher": "Make the Petty Cash voucher"
   },
   "sw": {
+    "valueNow": "Value at today's average cost: LKR {{amount}} (a minus is stock written off)",
+    "valueUnknown": "Value: an item found has no cost yet; type the cost per unit on its line.",
     "title": "Stores work",
     "help": "Material issued to a division or section and returned, at the weighted average cost; adjustments and write-offs, which the Director approves before anything moves; and stock counts, whose differences go to the Director.",
     "tabs": {
@@ -3627,6 +3641,11 @@
     "into": "Received into",
     "reason": "Reason",
     "disposeButton": "Record the disposal",
+    "disposeHelp": "The disposal goes to the Director. Once approved, the asset leaves the books with its gain or loss.",
+    "disposalWaiting": "Sale or scrapping waiting for the Director",
+    "disposalWaitingDetail": "Disposal dated {{date}}, amount received {{amount}}, recorded by {{by}}: waiting for the Director. Nothing is posted until it is approved.",
+    "waitingDisposals": "Sales and scrapping waiting",
+    "gainOrLoss": "Gain or loss",
     "nextMonth": "Next month to depreciate",
     "prepare": "Work out {{month}}",
     "nothingYet": "No assets to depreciate yet.",
@@ -3670,7 +3689,7 @@
     "changeTerms": "Change depreciation terms",
     "termsNow": "Now",
     "sendTerms": "Send to the Director",
-    "approvalsHelp": "The Director approves each asset's depreciation method, rate and useful life, and any change to a class's defaults. For straight line the rate is 100 ÷ the useful life.",
+    "approvalsHelp": "The Director approves each sale or scrapping of an asset, each asset's depreciation method, rate and useful life, and any change to a class's defaults. For straight line the rate is 100 ÷ the useful life.",
     "withoutTerms": "Assets without terms",
     "withoutTermsCount_one": "{{count}} asset registered earlier has no depreciation terms yet.",
     "withoutTermsCount_other": "{{count}} assets registered earlier have no depreciation terms yet.",
@@ -5772,7 +5791,19 @@
   },
   "waiting": {
     "title": "Waiting for your approval",
-    "open": "Open to approve"
+    "open": "Open to approve",
+    "allTitle": "Everything waiting for my approval",
+    "allHelp": "Every document waiting at your level, oldest first: vouchers, journals, asset sales and terms, budgets, stock adjustments, credit notes and the rest. Open one to approve, return or reject it on its own page.",
+    "listTitle": "Waiting for you",
+    "otherTitle": "Also waiting for you",
+    "nothing": "Nothing is waiting for you.",
+    "kind": "Kind",
+    "document": "Document",
+    "amount": "Amount",
+    "by": "From",
+    "since": "Waiting since",
+    "access_one": "{{count}} access request to confirm",
+    "access_other": "{{count}} access requests to confirm"
   },
   "sup": {
     "title": "My sections",
@@ -6108,7 +6139,7 @@
     "reopenMonth": "Reopen {{month}}? Entries can then be posted in it again.",
     "closeYear": "Close the year {{label}}? The profit or loss moves to retained earnings.",
     "reopenYear": "Reopen the year {{label}}?",
-    "reverseEntry": "Reverse entry {{doc}}? A new entry with the opposite amounts is posted.",
+    "reverseEntry": "Ask to reverse entry {{doc}}? A journal with the opposite amounts goes to the Director, and is posted once approved.",
     "removePetty": "Remove petty cash entry {{doc}} ({{paidTo}}, {{amount}})?",
     "deleteStatement": "Delete the {{account}} statement for {{from}} to {{to}}, with its lines?",
     "submitPayroll": "Send the {{division}} payroll for {{month}} (employees: {{count}}, net pay {{amount}}) to the Director?",
@@ -6182,7 +6213,9 @@
     "rejectClassRates": "Reject the new default rates of asset class {{code}}?",
     "postDepreciation": "Post the depreciation for the month ending {{month}}?",
     "discardDepreciation": "Discard the depreciation worked out for the month ending {{month}}?",
-    "disposeAsset": "Record the disposal of asset {{code}} ({{name}})?",
+    "disposeAsset": "Record the disposal of asset {{code}} ({{name}}) and send it to the Director?",
+    "approveDisposal": "Approve the disposal of {{code}}? It is posted with its gain or loss, and the asset leaves the register.",
+    "rejectDisposal": "Reject the disposal of {{code}}? The asset stays in use.",
     "closeBankAccount": "Close the bank account {{name}}?",
     "reopenBankAccount": "Reopen the bank account {{name}}?",
     "closeChequeBook": "Close the cheque book {{first}}–{{last}}?",

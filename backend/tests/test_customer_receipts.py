@@ -691,3 +691,73 @@ def test_advances_say_who_they_wait_for_and_who_decided(two, cashier, accountant
         "action": "approve",
         "by": accountant.full_name,
     }
+
+
+# --- A credit note on an invoice already paid (round 8, owner 22 Dec 2026) ---------------------
+
+
+def test_a_credit_note_on_a_paid_invoice_stays_as_the_customers_advance(
+    two, cashier, accountant, bank, executive, director
+):
+    """Round 8, problem 6: the paid invoice showed Open -2,419.00 and the customer's balance
+    said we owed them. The credited money now stays with the customer as an advance on
+    account, set off against their next invoice."""
+    from apps.sales import credit_notes
+
+    one, other = two
+    receipts.approve(accountant, pay(cashier, bank, (one, str(one.total_amount))))
+    assert receipts.open_amount(one) == 0
+    note = credit_notes.create(
+        executive,
+        one,
+        lines=[credit_notes.LineInput(one.lines.get(), "2000.00", "0")],
+        kind="price",
+        reason="Agreed discount",
+    )
+    note = credit_notes.approve(director, credit_notes.submit(executive, note))
+    assert note.to_advance == note.total_amount
+    assert note.total_lkr == 0  # nothing taken off the receivable: the invoice was paid
+    figures = receipts.settlement([one])[one.pk]
+    assert figures["open"] == 0 and figures["credited"] == note.total_amount
+    assert receipts.paid_state(figures) == "paid"
+
+    advance = note.advance
+    assert advance.method == "credit" and advance.account is None
+    assert advance.status == "approved" and advance.amount == note.total_amount
+    assert advance.customer == one.customer and advance.reference == note.number
+    entry = lines(note.journal_entry)
+    receivable = [x for x in entry if x[0] == "1100"]
+    assert receivable == []
+    kept = [x for x in entry if x[0] == Account.objects.get(system_role="customer_advances").number]
+    assert kept == [(kept[0][0], 0, note.total_amount, "WS", None)]
+    assert sum(x[1] for x in entry) == sum(x[2] for x in entry)
+
+    # The advance is set off against the customer's next invoice.
+    open_before = receipts.open_amount(other)
+    receipts.set_off(accountant, advance, other, str(note.total_amount))
+    assert receipts.open_amount(other) == open_before - note.total_amount
+    detail = as_user(accountant).get(f"/api/v1/advances/{advance.pk}/").json()
+    assert detail["account"] is None
+    assert detail["credit_note"]["number"] == note.number
+
+
+def test_a_credit_note_on_a_partly_paid_invoice_keeps_only_the_excess(
+    two, cashier, accountant, bank, executive, director
+):
+    from apps.sales import credit_notes
+
+    one, _ = two
+    paid = one.total_amount - D("1000.00")
+    receipts.approve(accountant, pay(cashier, bank, (one, str(paid))))
+    note = credit_notes.create(
+        executive,
+        one,
+        lines=[credit_notes.LineInput(one.lines.get(), "2000.00", "0")],
+        kind="price",
+        reason="Agreed discount",
+    )
+    note = credit_notes.approve(director, credit_notes.submit(executive, note))
+    assert note.to_advance == note.total_amount - D("1000.00")
+    assert note.total_lkr == D("1000.00")
+    assert receipts.open_amount(one) == 0
+    assert note.advance.amount == note.to_advance

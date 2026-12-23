@@ -147,21 +147,24 @@ def read_receivables(content: bytes) -> dict:
     rows = _rows(content, "A/R aging")
     at, names = _header(rows, {"type", "num", "open balance"}, "A/R aging")
     type_col, open_col = names["type"], names["open balance"]
+    name_col = names.get("name")
     per: OrderedDict[str, Decimal] = OrderedDict()
     current = None
     lines = 0
     for n, row in enumerate(rows[at + 1 :], start=at + 2):
-        cells = list(row) + [None] * (open_col + 1)
+        cells = list(row) + [None] * (max(open_col, name_col or 0) + 1)
         kind = _text(cells[type_col])
         first = next((_text(c) for c in cells[:type_col] if _text(c)), "")
         if kind:
+            if name_col is not None:  # grouped by age band: the customer is on each line
+                current = _text(cells[name_col]) or None
             if current is None:
-                raise MigrationError(f"A/R aging row {n} comes before any customer name.")
-            per[current] += _money(cells[open_col], f"A/R aging row {n}: ")
+                raise MigrationError(f"A/R aging row {n} has no customer name.")
+            per[current] = per.get(current, ZERO) + _money(cells[open_col], f"A/R aging row {n}: ")
             lines += 1
         elif first.upper() == "TOTAL" or first.startswith("Total "):
             continue
-        elif first:
+        elif first and name_col is None:
             current = first
             per.setdefault(current, ZERO)
     return {"customers": per, "lines": lines}
@@ -195,7 +198,7 @@ def read_items(content: bytes) -> dict:
         kind = _text(cells[names["type"]]).lower()
         if "stock" not in kind and "inventory" not in kind:
             continue
-        if "non-stock" in kind:
+        if "non-stock" in kind or "non-inventory" in kind:
             continue
         qty = _money(cells[names["quantity on hand"]], f"Item list row {n}: ")
         cost = _money(cells[names["cost"]], f"Item list row {n}: ")
@@ -254,6 +257,11 @@ def _party(name: str, index: dict):
     return None
 
 
+def _listed(names: list[str]) -> str:
+    text = "; ".join(names)
+    return text if text.endswith(".") else text + "."
+
+
 def _system(role: str, name: str) -> Account:
     found = Account.objects.filter(system_role=role, is_active=True).first()
     if found is None:
@@ -309,13 +317,19 @@ def check(
     if missing:
         errors.append(
             "These QuickBooks accounts are not in the chart of accounts (add them, or import the "
-            "chart first): " + "; ".join(missing) + "."
+            "chart first): " + _listed(missing)
         )
 
     receivable = sum((v for _, a, v in matched if a.account_type == "accounts_receivable"), ZERO)
     payable = -sum((v for _, a, v in matched if a.account_type == "accounts_payable"), ZERO)
-    stock_ids = set(Item.objects.values_list("inventory_account_id", flat=True))
+    # Stock accounts: those the items use, and any with the detail type Inventory (QuickBooks'
+    # own "Inventory Asset"). The opening stock count posts the stock, so these go against
+    # Opening balance equity rather than being posted twice.
+    stock_ids = set(Item.objects.values_list("inventory_account_id", flat=True)) | set(
+        Account.objects.filter(detail_type__name__iexact="inventory").values_list("pk", flat=True)
+    )
     stock = sum((v for _, a, v in matched if a.pk in stock_ids), ZERO)
+    warnings += _left_to_clear(matched, stock_ids)
 
     customers: list[tuple[object, Decimal]] = []
     if receivable or receivables:
@@ -331,6 +345,7 @@ def check(
                     f"The open invoices add up to {ar_total:,.2f} but debtors in the trial "
                     f"balance are {receivable:,.2f} (out by {abs(ar_total - receivable):,.2f})."
                 )
+            errors += _over_credited("receivables", receivables, warnings)
             index = _by_name(Customer)
             unknown = []
             for name, amount in ar["customers"].items():
@@ -344,7 +359,7 @@ def check(
             if unknown:
                 errors.append(
                     "These customers are not in the customer list (add them first, with the "
-                    "same name): " + "; ".join(unknown) + "."
+                    "same name): " + _listed(unknown)
                 )
     suppliers: list[tuple[object, Decimal]] = []
     if payable or payables:
@@ -358,6 +373,7 @@ def check(
                     f"The open bills add up to {ap_total:,.2f} but creditors in the trial "
                     f"balance are {payable:,.2f} (out by {abs(ap_total - payable):,.2f})."
                 )
+            errors += _over_credited("payables", payables, warnings)
             index = _by_name(Supplier)
             unknown = []
             for name, amount in ap["suppliers"].items():
@@ -371,7 +387,7 @@ def check(
             if unknown:
                 errors.append(
                     "These suppliers are not in the supplier list (add them first, with the "
-                    "same name): " + "; ".join(unknown) + "."
+                    "same name): " + _listed(unknown)
                 )
     item_value = None
     if items is not None:
@@ -399,6 +415,82 @@ def check(
     }
     lines = [] if errors else _lines(matched, customers, suppliers, stock_ids)
     return {"report": report, "lines": lines, "as_at": tb["as_at"]}
+
+
+def _left_to_clear(matched, stock_ids) -> list[str]:
+    """Balances the QuickBooks clean-up should have cleared. They are not wrong in themselves,
+    so they are warnings, shown to the Director with the opening balances."""
+    out = []
+    for label, account, amount in matched:
+        if not amount:
+            continue
+        role, name = account.system_role, label.lower()
+        if role == "undeposited_funds":
+            out.append(
+                f"{label} stands at {amount:,.2f}. Check that this is only cheques and cash "
+                "still in hand at the date, not customer payments that were banked but never "
+                "deposited in QuickBooks."
+            )
+        elif role == "opening_balance_equity":
+            out.append(
+                f"{label} in QuickBooks stands at {-amount:,.2f}. It is normally nil once "
+                "QuickBooks is cleaned up; move it to the right accounts in QuickBooks first."
+            )
+        elif "uncategori" in name or "uncategori" in account.name.lower():
+            out.append(
+                f"{label} stands at {abs(amount):,.2f}. Move it to the right accounts in "
+                "QuickBooks first."
+            )
+        elif (
+            account.pk not in stock_ids
+            and section_of(account.account_type) != PROFIT_AND_LOSS
+            and ("inventor" in name or "stock" in name)
+        ):
+            out.append(
+                f"{label} ({amount:,.2f}) is posted to {account.name}, which is not a stock "
+                "account, and the opening stock count will post the stock again. Give that "
+                "account the detail type Inventory, or match it to a stock account."
+            )
+    return out
+
+
+def _over_credited(kind: str, content: bytes, warnings: list[str]) -> list[str]:
+    """Each customer or supplier's open documents, as part 2 will bring them over: a party
+    whose payments and credits are more than its open documents could never be brought over
+    after the opening balances are posted, so it is refused now. Unapplied payments that fit
+    are a warning."""
+    try:
+        items = (
+            read_receivable_items(content) if kind == "receivables" else read_payable_items(content)
+        )
+    except MigrationError as error:
+        return [str(error)]
+    by_party: OrderedDict[str, list[dict]] = OrderedDict()
+    for i in items:
+        by_party.setdefault(i["party"] or "", []).append(i)
+    errors, count, total = [], 0, ZERO
+    for name, rows in by_party.items():
+        _, left, applied = _apply_credits(rows)
+        if left:
+            what = "open invoices" if kind == "receivables" else "open bills"
+            errors.append(
+                f"{name}: payments and credits of {left:,.2f} are more than the {what}. Apply "
+                "or refund them in QuickBooks first, or its documents could not be brought over."
+            )
+        count += applied
+        total += sum((-i["amount"] for i in rows if i["amount"] < 0), ZERO)
+    if count:
+        who = (
+            "customer payments and credit notes"
+            if kind == "receivables"
+            else ("supplier payments and credits")
+        )
+        warnings.append(
+            f"{count} {who} ({total:,.2f}) are not applied to "
+            f"{'invoices' if kind == 'receivables' else 'bills'} in QuickBooks; they will be "
+            "taken off the oldest ones. Apply them in QuickBooks first so the ageing is right."
+        )
+    return errors
 
 
 def _lines(matched, customers, suppliers, stock_ids) -> list[dict]:
@@ -608,20 +700,23 @@ def _day(value, where: str) -> date | None:
 def read_receivable_items(content: bytes) -> list[dict]:
     rows = _rows(content, "A/R aging")
     at, names = _header(rows, {"type", "date", "num", "open balance"}, "A/R aging")
-    cols = {k: names.get(k) for k in ("type", "date", "num", "due date", "class", "open balance")}
+    wanted = ("type", "date", "num", "name", "due date", "class", "open balance")
+    cols = {k: names.get(k) for k in wanted}
     items, current = [], None
     for n, row in enumerate(rows[at + 1 :], start=at + 2):
         cells = list(row) + [None] * (max(v for v in cols.values() if v is not None) + 1)
         kind = _text(cells[cols["type"]])
         first = next((_text(c) for c in cells[: cols["type"]] if _text(c)), "")
         if not kind:
+            if cols["name"] is not None:
+                continue  # an age band heading or total
             if first and first.upper() != "TOTAL" and not first.startswith("Total "):
                 current = first
             continue
         where = f"A/R aging row {n}"
         items.append(
             {
-                "party": current,
+                "party": _text(cells[cols["name"]]) if cols["name"] is not None else current,
                 "type": kind,
                 "date": _day(cells[cols["date"]], where),
                 "num": _text(cells[cols["num"]]),
@@ -694,6 +789,16 @@ def _posted_balances(kind: str) -> dict[int, Decimal]:
     return out
 
 
+def _division(name: str, divisions: dict):
+    """A QuickBooks class to a division: its code or name, or the one division whose name
+    contains it ("Injection Moulding" for "Plastic Injection Moulding")."""
+    key = _text(name).lower()
+    if key in divisions:
+        return divisions[key]
+    found = {d.pk: d for n, d in divisions.items() if key in n}
+    return next(iter(found.values())) if len(found) == 1 else None
+
+
 def plan_open_items(kind: str, content: bytes, default_division) -> dict:
     """Check one ageing file line by line against the posted opening balances."""
     from apps.core.models import Division
@@ -746,7 +851,12 @@ def plan_open_items(kind: str, content: bytes, default_division) -> dict:
                 errors.append(f"Row {d['row']} ({name}): no document number.")
             if d["date"] is None:
                 errors.append(f"Row {d['row']} ({name}): no date.")
-            division = divisions.get(d["class"].lower()) if d["class"] else None
+            division = _division(d["class"], divisions) if d["class"] else None
+            if d["class"] and division is None:
+                errors.append(
+                    f"Row {d['row']} ({name}): the class {d['class']} is not a division. Rename "
+                    "the class in QuickBooks to the division's name or code."
+                )
             planned.append(d | {"party_obj": party, "division": division or default_division})
     for pk, amount in posted.items():
         if amount and pk not in seen_parties:

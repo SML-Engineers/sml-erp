@@ -3969,6 +3969,7 @@
     "itemList": "item list: {{amount}}",
     "allGood": "Everything agrees. You can make the opening balances.",
     "problems": "To correct first",
+    "lookAt": "Points the check raised",
     "document": "Opening balances at {{date}}",
     "statuses": {
       "draft": "Draft",

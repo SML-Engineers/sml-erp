@@ -452,6 +452,9 @@ class CustomerAdvance(models.Model):
         CASH = "cash", "Cash"
         CARD = "card", "Card"
         QR = "qr", "QR (LankaQR)"
+        # Money already paid on an invoice that a credit note then lowered: it stays with
+        # the customer as an advance for the next invoice (round 8, owner 22 Dec 2026).
+        CREDIT_NOTE = "credit", "Credit note on a paid invoice"
 
     number = models.CharField(max_length=30, unique=True)
     customer = models.ForeignKey(
@@ -476,8 +479,13 @@ class CustomerAdvance(models.Model):
     )
     division = models.ForeignKey("core.Division", on_delete=models.PROTECT, related_name="+")
     receipt_date = models.DateField()
+    # None only for an advance made by a credit note: no money came in.
     account = models.ForeignKey(
-        "masters.CompanyAccount", on_delete=models.PROTECT, related_name="customer_advances"
+        "masters.CompanyAccount",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="customer_advances",
     )
     method = models.CharField(max_length=10, choices=Method.choices)
     reference = models.CharField(max_length=50, blank=True)
@@ -519,6 +527,10 @@ class CustomerAdvance(models.Model):
             models.CheckConstraint(
                 condition=~models.Q(status="approved") | models.Q(journal_entry__isnull=False),
                 name="sales_advance_posted_when_approved",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(account__isnull=False) | models.Q(method="credit"),
+                name="sales_advance_account_unless_credit_note",
             ),
         ]
 
@@ -940,6 +952,14 @@ class SalesAccount(models.Model):
     tooling_account = models.ForeignKey(
         "accounting.Account", on_delete=models.PROTECT, related_name="+"
     )
+    # The tax code a new quotation line of the division starts with (round 8): goods and
+    # services, and tooling. Empty: the line starts with none and Sales picks one.
+    tax_code = models.ForeignKey(
+        "accounting.TaxCode", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    tooling_tax_code = models.ForeignKey(
+        "accounting.TaxCode", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
 
     def __str__(self):
         return f"{self.division.code}: {self.account}"
@@ -1132,6 +1152,17 @@ class CreditNote(models.Model):
     total_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     # The receivable it takes off, in LKR at the invoice's rate (P2-09).
     total_lkr = models.DecimalField("Total (LKR)", max_digits=18, decimal_places=2, default=0)
+    # A note on an invoice already paid (round 8, owner 22 Dec 2026): the part of it beyond
+    # what was still open on the invoice, in the invoice's currency, which stays with the
+    # customer as an advance for the next invoice.
+    to_advance = models.DecimalField(max_digits=18, decimal_places=2, default=0)
+    advance = models.OneToOneField(
+        CustomerAdvance,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="credit_note",
+    )
     amount_in_words = models.CharField(max_length=400, blank=True)
     journal_entry = models.OneToOneField(
         "accounting.JournalEntry",
@@ -1153,6 +1184,12 @@ class CreditNote(models.Model):
                 fields=["number"],
                 condition=~models.Q(number=""),
                 name="sales_credit_number_unique",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(to_advance__gte=0)
+                & models.Q(to_advance__lte=models.F("total_amount"))
+                & (models.Q(to_advance=0) | models.Q(advance__isnull=False)),
+                name="sales_credit_to_advance",
             ),
         ]
 

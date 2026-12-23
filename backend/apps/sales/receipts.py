@@ -132,12 +132,16 @@ def settlement(invoices) -> dict[int, dict]:
         for i in invoices
     }
     keys = list(rows)
+    for row in rows.values():
+        row["to_advance"] = ZERO
     for r in (
         CreditNote.objects.filter(invoice__in=keys, status=CreditNote.Status.APPROVED)
         .values("invoice")
-        .annotate(total=Sum("total_amount"))
+        .annotate(total=Sum("total_amount"), moved=Sum("to_advance"))
     ):
         rows[r["invoice"]]["credited"] = r["total"]
+        # Round 8: credited on an invoice already paid, kept for the customer as an advance.
+        rows[r["invoice"]]["to_advance"] = r["moved"]
     for r in (
         ReceiptAllocation.objects.filter(invoice__in=keys)
         .exclude(receipt__status__in=NOT_COUNTING)
@@ -154,7 +158,11 @@ def settlement(invoices) -> dict[int, dict]:
         rows[r["invoice"]]["set_off"] = r["total"]
     for row in rows.values():
         row["open"] = (
-            row["total"] - row["credited"] - row["received"] - row["pending"] - row["set_off"]
+            row["total"]
+            - (row["credited"] - row["to_advance"])
+            - row["received"]
+            - row["pending"]
+            - row["set_off"]
         )
     return rows
 
@@ -273,7 +281,7 @@ def record(
     today = timezone.localdate()
     if not isinstance(receipt_date, date) or receipt_date > today:
         raise SalesError("The receipt date cannot be in the future.")
-    if method not in Method.values:
+    if method not in Method.values or method == Method.CREDIT_NOTE:
         raise SalesError("Choose how the money was received.")
     reference = (reference or "").strip()[:50]
     if method in advances.NEEDS_REFERENCE and not reference:

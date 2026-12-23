@@ -106,6 +106,11 @@ def _detail(n: CreditNote, user) -> dict:
         "journal_entry": None
         if n.journal_entry is None
         else {"id": n.journal_entry_id, "number": n.journal_entry.number},
+        # On an invoice already paid (round 8): the part kept as the customer's advance.
+        "to_advance": f"{n.to_advance:.2f}",
+        "advance": None
+        if n.advance_id is None
+        else {"id": n.advance_id, "number": n.advance.number},
         "can_edit": credit_notes.can_edit(user, n),
         "can_approve": credit_notes.can_approve(user, n),
         "approval": None

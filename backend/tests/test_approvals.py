@@ -231,6 +231,39 @@ def test_the_dashboard_counts_what_waits_for_each_person(clerk, accountant, dire
     assert as_user(clerk).get(url).json() == []
 
 
+def test_one_list_of_everything_waiting_for_the_director(clerk, accountant, director):
+    """Round 8 (owner, 22 Dec 2026): the Director's page listed vouchers only; journals,
+    asset sales, budgets and stock adjustments waiting were only in the bell."""
+    from apps.accounting import manual
+    from apps.accounting.models import Account
+    from apps.core.models import Division
+
+    submit(clerk, doc_id=1)
+    approvals.approve(accountant, V, 1)
+    mj = manual.create(
+        accountant,
+        narration="Insurance for December",
+        lines=[
+            manual.LineInput(
+                Account.objects.get(number="6310"),
+                debit="25000",
+                division=Division.objects.get(code="IM"),
+            ),
+            manual.LineInput(Account.objects.get(number="1310"), credit="25000"),
+        ],
+    )
+    manual.submit(accountant, mj)
+    url = "/api/v1/approvals/waiting/items/"
+    body = as_user(director).get(url).json()
+    kinds = {(row["document_type"], row["document_id"]) for row in body["items"]}
+    assert kinds == {(V, 1), ("manual_journal", mj.pk)}
+    journal_row = next(r for r in body["items"] if r["document_type"] == "manual_journal")
+    assert journal_row["link"] == f"/journals/manual/{mj.pk}"
+    assert journal_row["amount"] == "25000.00"
+    assert journal_row["title"].startswith(f"Journal {mj.number}")
+    assert as_user(accountant).get(url).json()["items"] == []  # nothing waits for its maker
+
+
 # --- The matrix -------------------------------------------------------------------------
 
 

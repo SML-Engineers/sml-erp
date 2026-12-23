@@ -176,6 +176,29 @@ test("a quotation for an export customer starts from the customer's terms", asyn
   expect(screen.getByText(/1 EUR = LKR 325.400000/)).toBeInTheDocument();
 });
 
+// Round 8: moulded caps were invoiced with SSCL at the services rate because the line had
+// VAT-SSCL. A new line starts with its division's code, set on the Sales accounts page.
+test("a new line starts with the division's tax code, and tooling lines with theirs", async () => {
+  const code = (c: string) => ({ id: c.length, code: c, name: c, description: "", use: "both", is_active: true, in_use: false, has_rate_today: true, components: [] });
+  mockApi(
+    formApi({
+      "GET /api/v1/taxes/": { body: { components: [], codes: [code("VAT-SSCL"), code("VAT-SSCL-M"), code("VAT")] } },
+      "GET /api/v1/sales-tax-defaults/": { body: [{ division: "IM", tax_code: "VAT-SSCL-M", tooling_tax_code: "VAT" }] },
+    }),
+  );
+  renderAt("/quotations/new", <QuotationPage />, "/quotations/:id");
+  const form = await screen.findByRole("form", { name: "Quotation details" });
+  await within(form).findByRole("option", { name: "IM Moulding" });
+  await within(form).findByRole("option", { name: "VAT-SSCL-M – VAT-SSCL-M" });
+  await waitFor(() => expect(within(form).getByLabelText("Tax code, line 1")).toHaveValue(""));
+  fireEvent.change(within(form).getByLabelText("Division"), { target: { value: "IM" } });
+  await waitFor(() => expect(within(form).getByLabelText("Tax code, line 1")).toHaveValue("VAT-SSCL-M"));
+  fireEvent.click(within(form).getByLabelText("Tooling, line 1"));
+  expect(within(form).getByLabelText("Tax code, line 1")).toHaveValue("VAT");
+  fireEvent.click(within(form).getByRole("button", { name: "Add a line" }));
+  expect(within(form).getByLabelText("Tax code, line 2")).toHaveValue("VAT-SSCL-M");
+});
+
 // Owner, 19 Nov 2026: validity as a date or as a number of days; either box fills the other.
 test("the validity is typed as a number of days or picked as a date", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });

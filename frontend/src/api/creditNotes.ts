@@ -57,6 +57,9 @@ export interface CNDetail extends CNSummary {
   lines: CNInvoiceLine[];
   taxes: { label: string; rate: string; on_tax: boolean; amount: string }[];
   journal_entry: { id: number; number: string } | null;
+  /** On an invoice already paid (round 8): the part kept as the customer's advance. */
+  to_advance?: string;
+  advance?: { id: number; number: string } | null;
   can_edit: boolean;
   can_approve: boolean;
   approval: { status: string; history: { action: string; action_label: string; by: string; at: string; reason: string }[] } | null;

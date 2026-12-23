@@ -79,6 +79,12 @@ export default function CreditNotePage() {
               </>
             )}
           </p>
+          {data.advance && (
+            <p className="notice" role="status">
+              {t("cn.keptAsAdvance", { amount: formatDecimal(data.to_advance ?? "0") })}{" "}
+              <Link to={`/advances/${data.advance.id}`}>{data.advance.number}</Link>
+            </p>
+          )}
           {data.can_edit ? (
             <NoteForm key={`${data.id}-${data.total_amount}-${data.reason}`} note={data} lines={data.lines} />
           ) : (

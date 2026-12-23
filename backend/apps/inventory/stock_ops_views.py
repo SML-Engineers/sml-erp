@@ -234,6 +234,12 @@ class LotsView(_Stores):
 
 
 def _adjustment(a: StockAdjustment, user) -> dict:
+    lines = list(a.lines.select_related("item").order_by("line_no"))
+    # Round 8, problem 5: the Director saw the value only after approving. Until it is
+    # posted, each line shows its value at today's average cost, as approval would post it.
+    posted = a.status == "posted"
+    worth = [x.value for x in lines] if posted else adjustments.values(lines)
+    known = [w for w in worth if w is not None]
     return {
         "id": a.pk,
         "number": a.number,
@@ -244,6 +250,9 @@ def _adjustment(a: StockAdjustment, user) -> dict:
         "reason": a.reason,
         "count": None if a.count_id is None else {"id": a.count_id, "number": a.count.number},
         "total_value": f"{a.total_value:.2f}",
+        # The value approval would post now (posted: the value posted); None while a line
+        # found has no cost.
+        "value_now": f"{sum(known):.2f}" if len(known) == len(worth) else None,
         "journal_entry": a.journal_entry.number if a.journal_entry_id else None,
         "created_by": a.created_by.full_name,
         "can_edit": a.status == "draft" and a.created_by_id == user.pk and not a.count_id,
@@ -256,9 +265,10 @@ def _adjustment(a: StockAdjustment, user) -> dict:
                 "quantity": _q(x.quantity),
                 "unit_cost": None if x.unit_cost is None else f"{x.unit_cost:.4f}",
                 "value": f"{x.value:.2f}",
+                "value_now": None if w is None else f"{w:.2f}",
                 "notes": x.notes,
             }
-            for x in a.lines.select_related("item")
+            for x, w in zip(lines, worth, strict=True)
         ],
         "approvals": [
             {"action": r.action, "user": r.user.full_name, "reason": r.reason, "at": r.acted_at}

@@ -9,6 +9,7 @@ import FilesIcon from "../components/FilesIcon";
 import VoucherActions from "../components/VoucherActions";
 import { formatDecimal, sumDecimal } from "../lib/decimal";
 import AdvanceNotice from "../components/AdvanceNotice";
+import WaitingList from "../components/WaitingList";
 
 interface Waiting extends VoucherSummary {
   submitted_at: string | null;
@@ -128,6 +129,7 @@ export default function DirectorPage() {
   return (
     <main className="page director-page">
       <h1>{t("director.title")}</h1>
+      <WaitingList exclude="voucher" title={t("waiting.otherTitle")} />
       <div role="tablist" aria-label={t("director.types")} className="tabs">
         <button type="button" role="tab" className={`tab ${tab === "" ? "active" : ""}`} aria-selected={tab === ""} onClick={() => setTab("")}>
           {t("director.all", { count: String(all.length) })}

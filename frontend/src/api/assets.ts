@@ -29,8 +29,22 @@ export interface Waiting {
     can_decide: boolean;
   }[];
   terms: (AssetTerms & { asset: string; asset_name: string; asset_class: string; cost: string; by: string; can_decide: boolean })[];
+  /** Sales and scrapping waiting for the Director (round 8). */
+  disposals: (AssetDisposalRow & { asset: string; asset_id: number; asset_name: string; asset_class: string; cost: string; book_value: string })[];
   without_terms: number;
   can_send_all: boolean;
+}
+
+/** A sale or scrapping the Accountant recorded; the Director approves it, which posts it. */
+export interface AssetDisposalRow {
+  id: number;
+  disposed_on: string;
+  proceeds: string;
+  account: string | null;
+  reason: string;
+  status: Approval;
+  by: string;
+  can_decide?: boolean;
 }
 
 export interface AssetClassRow {
@@ -75,6 +89,7 @@ export interface FixedAssetRow {
   shot_count: number;
   notes: string;
   terms: AssetTerms | null;
+  disposal_waiting?: AssetDisposalRow | null;
 }
 
 export interface DepreciationRunRow {
@@ -115,6 +130,8 @@ export const decideTerms = (id: number, action: "approve" | "reject", reason: st
   apiSend<{ status: Approval }>("POST", `/fixed-assets/terms/${id}/decide/`, { action, reason });
 export const decideClassRate = (id: number, action: "approve" | "reject", reason: string) =>
   apiSend<{ status: Approval }>("POST", `/asset-classes/rates/${id}/decide/`, { action, reason });
+export const decideDisposal = (id: number, action: "approve" | "reject", reason: string) =>
+  apiSend<{ status: Approval }>("POST", `/fixed-assets/disposals/${id}/decide/`, { action, reason });
 export const sendAllTerms = () => apiSend<{ sent: number }>("POST", "/fixed-assets/send-all/", {});
 export const proposeTerms = (
   id: number,

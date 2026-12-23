@@ -261,6 +261,15 @@ class ManualJournal(models.Model):
         related_name="journals",
     )
     reverse_on = models.DateField(null=True, blank=True)
+    # A request to reverse a posted manual journal (round 8, problem 1): the Director
+    # approves it like any journal, and approval posts the mirror of this entry.
+    reverses = models.ForeignKey(
+        JournalEntry,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="reversal_requests",
+    )
 
     class Meta:
         ordering = ["-entry_date", "-number"]

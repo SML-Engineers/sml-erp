@@ -20,6 +20,8 @@ export interface MJSummary {
   journal_entry: { id: number; number: string } | null;
   /** An accrual: reversed automatically on this date (the first of the next month). */
   reverse_on?: string | null;
+  /** A request to reverse this posted entry (round 8): approving it posts the reversal. */
+  reverses?: { id: number; number: string } | null;
   /** The recurring journal that made this draft, if any. */
   recurring?: { id: number; name: string } | null;
   /** Who it waits for and who last acted (clear statuses, owner 16 Nov 2026). */

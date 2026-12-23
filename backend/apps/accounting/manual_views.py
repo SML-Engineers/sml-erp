@@ -57,6 +57,10 @@ def _summary(mj: ManualJournal, people=None) -> dict:
         if mj.journal_entry_id is None
         else {"id": mj.journal_entry_id, "number": mj.journal_entry.number},
         "reverse_on": mj.reverse_on,
+        # A request to reverse a posted entry (round 8): its lines are that entry's, swapped.
+        "reverses": None
+        if mj.reverses_id is None
+        else {"id": mj.reverses_id, "number": mj.reverses.number},
         "recurring": None
         if mj.recurring_id is None
         else {"id": mj.recurring_id, "name": mj.recurring.name},
@@ -125,7 +129,9 @@ def _fresh(mj: ManualJournal, user) -> dict:
 
 
 def _rows():
-    rows = ManualJournal.objects.select_related("created_by", "journal_entry", "recurring")
+    rows = ManualJournal.objects.select_related(
+        "created_by", "journal_entry", "recurring", "reverses"
+    )
     return rows.annotate(sum_debit=Sum("lines__debit"), sum_credit=Sum("lines__credit"))
 
 

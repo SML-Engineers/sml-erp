@@ -98,7 +98,13 @@ def test_demo_data_covers_every_stage(settings, monkeypatch):
     ]
     # Testing T9: the demo quotations of the sales part carry VAT and SSCL, not "No tax".
     for q in Quotation.objects.exclude(lines__description__startswith="Drive shaft SH-600"):
-        assert all(line.tax_code and line.tax_code.code == "VAT-SSCL" for line in q.lines.all())
+        assert all(line.tax_code and line.tax_code.code == "VAT-SSCL-M" for line in q.lines.all())
+    # Round 8: made goods take SSCL at 2.125%, and new quotation lines start with that code.
+    from apps.sales import invoices as sales_invoices
+
+    defaults = {row["division"]: row for row in sales_invoices.default_tax_codes()}
+    assert defaults["IM"]["tax_code"] == defaults["WS"]["tax_code"] == "VAT-SSCL-M"
+    assert defaults["IM"]["tooling_tax_code"] is None  # mould making: the tax advisor decides
     order = SalesOrder.objects.get(customer_po="UL/PO/7781")
     assert (order.status, order.customer_po) == ("open", "UL/PO/7781")
     assert order.lines.get().schedule.count() == 3
@@ -211,8 +217,8 @@ def test_a_pc_with_the_earlier_demo_gets_only_the_missing_part(settings, monkeyp
     call_command("load_demo_data", stdout=out)
     assert (
         "Demo data loaded: purchasing, production, machining, workshop_operators, "
-        "workshop_inspection, retest, tax_details, round6_details, round7_details."
-        in out.getvalue()
+        "workshop_inspection, retest, tax_details, round6_details, round7_details, "
+        "round8_details." in out.getvalue()
     )
     assert Voucher.objects.count() == vouchers
     assert Customer.objects.count() == 3
@@ -247,7 +253,7 @@ def test_a_pc_with_the_earlier_demo_gets_the_workshop_operators(settings, monkey
     call_command("load_demo_data", stdout=out)
     assert (
         "Demo data loaded: workshop_operators, workshop_inspection, retest, tax_details, "
-        "round6_details, round7_details." in out.getvalue()
+        "round6_details, round7_details, round8_details." in out.getvalue()
     )
     # Owner's testing (W10): the drive shaft's check is there for QC.
     check = InspectionPlan.objects.get(item__code="SH-600").parameters.get()
@@ -289,7 +295,8 @@ def test_a_pc_with_the_earlier_demo_gets_the_retest_people(settings, monkeypatch
     out = io.StringIO()
     call_command("load_demo_data", stdout=out)
     assert (
-        "Demo data loaded: retest, tax_details, round6_details, round7_details." in out.getvalue()
+        "Demo data loaded: retest, tax_details, round6_details, round7_details, "
+        "round8_details." in out.getvalue()
     )
     kamani = User.objects.get(email="sales2@demo.sml.lk")
     assert kamani.check_password("Demo-SML-2026!")
@@ -300,7 +307,7 @@ def test_a_pc_with_the_earlier_demo_gets_the_retest_people(settings, monkeypatch
     )
     theirs = Quotation.objects.get(created_by=kamani)
     assert theirs.status == "awaiting_approval"
-    assert theirs.tax_total > 0 and theirs.lines.get().tax_code.code == "VAT-SSCL"
+    assert theirs.tax_total > 0 and theirs.lines.get().tax_code.code == "VAT-SSCL-M"
 
 
 def test_the_demo_has_tax_details_and_an_earlier_demo_gets_them(settings, monkeypatch):
@@ -324,7 +331,10 @@ def test_the_demo_has_tax_details_and_an_earlier_demo_gets_them(settings, monkey
     monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
     out = io.StringIO()
     call_command("load_demo_data", stdout=out)
-    assert "Demo data loaded: tax_details, round6_details, round7_details." in out.getvalue()
+    assert (
+        "Demo data loaded: tax_details, round6_details, round7_details, round8_details."
+        in out.getvalue()
+    )
     assert Supplier.objects.get(name="Polymer Resins Lanka (Pvt) Ltd").vat_no == "114567002-7000"
     assert Supplier.objects.get(name="Ceylon Oxygen Ltd").vat_no == "999999999-7000"  # kept
     assert Supplier.objects.get(name="Ceylon Electricity Board").vat_no == ""
@@ -357,7 +367,7 @@ def test_an_earlier_demo_gets_the_masterbatch_and_unilevers_tin(settings, monkey
     monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
     out = io.StringIO()
     call_command("load_demo_data", stdout=out)
-    assert "Demo data loaded: round6_details, round7_details." in out.getvalue()
+    assert "Demo data loaded: round6_details, round7_details, round8_details." in out.getvalue()
     # Round 7 (owner): the costing materials name the stock items they are bought as.
     assert Material.objects.get(code="PP-H").stock_item.code == "PP-H-25"
     assert Material.objects.get(code="MB-WHT").stock_item.code == "MB-WHT"

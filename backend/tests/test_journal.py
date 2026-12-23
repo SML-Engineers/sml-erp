@@ -312,23 +312,70 @@ def test_an_entry_in_a_closed_period_is_reversed_in_an_open_one(accountant, dire
         journal.reverse(accountant, cost(accountant, "1.00"), reason="x", on_date=LAST_MONTH)
 
 
-def test_the_accountant_reverses_through_the_api_and_the_director_only_views(accountant, director):
+def test_the_accountant_asks_for_a_reversal_and_the_director_approves_it(accountant, director):
+    """Round 8, problem 1: the Accountant alone could reverse any posted entry. Reversing an
+    entry with no document (or a manual journal's) is now a journal of its own, sent to the
+    Director; nothing reaches the ledger until the Director approves it."""
+    from apps.accounting import manual
+
     original = cost(accountant, "80.00")
     url = f"/api/v1/journal/{original.pk}/reverse/"
     assert as_user(director).post(url, {"reason": "x"}, format="json").status_code == 403
     response = as_user(accountant).post(url, {"reason": "wrong amount"}, format="json")
     assert response.status_code == 201, response.json()
-    assert response.json()["reversal_of"]["number"] == original.number
+    asked = response.json()["manual_journal"]
+    assert asked["status"] == "awaiting_approval"
+    assert not JournalEntry.objects.filter(reversal_of=original).exists()  # nothing posted yet
     detail = as_user(director).get(f"/api/v1/journal/{original.pk}/").json()
-    assert detail["reversed_by"]["number"] == response.json()["number"]
+    assert detail["reversed_by"] is None
+    assert detail["reversal_request"]["number"] == asked["number"]
+    again = as_user(accountant).post(url, {"reason": "again"}, format="json")
+    assert again.status_code == 400
+    assert "already waiting" in again.json()["detail"]
+
+    mj = manual.ManualJournal.objects.get(pk=asked["id"])
+    assert mj.reverses == original
+    with pytest.raises(AccountingError, match="Director"):
+        manual.approve(accountant, mj)  # the Accountant cannot approve her own request
+    manual.approve(director, mj)
+    detail = as_user(director).get(f"/api/v1/journal/{original.pk}/").json()
+    reversal = JournalEntry.objects.get(reversal_of=original)
+    assert detail["reversed_by"]["number"] == reversal.number
+    assert reversal.narration == f"Reversal of {original.number}: {mj.number}: {mj.narration}"
     assert detail["amount"] == "80.00"
     assert [line["debit"] for line in detail["lines"]] == ["80.00", "0.00"]
     assert detail["lines"][0]["division"] == "WS"
+    assert detail["reverse_refused"] == f"{original.number} has already been reversed."
     listed = as_user(director).get(f"/api/v1/journal/?account={acc('6220').pk}").json()
-    assert {row["number"] for row in listed} == {original.number, response.json()["number"]}
+    assert {row["number"] for row in listed} == {original.number, reversal.number}
     assert all(row["amount"] == "80.00" for row in listed)
     admin = person("admin@sml.lk", "system_admin", all_divisions=True)
     assert as_user(admin).get("/api/v1/journal/").status_code == 403
+
+
+def test_a_documents_entry_is_not_reversed_from_the_journal(accountant):
+    """Round 8, problem 1: reversing a tax invoice's entry left the invoice "Paid" and the
+    VAT account out of step with the VAT return. A document's entry is corrected on the
+    document (credit note, cancellation…), never by reversing its entry."""
+    entry = journal.post(
+        accountant,
+        entry_date=TODAY,
+        narration="Invoice",
+        lines=[
+            Line(account=acc("6220"), debit="10.00", division=div("WS")),
+            Line(account=acc("1010"), credit="10.00"),
+        ],
+        source_type="tax_invoice",
+        source_id="26DEC_M1_01",
+    )
+    response = as_user(accountant).post(
+        f"/api/v1/journal/{entry.pk}/reverse/", {"reason": "x"}, format="json"
+    )
+    assert response.status_code == 400
+    assert "posted by a document (tax invoice 26DEC_M1_01)" in response.json()["detail"]
+    detail = as_user(accountant).get(f"/api/v1/journal/{entry.pk}/").json()
+    assert "Correct that document" in detail["reverse_refused"]
+    assert not JournalEntry.objects.filter(reversal_of=entry).exists()
 
 
 def test_the_journal_list_is_newest_date_first_then_newest_number(accountant):

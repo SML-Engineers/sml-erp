@@ -13,6 +13,31 @@ export function getWaiting() {
   return apiGet<WaitingKind[]>("/approvals/waiting/");
 }
 
+/** One document waiting for this person's approval (round 8: all of them on one page). */
+export interface WaitingItem {
+  document_type: string;
+  document_id: number;
+  label: string;
+  title: string;
+  link: string;
+  amount: string | null;
+  division: string | null;
+  created_by: string;
+  level: number | null;
+  waiting_since: string | null;
+}
+
+export const waitingItemsKey = ["approvals-waiting", "items"] as const;
+
+export function getWaitingItems() {
+  return apiGet<{ items: WaitingItem[]; access: number }>("/approvals/waiting/items/");
+}
+
+/** Where one document is approved: its own page when known, else its kind's page. */
+export function waitingLink(item: WaitingItem): string {
+  return item.link || WAITING_PAGES[item.document_type] || "/";
+}
+
 /** The page where each kind of document is approved. */
 export const WAITING_PAGES: Record<string, string> = {
   voucher: "/vouchers/review",

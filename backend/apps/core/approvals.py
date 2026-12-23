@@ -169,6 +169,11 @@ DOCUMENT_TYPES = {
     "asset_class_rate": DocumentType(
         "Asset class depreciation defaults", min_approvals=1, final_role="director"
     ),
+    # Selling or scrapping an asset: the Accountant records it, the Director approves every
+    # one, and approval posts the gain or loss (round 8, owner 22 Dec 2026).
+    "asset_disposal": DocumentType(
+        "Asset sale or scrapping", min_approvals=1, final_role="director"
+    ),
     # A change to a shift report after its entry time (P3-09): the Production Manager, the
     # Director, or a person the Admin gives "approve_production_corrections" to and the
     # Director confirms (owner, 7 Nov 2026).

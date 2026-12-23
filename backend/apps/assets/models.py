@@ -256,3 +256,39 @@ class AssetTerms(models.Model):
 
     def __str__(self):
         return f"{self.asset_id} {self.rate}% from {self.effective_from}"
+
+
+class AssetDisposal(models.Model):
+    """A sale or scrapping the Accountant records, for the Director to approve (round 8,
+    problem 4, owner 22 Dec 2026). Approval posts it: the asset leaves the books with the
+    gain or loss on disposal. Nothing is posted while it waits."""
+
+    asset = models.ForeignKey(FixedAsset, on_delete=models.PROTECT, related_name="disposals")
+    disposed_on = models.DateField()
+    proceeds = money(default=0)
+    account = models.ForeignKey(
+        "masters.CompanyAccount", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    reason = models.TextField()
+    status = models.CharField(max_length=10, choices=Approval.choices, default=Approval.AWAITING)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["asset"],
+                condition=models.Q(status="awaiting"),
+                name="assets_one_disposal_waiting",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(proceeds__gte=0), name="assets_disposal_proceeds"
+            ),
+        ]
+
+    def __str__(self):
+        return f"Disposal of {self.asset_id} on {self.disposed_on}"

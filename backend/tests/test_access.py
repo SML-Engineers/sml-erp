@@ -220,6 +220,11 @@ def test_every_endpoint_declares_its_access():
         # The dashboard's "waiting for your approval" (owner, 12 Nov 2026): only counts of the
         # documents waiting at a level the user approves, by kind; no document data.
         "WaitingForMeView",
+        # Round 8 (owner, 22 Dec 2026): everything waiting for the user, one row each; the
+        # approval engine lists only documents at a level this user approves now.
+        "WaitingItemsView",
+        # Round 8: the tax code each division's new quotation lines start with; codes only.
+        "DefaultTaxCodesView",
     }
 
     def walk(patterns):

@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.response import Response
@@ -13,7 +14,14 @@ from apps.core.permissions import AreaAccess
 from apps.masters.models import CompanyAccount, Machine
 
 from . import services
-from .models import Approval, AssetClass, AssetClassRate, AssetTerms, DepreciationRun
+from .models import (
+    Approval,
+    AssetClass,
+    AssetClassRate,
+    AssetDisposal,
+    AssetTerms,
+    DepreciationRun,
+)
 from .services import AssetError
 
 
@@ -98,8 +106,34 @@ class ClassRateView(_Assets):
         return Response(_class(AssetClass.objects.get(pk=pk)), status=status.HTTP_201_CREATED)
 
 
-def _asset(a) -> dict:
+def _disposal(d: AssetDisposal, user=None) -> dict:
+    row = {
+        "id": d.pk,
+        "disposed_on": d.disposed_on,
+        "proceeds": _m(d.proceeds),
+        "account": None if d.account_id is None else d.account.name,
+        "reason": d.reason,
+        "status": d.status,
+        "by": d.created_by.full_name,
+    }
+    if user is not None:
+        row["can_decide"] = _can(user, "asset_disposal", d.pk)
+    return row
+
+
+def _asset(a, user=None) -> dict:
     charged = services.accumulated(a)
+    disposed = a.status == "disposed"
+    if disposed:
+        waiting = None
+    elif hasattr(a, "waiting_disposals"):  # prefetched for the register
+        waiting = next(iter(a.waiting_disposals), None)
+    else:
+        waiting = (
+            a.disposals.filter(status=Approval.AWAITING)
+            .select_related("account", "created_by")
+            .first()
+        )
     return {
         "id": a.pk,
         "code": a.code,
@@ -118,7 +152,9 @@ def _asset(a) -> dict:
         "cost": _m(a.cost),
         "residual_value": _m(a.residual_value),
         "accumulated": _m(charged),
-        "book_value": _m(a.cost - charged),
+        # A disposed asset has left the books (round 8): its book value is nil, as in the
+        # ledger, and the gain or loss was posted when it went.
+        "book_value": _m(0 if disposed else a.cost - charged),
         "status": a.status,
         "disposed_on": a.disposed_on,
         "proceeds": _m(a.proceeds),
@@ -126,6 +162,7 @@ def _asset(a) -> dict:
         "shot_count": a.shot_count,
         "notes": a.notes,
         "terms": _terms_now(a),
+        "disposal_waiting": None if waiting is None else _disposal(waiting, user),
     }
 
 
@@ -152,7 +189,19 @@ def _terms_now(a) -> dict | None:
 
 class AssetListView(_Assets):
     def get(self, request):
-        rows = services.visible(request.user).select_related("asset_class", "division", "machine")
+        rows = (
+            services.visible(request.user)
+            .select_related("asset_class", "division", "machine")
+            .prefetch_related(
+                Prefetch(
+                    "disposals",
+                    queryset=AssetDisposal.objects.filter(status=Approval.AWAITING).select_related(
+                        "account", "created_by"
+                    ),
+                    to_attr="waiting_disposals",
+                )
+            )
+        )
         if request.query_params.get("status"):
             rows = rows.filter(status=request.query_params["status"])
         return Response([_asset(a) for a in rows[:3000]])
@@ -191,7 +240,7 @@ class AssetListView(_Assets):
 class AssetDetailView(_Assets):
     def get(self, request, pk):
         found = get_object_or_404(services.visible(request.user), pk=pk)
-        body = _asset(found)
+        body = _asset(found, request.user)
         body["depreciation"] = [
             {
                 "month_end": line.run.month_end,
@@ -215,11 +264,13 @@ class AssetDetailView(_Assets):
 
 
 class DisposeView(_Assets):
+    """The Accountant records a sale or scrapping; it waits for the Director (round 8)."""
+
     def post(self, request, pk):
         found = get_object_or_404(services.visible(request.user), pk=pk)
         account = CompanyAccount.objects.filter(pk=request.data.get("account") or 0).first()
         try:
-            saved = services.dispose(
+            services.dispose(
                 request.user,
                 found,
                 disposed_on=_day(request.data.get("disposed_on")),
@@ -229,7 +280,8 @@ class DisposeView(_Assets):
             )
         except AssetError as error:
             return _error(error)
-        return Response(_asset(saved))
+        found.refresh_from_db()
+        return Response(_asset(found, request.user), status=status.HTTP_201_CREATED)
 
 
 def _run(r: DepreciationRun) -> dict:
@@ -339,6 +391,9 @@ class WaitingView(_Decisions):
         terms = AssetTerms.objects.filter(
             status=Approval.AWAITING, asset__in=services.visible(user)
         ).select_related("asset", "asset__asset_class", "created_by")
+        disposals = AssetDisposal.objects.filter(
+            status=Approval.AWAITING, asset__in=services.visible(user)
+        ).select_related("asset", "asset__asset_class", "account", "created_by")
         missing = (
             services.visible(user)
             .filter(status="active")
@@ -374,6 +429,18 @@ class WaitingView(_Decisions):
                     }
                     for t in terms
                 ],
+                "disposals": [
+                    _disposal(d, user)
+                    | {
+                        "asset": d.asset.code,
+                        "asset_id": d.asset_id,
+                        "asset_name": d.asset.name,
+                        "asset_class": d.asset.asset_class.name,
+                        "cost": _m(d.asset.cost),
+                        "book_value": _m(services.book_value(d.asset)),
+                    }
+                    for d in disposals
+                ],
                 "without_terms": missing,
                 "can_send_all": services.can_manage(user),
             }
@@ -406,3 +473,20 @@ class TermsDecideView(_Decisions):
         except AssetError as error:
             return _error(error)
         return Response({"status": AssetTerms.objects.get(pk=pk).status})
+
+
+class DisposalDecideView(_Decisions):
+    """The Director approves a sale or scrapping (which posts it) or rejects it."""
+
+    def post(self, request, pk):
+        found = get_object_or_404(
+            AssetDisposal.objects.filter(asset__in=services.visible(request.user)), pk=pk
+        )
+        try:
+            services.decide_disposal(
+                request.user, found, str(request.data.get("action") or ""),
+                str(request.data.get("reason") or ""),
+            )  # fmt: skip
+        except AssetError as error:
+            return _error(error)
+        return Response({"status": AssetDisposal.objects.get(pk=pk).status})

@@ -114,6 +114,16 @@ export interface SalesAccountRow {
   division: { code: string; name: string };
   account: { id: number; number: string; name: string } | null;
   tooling_account: { id: number; number: string; name: string } | null;
+  /** The tax codes new quotation lines start with (round 8). */
+  tax_code?: string | null;
+  tooling_tax_code?: string | null;
+}
+
+/** Per division, the tax codes a new quotation line starts with (round 8). */
+export interface DefaultTaxCodes {
+  division: string;
+  tax_code: string | null;
+  tooling_tax_code: string | null;
 }
 
 export const invoicesKey = ["tax-invoices"];
@@ -137,5 +147,10 @@ export const addCardLink = (id: number, input: { url: string; amount: string; se
 export const getInvoiceEmail = (id: number) => apiGet<EmailDraft>(`/tax-invoices/${id}/email/`);
 export const sendInvoiceEmail = (id: number, email: EmailToSend) => apiSend<InvoiceDetail>("POST", `/tax-invoices/${id}/email/`, email);
 export const listSalesAccounts = () => apiGet<SalesAccountRow[]>("/sales-accounts/");
-export const setSalesAccount = (division: string, account: number, tooling: number) =>
-  apiSend<SalesAccountRow[]>("PUT", "/sales-accounts/", { division, account, tooling_account: tooling });
+export const setSalesAccount = (
+  division: string,
+  account: number,
+  tooling: number,
+  codes: { tax_code: string; tooling_tax_code: string } = { tax_code: "", tooling_tax_code: "" },
+) => apiSend<SalesAccountRow[]>("PUT", "/sales-accounts/", { division, account, tooling_account: tooling, ...codes });
+export const listDefaultTaxCodes = () => apiGet<DefaultTaxCodes[]>("/sales-tax-defaults/");

@@ -12,7 +12,10 @@
   not a supplier payment). Customer balances change only through sales documents, so
   accounts receivable is not used here.
 - Once sent, a journal never changes (database guard). A posted journal is corrected by
-  reversing its entry.
+  reversing its entry, and the reversal needs the Director too (round 8, problem 1): it is a
+  journal of its own, made from the entry's lines swapped, which approval posts as the
+  entry's reversal. Entries posted by other documents (invoices, payments, depreciation…)
+  are not reversed here: each document is corrected in its own way.
 """
 
 import hashlib
@@ -33,9 +36,15 @@ from apps.core.models import ApprovalState, Division, User
 from apps.core.numbering import NumberSeriesError, allocate
 from apps.masters.models import Supplier
 
-from . import journal
+from . import journal, services
 from .catalogue import PROFIT_AND_LOSS, section_of
-from .models import Account, ManualJournal, ManualJournalAttachment, ManualJournalLine
+from .models import (
+    Account,
+    JournalEntry,
+    ManualJournal,
+    ManualJournalAttachment,
+    ManualJournalLine,
+)
 from .services import AccountingError
 
 log = logging.getLogger(__name__)
@@ -243,6 +252,11 @@ def save(user: User, mj: ManualJournal, *, lines: list[LineInput], **values) -> 
         mj = ManualJournal.objects.select_for_update().get(pk=mj.pk)
         if not can_edit(user, mj):
             raise AccountingError("Only the person who made a draft journal changes it.")
+        if mj.reverses_id:
+            raise AccountingError(
+                "A reversal has the entry's own lines swapped and is not changed. Delete it "
+                "and ask for the reversal again with another reason or date."
+            )
         _header(mj, values)
         mj.updated_at = timezone.now()
         mj.save()
@@ -308,7 +322,19 @@ def approve(user: User, mj: ManualJournal, comment: str = "") -> ManualJournal:
             state = approvals.approve(user, DOC, mj.pk, comment)
         except ApprovalError as error:
             raise AccountingError(str(error)) from None
-        if state.status == ApprovalState.Status.APPROVED:
+        if state.status == ApprovalState.Status.APPROVED and mj.reverses_id:
+            with audit_context("manual_journal_posted", comment):
+                entry = journal.reverse(
+                    user,
+                    mj.reverses,
+                    reason=f"{mj.number}: {mj.narration}",
+                    on_date=mj.entry_date,
+                )
+                mj.status = St.POSTED
+                mj.journal_entry = entry
+                mj.updated_at = timezone.now()
+                mj.save(update_fields=["status", "journal_entry", "updated_at"])
+        elif state.status == ApprovalState.Status.APPROVED:
             with audit_context("manual_journal_posted", comment):
                 entry = journal.post(
                     user,
@@ -356,6 +382,100 @@ def reject(user: User, mj: ManualJournal, reason: str) -> ManualJournal:
             mj.updated_at = timezone.now()
             mj.save(update_fields=["status", "updated_at"])
         return mj
+
+
+# --- Reversing a posted journal (round 8, problem 1) ------------------------------------------
+
+# Entries that are reversed through a journal: those of manual journals, and entries with no
+# document behind them. Every other entry belongs to a document that is corrected in its own
+# way (a credit note, a payment cancellation, a GRN reversal…), so that the document and the
+# ledger keep agreeing.
+REVERSIBLE = {DOC, "manual"}
+
+
+def waiting_reversal(entry: JournalEntry) -> ManualJournal | None:
+    """The reversal already asked for and not yet approved or rejected, if any."""
+    return (
+        ManualJournal.objects.filter(reverses=entry, status__in=[St.DRAFT, St.AWAITING_APPROVAL])
+        .order_by("-pk")
+        .first()
+    )
+
+
+def why_not_reversible(entry: JournalEntry) -> str | None:
+    """Why this entry cannot be reversed from the journal, or None if it can."""
+    if entry.reversal_of_id:
+        return f"{entry.number} is itself a reversal; post a new entry instead of reversing it."
+    if JournalEntry.objects.filter(reversal_of=entry).exists():
+        return f"{entry.number} has already been reversed."
+    if entry.source_type not in REVERSIBLE:
+        document = f"{entry.source_type.replace('_', ' ')} {entry.source_id}".strip()
+        return (
+            f"{entry.number} was posted by a document ({document}). Correct that document "
+            "instead, for example with a credit note, a cancellation or a reversal on its own "
+            "page, so that the document and the ledger agree."
+        )
+    return None
+
+
+def request_reversal(
+    user: User, entry: JournalEntry, *, reason: str, on_date: date | None = None
+) -> ManualJournal:
+    """The Accountant asks to reverse a manual journal's entry. This makes a journal of the
+    entry's lines swapped and sends it to the Director at once; approving it posts the
+    reversal, linked to the entry."""
+    if not can_enter(user):
+        raise AccountingError("Only the Accountant asks for a reversal.")
+    reason = " ".join((reason or "").split())
+    if not reason:
+        raise AccountingError("Give a reason for reversing the entry.")
+    with audit_context("manual_journal_created", reason), transaction.atomic():
+        entry = JournalEntry.objects.select_for_update().get(pk=entry.pk)
+        problem = why_not_reversible(entry)
+        if problem:
+            raise AccountingError(problem)
+        waiting = waiting_reversal(entry)
+        if waiting is not None:
+            raise AccountingError(
+                f"The reversal of {entry.number} is already waiting as journal {waiting.number}."
+            )
+        if on_date is None:
+            on_date = (
+                entry.entry_date
+                if not journal.is_closed(entry.entry_date)
+                else timezone.localdate()
+            )
+        if journal.is_closed(on_date):
+            raise AccountingError(f"The period {on_date:%Y-%m} is closed: choose an open month.")
+        today = timezone.localdate()
+        mj = ManualJournal(
+            entry_date=on_date,
+            created_by=user,
+            narration=f"Reversal of {entry.number}: {reason}"[:500],
+            reverses=entry,
+        )
+        try:
+            mj.number = allocate(DOC, on_date=today)
+        except NumberSeriesError as error:
+            raise AccountingError(str(error)) from None
+        mj.save()
+        for n, line in enumerate(
+            entry.lines.select_related("account", "division", "supplier"), start=1
+        ):
+            account = line.account
+            if account.merged_into_id:
+                account = Account.objects.get(pk=services.surviving(account.pk))
+            ManualJournalLine.objects.create(
+                journal=mj,
+                line_no=n,
+                account=account,
+                division=line.division,
+                supplier=line.supplier,
+                description=line.description,
+                debit=line.credit,
+                credit=line.debit,
+            )
+        return submit(user, mj, reason)
 
 
 # --- Supporting files ---------------------------------------------------------------------------

@@ -184,6 +184,36 @@ class WaitingForMeView(APIView):
         return Response(rows)
 
 
+class WaitingItemsView(APIView):
+    """Everything waiting for this person's approval, one row per document (round 8, owner
+    22 Dec 2026: the Director sees all of it on one page). Each row links to the page where
+    it is approved; the approval engine's own checks apply there."""
+
+    permission_classes = [IsFullyAuthenticated]
+
+    def get(self, request):
+        rows = []
+        for state in approvals.waiting_for(request.user):
+            kind = approvals.DOCUMENT_TYPES.get(state.document_type)
+            rows.append(
+                {
+                    "document_type": state.document_type,
+                    "document_id": state.document_id,
+                    "label": kind.name if kind else state.document_type,
+                    "title": state.title,
+                    "link": state.link,
+                    "amount": None if state.amount is None else f"{state.amount:.2f}",
+                    "division": state.division.code if state.division_id else None,
+                    "created_by": state.created_by.full_name,
+                    "level": state.current_level,
+                    "waiting_since": approvals.waiting_since(state),
+                }
+            )
+        rows.sort(key=lambda r: (r["waiting_since"] is None, r["waiting_since"]))
+        access_count = access_waiting(request.user)
+        return Response({"items": rows, "access": access_count})
+
+
 def access_waiting(user) -> int:
     """For the Director (owner, 15 Nov 2026): roles, sensitive access and password resets
     waiting for them, not asked by them or for them."""

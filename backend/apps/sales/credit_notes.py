@@ -15,6 +15,10 @@
   never change (database guard).
 - Returned goods do not go back into a stock until finished-goods stock exists (Phase 3,
   question 4).
+- On an invoice already paid (round 8, owner 22 Dec 2026), the part of the note beyond what
+  was still open on the invoice is not taken off the receivable: it is credited to Customer
+  advances as an advance on account (method "credit note"), set off against the customer's
+  next invoice like any other. The invoice then shows nothing open instead of a minus.
 """
 
 from collections import OrderedDict
@@ -39,7 +43,14 @@ from apps.inventory import finished
 from apps.inventory.stock import StockError
 
 from . import invoices, receipts, words
-from .models import CreditNote, CreditNoteLine, CreditNoteTax, TaxInvoice, TaxInvoiceLine
+from .models import (
+    CreditNote,
+    CreditNoteLine,
+    CreditNoteTax,
+    CustomerAdvance,
+    TaxInvoice,
+    TaxInvoiceLine,
+)
 from .services import SalesError, _decimal
 
 DOC = "credit_note"
@@ -332,19 +343,72 @@ def _journal_lines(note: CreditNote) -> list[journal.Line]:
                 description=f"{text}: {tax.label} {tax.rate.normalize():f}%",
             )
         )
-    lines.append(
-        journal.Line(
-            account=receivable,
-            credit=note.total_lkr,
-            division=division,
-            customer=note.customer,
-            description=text,
+    if note.total_lkr:
+        lines.append(
+            journal.Line(
+                account=receivable,
+                credit=note.total_lkr,
+                division=division,
+                customer=note.customer,
+                description=text,
+            )
         )
-    )
-    rounding = receipts.exchange_line(debits - note.total_lkr, division, f"{text}: rounding")
+    kept = advance_lkr(note)
+    if kept:
+        liability = Account.objects.filter(system_role="customer_advances").first()
+        if liability is None:
+            raise SalesError("The chart of accounts has no Customer advances account.")
+        lines.append(
+            journal.Line(
+                account=liability,
+                credit=kept,
+                division=division,
+                description=f"{text}: already paid, kept as an advance for the next invoice",
+            )
+        )
+    rounding = receipts.exchange_line(debits - note.total_lkr - kept, division, f"{text}: rounding")
     if rounding is not None:
         lines.append(rounding)
     return lines
+
+
+def advance_lkr(note: CreditNote) -> Decimal:
+    """The LKR of the part of the note kept as the customer's advance (round 8)."""
+    if not note.to_advance:
+        return Decimal("0")
+    return receipts.to_lkr(note.to_advance, note.invoice.exchange_rate)
+
+
+def _keep_as_advance(user: User, note: CreditNote, entry) -> CustomerAdvance:
+    """The part of the note beyond what was open on the invoice stays with the customer as an
+    advance on account, set off against the next invoice (round 8, owner 22 Dec 2026)."""
+    invoice = note.invoice
+    try:
+        number = allocate("customer_receipt", on_date=note.credit_date)
+    except NumberSeriesError as error:
+        raise SalesError(str(error)) from None
+    return CustomerAdvance.objects.create(
+        number=number,
+        customer=note.customer,
+        division=note.division,
+        receipt_date=note.credit_date,
+        account=None,
+        method=CustomerAdvance.Method.CREDIT_NOTE,
+        reference=note.number,
+        currency=invoice.currency,
+        amount=note.to_advance,
+        exchange_rate=invoice.exchange_rate,
+        rate_date=invoice.invoice_date,
+        amount_lkr=advance_lkr(note),
+        notes=(
+            f"Credit note {note.number} on invoice {invoice.number}, which was already paid: "
+            "kept for the customer's next invoice."
+        ),
+        status=CustomerAdvance.Status.APPROVED,
+        journal_entry=entry,
+        created_by=note.created_by,
+        approved_at=timezone.now(),
+    )
 
 
 def approve(user: User, note: CreditNote, comment: str = "") -> CreditNote:
@@ -372,9 +436,12 @@ def approve(user: User, note: CreditNote, comment: str = "") -> CreditNote:
             except NumberSeriesError as error:
                 raise SalesError(str(error)) from None
             invoice = TaxInvoice.objects.select_for_update().get(pk=note.invoice_id)
-            note.total_lkr = receipts.carrying(
-                invoice, note.total_amount, receipts.open_amount(invoice)
-            )
+            open_now = max(receipts.open_amount(invoice), Decimal("0"))
+            # Round 8: on a paid (or partly paid) invoice, what the note credits beyond what
+            # is open stays with the customer as an advance.
+            note.to_advance = max(note.total_amount - open_now, Decimal("0"))
+            taken = note.total_amount - note.to_advance
+            note.total_lkr = receipts.carrying(invoice, taken, open_now) if taken else Decimal("0")
             try:
                 entry = journal.post(
                     user,
@@ -388,6 +455,9 @@ def approve(user: User, note: CreditNote, comment: str = "") -> CreditNote:
             except AccountingError as error:
                 raise SalesError(str(error)) from None
             note.journal_entry = entry
+            if note.to_advance:
+                with audit_context("customer_advance_from_credit_note"):
+                    note.advance = _keep_as_advance(user, note, entry)
             # Owner's retest (15 Dec 2026): returned goods go back into stock.
             try:
                 finished.take_back(user, note)
@@ -396,7 +466,15 @@ def approve(user: User, note: CreditNote, comment: str = "") -> CreditNote:
             note.status = St.APPROVED
             note.updated_at = timezone.now()
             note.save(
-                update_fields=["number", "journal_entry", "status", "updated_at", "total_lkr"]
+                update_fields=[
+                    "number",
+                    "journal_entry",
+                    "status",
+                    "updated_at",
+                    "total_lkr",
+                    "to_advance",
+                    "advance",
+                ]
             )
         return note
 

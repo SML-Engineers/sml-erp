@@ -18,6 +18,11 @@ urlpatterns = [
         v.TermsDecideView.as_view(),
         name="fixed-asset-terms-decide",
     ),
+    path(
+        "fixed-assets/disposals/<int:pk>/decide/",
+        v.DisposalDecideView.as_view(),
+        name="fixed-asset-disposal-decide",
+    ),
     path("fixed-assets/<int:pk>/terms/", v.TermsView.as_view(), name="fixed-asset-terms"),
     path("fixed-assets/<int:pk>/", v.AssetDetailView.as_view(), name="fixed-asset"),
     path("fixed-assets/<int:pk>/dispose/", v.DisposeView.as_view(), name="fixed-asset-dispose"),

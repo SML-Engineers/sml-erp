@@ -40,7 +40,9 @@ export function sumDecimal(values: (string | null | undefined)[], scale = 2): st
 export function formatDecimal(value: string | null | undefined): string {
   if (value === null || value === undefined || value === "") return "";
   const [whole, fraction] = String(value).split(".");
-  const sign = whole.startsWith("-") ? "-" : "";
+  // Round 8: a nil balance came out as "-0.00"; zero has no sign.
+  const zero = !/[1-9]/.test(String(value));
+  const sign = whole.startsWith("-") && !zero ? "-" : "";
   const grouped = whole.replace("-", "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return `${sign}${grouped}${fraction !== undefined ? `.${fraction}` : ""}`;
 }

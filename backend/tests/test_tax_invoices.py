@@ -16,6 +16,7 @@ from apps.sales import deliveries, invoice_printing, invoices, orders, services,
 from apps.sales.deliveries import LineInput as DeliveryLine
 from apps.sales.models import (
     DeliveryNote,
+    SalesAccount,
     SalesOrder,
     TaxInvoice,
     TaxInvoiceLine,
@@ -395,6 +396,39 @@ def test_the_sales_accounts(accountant, executive):
     bad = {"division": "IM", "account": acc("1010").pk, "tooling_account": acc("4030").pk}
     assert client.put("/api/v1/sales-accounts/", bad, format="json").status_code == 400
     assert client.put("/api/v1/sales-accounts/", body, format="json").status_code == 200
+
+
+def test_new_quotation_lines_start_with_the_divisions_tax_code(accountant, executive):
+    """Round 8: an invoice for moulded caps took SSCL at the services rate (2.5%) because its
+    quotation line had VAT-SSCL. Each division's sales accounts now carry the tax code new
+    quotation lines start with (made goods: VAT-SSCL-M, 2.125%)."""
+    client = as_user(accountant)
+    body = {
+        "division": "IM",
+        "account": acc("4020").pk,
+        "tooling_account": acc("4030").pk,
+        "tax_code": "VAT-SSCL-M",
+    }
+    saved = client.put("/api/v1/sales-accounts/", body, format="json").json()
+    rows = {r["division"]["code"]: r for r in saved}
+    assert rows["IM"]["tax_code"] == "VAT-SSCL-M"
+    assert rows["IM"]["tooling_tax_code"] is None
+    defaults = as_user(executive).get("/api/v1/sales-tax-defaults/").json()
+    assert {"division": "IM", "tax_code": "VAT-SSCL-M", "tooling_tax_code": None} in defaults
+    # Leaving the code out keeps it; an empty one clears it; a purchases code is refused.
+    del body["tax_code"]
+    assert client.put("/api/v1/sales-accounts/", body, format="json").status_code == 200
+    kept = SalesAccount.objects.get(division__code="IM").tax_code
+    assert kept == TaxCode.objects.get(code="VAT-SSCL-M")
+    purchases = TaxCode.objects.filter(use="purchases").first()
+    if purchases is not None:
+        refused = client.put(
+            "/api/v1/sales-accounts/", body | {"tax_code": purchases.code}, format="json"
+        )
+        assert refused.status_code == 400
+    cleared = client.put("/api/v1/sales-accounts/", body | {"tax_code": ""}, format="json")
+    assert cleared.status_code == 200
+    assert SalesAccount.objects.get(division__code="IM").tax_code is None
 
 
 # --- Clear statuses of delivery notes (owner, 16 Nov 2026) -------------------------------------

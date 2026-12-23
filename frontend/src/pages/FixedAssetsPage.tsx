@@ -9,6 +9,7 @@ import {
   assetsKey,
   decideClassRate,
   decideTerms,
+  decideDisposal,
   getWaiting,
   proposeTerms,
   sendAllTerms,
@@ -27,7 +28,7 @@ import {
 } from "../api/assets";
 import { ApiError } from "../api/client";
 import { listPayAccounts } from "../api/payments";
-import { formatDecimal } from "../lib/decimal";
+import { formatDecimal, sumDecimal } from "../lib/decimal";
 import { useSure } from "../components/ConfirmDialog";
 import JournalLink from "../components/JournalLink";
 
@@ -134,7 +135,7 @@ function Register() {
                     <TermsText terms={a.terms} />
                   </td>
                   <td>
-                    {t(`fa.statuses.${a.status}`)}
+                    {a.disposal_waiting ? t("fa.disposalWaiting") : t(`fa.statuses.${a.status}`)}
                     {a.disposed_on && <div className="muted">{a.disposed_on}</div>}
                   </td>
                 </tr>
@@ -307,10 +308,14 @@ function Approvals() {
     mutationFn: ({ id, action }: { id: number; action: "approve" | "reject" }) => decideClassRate(id, action, reason),
     onSuccess: refresh,
   });
+  const disposals = useMutation({
+    mutationFn: ({ id, action }: { id: number; action: "approve" | "reject" }) => decideDisposal(id, action, reason),
+    onSuccess: refresh,
+  });
   const sendAll = useMutation({ mutationFn: sendAllTerms, onSuccess: refresh });
   const d = waiting.data;
   if (!d) return <ErrorLine error={waiting.error} />;
-  const decider = d.terms.some((x) => x.can_decide) || d.rates.some((x) => x.can_decide);
+  const decider = d.terms.some((x) => x.can_decide) || d.rates.some((x) => x.can_decide) || d.disposals.some((x) => x.can_decide);
   return (
     <>
       <p className="muted">{t("fa.approvalsHelp")}</p>
@@ -329,6 +334,73 @@ function Approvals() {
           <input value={reason} onChange={(e) => setReason(e.target.value)} />
         </label>
       )}
+      <section className="panel" aria-label={t("fa.waitingDisposals")}>
+        <h2>{t("fa.waitingDisposals")}</h2>
+        {d.disposals.length === 0 ? (
+          <p className="muted">{t("fa.nothingWaiting")}</p>
+        ) : (
+          <div className="table-wrap">
+            <table aria-label={t("fa.waitingDisposals")}>
+              <thead>
+                <tr>
+                  <th>{t("fa.code")}</th>
+                  <th>{t("fa.disposedOn")}</th>
+                  <th className="num">{t("fa.bookValue")}</th>
+                  <th className="num">{t("fa.proceeds")}</th>
+                  <th className="num">{t("fa.gainOrLoss")}</th>
+                  <th>{t("fa.reason")}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {d.disposals.map((x) => (
+                  <tr key={x.id}>
+                    <td>
+                      {x.asset} {x.asset_name}
+                      <div className="muted small">{x.asset_class}</div>
+                    </td>
+                    <td>{x.disposed_on}</td>
+                    <td className="num">{formatDecimal(x.book_value)}</td>
+                    <td className="num">
+                      {formatDecimal(x.proceeds)}
+                      {x.account && <div className="muted small">{x.account}</div>}
+                    </td>
+                    <td className="num">{formatDecimal(sumDecimal([x.proceeds, `-${x.book_value}`.replace("--", "")]))}</td>
+                    <td>
+                      {x.reason} <span className="muted small">{x.by}</span>
+                    </td>
+                    <td>
+                      {x.can_decide && (
+                        <div className="row-actions">
+                          <button
+                            type="button"
+                            className="small"
+                            aria-label={t("fa.approveOf", { code: x.asset })}
+                            disabled={disposals.isPending}
+                            onClick={() => void sure(t("confirm.approveDisposal", { code: x.asset }), t("fa.approve"), () => disposals.mutate({ id: x.id, action: "approve" }))}
+                          >
+                            {t("fa.approve")}
+                          </button>
+                          <button
+                            type="button"
+                            className="secondary small"
+                            aria-label={t("fa.rejectOf", { code: x.asset })}
+                            disabled={disposals.isPending}
+                            onClick={() => void sure(t("confirm.rejectDisposal", { code: x.asset }), t("fa.reject"), () => disposals.mutate({ id: x.id, action: "reject" }), true)}
+                          >
+                            {t("fa.reject")}
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <ErrorLine error={disposals.error} />
+      </section>
       <section className="panel" aria-label={t("fa.waitingTerms")}>
         <h2>{t("fa.waitingTerms")}</h2>
         {d.terms.length === 0 ? (
@@ -450,11 +522,24 @@ function Dispose({ asset }: { asset: FixedAssetRow }) {
     mutationFn: () => disposeAsset(asset.id, { disposed_on: day, proceeds, account: account ? Number(account) : null, reason }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: assetsKey }),
   });
+  const waiting = asset.disposal_waiting;
+  if (waiting)
+    return (
+      <section className="panel" aria-label={t("fa.dispose")}>
+        <h2>
+          {t("fa.dispose")}: {asset.code} {asset.name}
+        </h2>
+        <p className="notice" role="status">
+          {t("fa.disposalWaitingDetail", { date: waiting.disposed_on, amount: formatDecimal(waiting.proceeds), by: waiting.by })}
+        </p>
+      </section>
+    );
   return (
     <section className="panel form-grid" aria-label={t("fa.dispose")}>
       <h2 className="wide">
         {t("fa.dispose")}: {asset.code} {asset.name}
       </h2>
+      <p className="wide muted">{t("fa.disposeHelp")}</p>
       <label>
         {t("fa.disposedOn")}
         <input type="date" value={day} onChange={(e) => setDay(e.target.value)} />

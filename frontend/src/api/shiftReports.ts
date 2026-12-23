@@ -175,7 +175,8 @@ export interface ShiftReport extends ReportRow {
   can_ask: boolean;
   reopened_until: string | null;
   options: {
-    machines: { code: string; name: string }[];
+    /** last_counter: the machine's shot counter at the end of its last earlier run. */
+    machines: { code: string; name: string; last_counter?: number | null }[];
     orders: { id: number; number: string; item: string; mould: string }[];
     plan: {
       id: number;

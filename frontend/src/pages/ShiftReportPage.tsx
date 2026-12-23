@@ -264,6 +264,13 @@ function Report({ id, onBack }: { id: number; onBack: () => void }) {
   const put = (next: Partial<ReportValues>) => setValues({ ...v, ...next });
   const setRun = (i: number, next: Partial<RunValues>) => put({ runs: v.runs.map((x, n) => (n === i ? { ...x, ...next } : x)) });
   const o = r.options;
+  // Retest round 9: a run on a machine starts at the machine's last shot counter, if known.
+  const counterOf = (machine: string, typed: string) => {
+    if (typed.trim()) return typed;
+    const last = o.machines.find((m) => m.code === machine)?.last_counter;
+    return last == null ? "" : String(last);
+  };
+  const machineRun = (i: number, machine: string) => setRun(i, { machine, start_counter: counterOf(machine, v.runs[i].start_counter) });
   return (
     <>
       <p>
@@ -296,7 +303,14 @@ function Report({ id, onBack }: { id: number; onBack: () => void }) {
               <button
                 type="button"
                 className="secondary"
-                onClick={() => put({ runs: [...v.runs, { ...NEW_RUN, machine: p.machine, order: p.order, plan_entry: p.id }] })}
+                onClick={() =>
+                  put({
+                    runs: [
+                      ...v.runs,
+                      { ...NEW_RUN, machine: p.machine, order: p.order, plan_entry: p.id, start_counter: counterOf(p.machine, "") },
+                    ],
+                  })
+                }
               >
                 {t("shiftReport.enterRun")}
               </button>
@@ -322,7 +336,7 @@ function Report({ id, onBack }: { id: number; onBack: () => void }) {
               <div className="form-grid">
                 <label>
                   {t("shiftReport.machine")}
-                  <select value={x.machine} onChange={(e) => setRun(i, { machine: e.target.value })}>
+                  <select value={x.machine} onChange={(e) => machineRun(i, e.target.value)}>
                     <option value="">{t("shiftReport.choose")}</option>
                     {o.machines.map((m) => (
                       <option key={m.code} value={m.code}>
@@ -333,7 +347,7 @@ function Report({ id, onBack }: { id: number; onBack: () => void }) {
                 </label>
                 <ScanButton
                   label={t("shiftReport.scanMachine", { n: i + 1 })}
-                  onScan={(code) => setRun(i, { machine: code.toUpperCase() })}
+                  onScan={(code) => machineRun(i, code.toUpperCase())}
                 />
                 <label>
                   {t("shiftReport.order")}

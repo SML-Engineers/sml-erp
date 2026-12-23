@@ -96,8 +96,9 @@ def test_demo_data_covers_every_stage(settings, monkeypatch):
         "lost",
         "sent",
     ]
-    # Testing T9: the demo quotations of the sales part carry VAT and SSCL, not "No tax".
-    for q in Quotation.objects.exclude(lines__description__startswith="Drive shaft SH-600"):
+    # Testing T9: the demo quotations carry VAT and SSCL, not "No tax" (retest round 9: the
+    # drive shaft's too, so its invoice is a VAT invoice).
+    for q in Quotation.objects.all():
         assert all(line.tax_code and line.tax_code.code == "VAT-SSCL-M" for line in q.lines.all())
     # Round 8: made goods take SSCL at 2.125%, and new quotation lines start with that code.
     from apps.sales import invoices as sales_invoices

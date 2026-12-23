@@ -732,6 +732,14 @@ def test_a_credit_note_on_a_paid_invoice_stays_as_the_customers_advance(
     assert kept == [(kept[0][0], 0, note.total_amount, "WS", None)]
     assert sum(x[1] for x in entry) == sum(x[2] for x in entry)
 
+    # Round 8 retest: Receivables and statements no longer lists the paid invoice with a
+    # minus (it agrees with the invoice page and the ledger).
+    from apps.sales import receivables
+
+    as_at = note.credit_date
+    assert receivables.open_at([one], as_at)[one.pk] == 0
+    assert one.pk not in [i["invoice"].pk for i in receivables.open_items(accountant, as_at)]
+
     # The advance is set off against the customer's next invoice.
     open_before = receipts.open_amount(other)
     receipts.set_off(accountant, advance, other, str(note.total_amount))
@@ -761,3 +769,6 @@ def test_a_credit_note_on_a_partly_paid_invoice_keeps_only_the_excess(
     assert note.total_lkr == D("1000.00")
     assert receipts.open_amount(one) == 0
     assert note.advance.amount == note.to_advance
+    from apps.sales import receivables
+
+    assert receivables.open_at([one], note.credit_date)[one.pk] == 0

@@ -327,7 +327,12 @@ def approve(user: User, mj: ManualJournal, comment: str = "") -> ManualJournal:
                 entry = journal.reverse(
                     user,
                     mj.reverses,
-                    reason=f"{mj.number}: {mj.narration}",
+                    # The journal's narration already starts "Reversal of JV…: " (round 8
+                    # retest): say it once, and name the journal at the end.
+                    reason=(
+                        f"{mj.narration.removeprefix(f'Reversal of {mj.reverses.number}: ')}"
+                        f" ({mj.number})"
+                    ),
                     on_date=mj.entry_date,
                 )
                 mj.status = St.POSTED

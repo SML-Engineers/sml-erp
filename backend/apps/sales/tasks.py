@@ -23,3 +23,12 @@ def send_payment_reminders() -> int:
     from .receivables import send_reminders
 
     return send_reminders()
+
+
+@shared_task
+def analyse_drawing(analysis_id: int) -> None:
+    """Claude reads a quotation line's drawings and proposes the machining (owner, 24 Dec
+    2026); a minute or two, so it runs in the background."""
+    from .drawing_analysis import run
+
+    run(analysis_id)

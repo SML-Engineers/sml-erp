@@ -11,9 +11,16 @@ import {
   MATERIAL_FORMS,
   MATERIAL_KINDS,
   addDivisionRate,
+  addLabourRate,
   addMaterialRate,
   costingKey,
+  createLabourRole,
   createMaterial,
+  listLabourRates,
+  listLabourRoles,
+  removeLabourRate,
+  updateLabourRole,
+  type LabourRole,
   listDivisionRates,
   listMaterialRates,
   listMaterials,
@@ -53,6 +60,7 @@ export default function CostingRatesPage({ me }: { me: CurrentUser }) {
       <p className="muted">{t("costing.help")}</p>
       <DivisionRates canManage={canManage} />
       <Materials canManage={canManage} />
+      <LabourRoles canManage={canManage} />
     </main>
   );
 }
@@ -444,6 +452,180 @@ function MaterialPrices({ material, canManage }: { material: Material; canManage
         </form>
       )}
       <ErrorLine error={add.error ?? remove.error} />
+    </div>
+  );
+}
+
+// --- Labour roles (owner, 24 Dec 2026) ----------------------------------------------------
+
+/** Fitters, welders, helpers…: an hourly rate from a date, used on workshop quotations. */
+function LabourRoles({ canManage }: { canManage: boolean }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [inactive, setInactive] = useState(false);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [values, setValues] = useState({ code: "", name: "" });
+  const roles = useQuery({ queryKey: [...costingKey, "labour", inactive], queryFn: () => listLabourRoles(inactive) });
+  const current = roles.data?.find((r) => r.id === selected);
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: costingKey });
+  const add = useMutation({
+    mutationFn: () => createLabourRole(values),
+    onSuccess: (role) => {
+      setValues({ code: "", name: "" });
+      setSelected(role.id);
+      refresh();
+    },
+  });
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    add.mutate();
+  }
+
+  return (
+    <section className="panel" aria-label={t("costing.labourRoles")}>
+      <h2>{t("costing.labourRoles")}</h2>
+      <p className="muted">{t("costing.labourHelp")}</p>
+      <div className="toolbar">
+        <label className="check">
+          <input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />
+          {t("costing.showInactive")}
+        </label>
+      </div>
+      {canManage && (
+        <form className="inline-form" aria-label={t("costing.addLabourRole")} onSubmit={submit}>
+          <label>
+            {t("customers.code")}
+            <input className="code-input" value={values.code} required maxLength={20} onChange={(e) => setValues((now) => ({ ...now, code: e.target.value.toUpperCase() }))} />
+          </label>
+          <label>
+            {t("costing.name")}
+            <input value={values.name} required maxLength={100} placeholder={t("costing.labourExample")} onChange={(e) => setValues((now) => ({ ...now, name: e.target.value }))} />
+          </label>
+          <button type="submit" disabled={add.isPending}>
+            {t("costing.addLabourRole")}
+          </button>
+        </form>
+      )}
+      <ErrorLine error={add.error ?? roles.error} />
+      {current && <LabourRates key={current.id} role={current} canManage={canManage} />}
+      {roles.data && (
+        <DataTable
+          label={t("costing.labourRoles")}
+          rows={roles.data}
+          rowKey={(r) => r.id}
+          emptyText={t("costing.noLabourRoles")}
+          columns={[
+            {
+              id: "code",
+              header: t("customers.code"),
+              value: (r) => r.code,
+              cell: (r) => (
+                <button type="button" className="link-button mono" onClick={() => setSelected(r.id)}>
+                  {r.code}
+                </button>
+              ),
+            },
+            { id: "name", header: t("costing.name"), value: (r) => r.name },
+            { id: "rate", header: t("costing.hourlyToday"), value: (r) => r.current_rate ?? "", money: true, noTotal: true },
+            { id: "status", header: t("users.status"), value: (r) => (r.is_active ? t("users.active") : t("users.inactive")) },
+          ]}
+        />
+      )}
+    </section>
+  );
+}
+
+function LabourRates({ role, canManage }: { role: LabourRole; canManage: boolean }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const rates = useQuery({ queryKey: [...costingKey, "labour", role.id, "rates"], queryFn: () => listLabourRates(role.id) });
+  const [values, setValues] = useState({ effective_from: today(), rate: "", reason: "" });
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: costingKey });
+  const add = useMutation({
+    mutationFn: () => addLabourRate(role.id, values),
+    onSuccess: () => {
+      setValues({ effective_from: today(), rate: "", reason: "" });
+      refresh();
+    },
+  });
+  const remove = useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason: string }) => removeLabourRate(role.id, id, reason),
+    onSuccess: refresh,
+  });
+  const active = useMutation({
+    mutationFn: (reason: string) => updateLabourRole(role.id, { is_active: !role.is_active, reason }),
+    onSuccess: refresh,
+  });
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    add.mutate();
+  }
+
+  const title = t("costing.ratesOfRole", { code: role.code, name: role.name });
+  return (
+    <div className="panel" role="group" aria-label={title}>
+      <h3>{title}</h3>
+      {rates.data?.length === 0 && <p className="muted">{t("costing.noPrices")}</p>}
+      {rates.data && rates.data.length > 0 && (
+        <div className="table-wrap">
+          <table aria-label={title}>
+            <thead>
+              <tr>
+                <th>{t("costing.from")}</th>
+                <th className="num">{t("costing.perHour")}</th>
+                <th>{t("access.reason")}</th>
+                <th>{t("users.status")}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {rates.data.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.effective_from}</td>
+                  <td className="num">{formatDecimal(r.rate)}</td>
+                  <td>{r.reason}</td>
+                  <td>{r.in_force ? t("costing.started") : t("costing.future")}</td>
+                  <td>
+                    {canManage && !r.in_force && (
+                      <RemoveWithReason label={t("costing.remove")} pending={remove.isPending} onRemove={(reason) => remove.mutate({ id: r.id, reason })} />
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {canManage && role.is_active && (
+        <form className="inline-form" aria-label={t("costing.addRate")} onSubmit={submit}>
+          <label>
+            {t("costing.from")}
+            <input type="date" value={values.effective_from} min={today()} required onChange={(e) => setValues((now) => ({ ...now, effective_from: e.target.value }))} />
+          </label>
+          <label>
+            {t("costing.perHour")}
+            <input inputMode="decimal" className="num" value={values.rate} required onChange={(e) => setValues((now) => ({ ...now, rate: e.target.value }))} />
+          </label>
+          <label>
+            {t("access.reason")}
+            <input value={values.reason} onChange={(e) => setValues((now) => ({ ...now, reason: e.target.value }))} />
+          </label>
+          <button type="submit" disabled={add.isPending}>
+            {t("costing.addRate")}
+          </button>
+        </form>
+      )}
+      {canManage &&
+        (role.is_active ? (
+          <RemoveWithReason label={t("costing.deactivateRole")} pending={active.isPending} onRemove={(reason) => active.mutate(reason)} />
+        ) : (
+          <button type="button" className="secondary" disabled={active.isPending} onClick={() => active.mutate("")}>
+            {t("costing.reactivateRole")}
+          </button>
+        ))}
+      <ErrorLine error={add.error ?? remove.error ?? active.error} />
     </div>
   );
 }

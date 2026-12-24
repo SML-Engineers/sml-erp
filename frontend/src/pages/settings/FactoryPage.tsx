@@ -9,6 +9,7 @@ import type { CurrentUser } from "../../api/auth";
 import { ApiError } from "../../api/client";
 import {
   MOULDING_FIELDS,
+  WORKSHOP_FIELDS,
   addRate,
   createMachine,
   createSection,
@@ -466,8 +467,9 @@ function draftOf(machine: Machine | undefined, sectionCode: string): MachineDraf
     year: machine?.year?.toString() ?? "",
     status: machine?.status ?? "active",
     notes: machine?.notes ?? "",
+    capabilities: machine?.capabilities ?? "",
   };
-  for (const field of MOULDING_FIELDS) draft[field] = machine?.[field] ?? "";
+  for (const field of [...MOULDING_FIELDS, ...WORKSHOP_FIELDS]) draft[field] = machine?.[field] ?? "";
   return draft;
 }
 
@@ -487,13 +489,14 @@ function MachineForm(props: {
   const sectionType = props.sections.find((s) => s.code === draft.section)?.section_type;
   const showMoulding =
     sectionType === "moulding" || MOULDING_FIELDS.some((field) => draft[field] !== "");
+  const showWorkshop = sectionType === "machining" || WORKSHOP_FIELDS.some((field) => draft[field] !== "");
   const set = (field: string) => (value: string) => setDraft((now) => ({ ...now, [field]: value }));
 
   const payload = (): MachineChange => {
     const change: Record<string, unknown> = { ...draft, reason };
     if (existing?.in_use) delete change.code;
     change.year = draft.year === "" ? null : Number(draft.year);
-    for (const field of MOULDING_FIELDS) change[field] = draft[field] === "" ? null : draft[field];
+    for (const field of [...MOULDING_FIELDS, ...WORKSHOP_FIELDS]) change[field] = draft[field] === "" ? null : draft[field];
     return change as MachineChange;
   };
   const save = useMutation({
@@ -569,6 +572,23 @@ function MachineForm(props: {
             <fieldset className="wide form-grid">
               <legend>{t("factory.mouldingSize")}</legend>
               {MOULDING_FIELDS.map((field) => text(field, t(`factory.field.${field}`), "number"))}
+            </fieldset>
+          )}
+          {showWorkshop && (
+            <fieldset className="wide form-grid">
+              <legend>{t("factory.workshopSize")}</legend>
+              <p className="muted wide">{t("factory.workshopSizeHelp")}</p>
+              {WORKSHOP_FIELDS.map((field) => text(field, t(`factory.field.${field}`), "number"))}
+              <label className="wide">
+                {t("factory.capabilities")}
+                <textarea
+                  rows={2}
+                  value={draft.capabilities}
+                  disabled={!editable}
+                  placeholder={t("factory.capabilitiesPlaceholder")}
+                  onChange={(e) => set("capabilities")(e.target.value)}
+                />
+              </label>
             </fieldset>
           )}
           <label className="wide">

@@ -98,6 +98,30 @@ class Machine(models.Model):
         "Maximum mould thickness (mm)", max_digits=7, decimal_places=1, null=True, blank=True
     )
 
+    # Workshop machines (owner, 24 Dec 2026): the largest work the machine takes, so a
+    # quotation from a drawing (sales.drawing_analysis) only proposes machines the part fits.
+    # A lathe has a diameter and length; a mill or grinder its table length, width and height.
+    max_diameter_mm = models.DecimalField(
+        "Maximum workpiece diameter (mm)", max_digits=8, decimal_places=1, null=True, blank=True
+    )
+    max_length_mm = models.DecimalField(
+        "Maximum workpiece length (mm)", max_digits=8, decimal_places=1, null=True, blank=True
+    )
+    max_width_mm = models.DecimalField(
+        "Maximum workpiece width (mm)", max_digits=8, decimal_places=1, null=True, blank=True
+    )
+    max_height_mm = models.DecimalField(
+        "Maximum workpiece height or thickness (mm)",
+        max_digits=8,
+        decimal_places=1,
+        null=True,
+        blank=True,
+    )
+    capabilities = models.TextField(
+        blank=True,
+        help_text="What the machine does well, e.g. CNC 3-axis, threading, tolerance 0.01 mm.",
+    )
+
     created_at = models.DateTimeField(default=timezone.now)
     first_used_at = models.DateTimeField(null=True, blank=True, editable=False)
 
@@ -915,3 +939,60 @@ class CostingRate(models.Model):
 
     def __str__(self):
         return f"{self.division.code} from {self.effective_from}"
+
+
+class LabourRole(models.Model):
+    """A kind of labour priced by the hour on workshop quotations (owner, 24 Dec 2026):
+    fitters, welders, helpers and so on. Kept by the Accountant with the other costing rates.
+    The code is fixed once a quotation has used it (masters_labourrole_guard)."""
+
+    code = models.CharField(max_length=20, unique=True)
+    name = models.CharField(max_length=100)
+    notes = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    first_used_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        ordering = ["code"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(code__regex=CODE_REGEX), name="masters_labourrole_code_format"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.code} {self.name}"
+
+
+class LabourRate(models.Model):
+    """A labour role's hourly rate in LKR from a date (rule 11). Once its date has arrived it
+    is never changed or removed (masters_labourrate_guard); a later rate replaces it."""
+
+    is_structure = True
+
+    role = models.ForeignKey(LabourRole, on_delete=models.PROTECT, related_name="rates")
+    effective_from = models.DateField()
+    rate = models.DecimalField("Hourly rate (LKR)", max_digits=18, decimal_places=2)
+    reason = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["role", "-effective_from"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["role", "effective_from"], name="masters_labourrate_one_per_day"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(rate__gte=0), name="masters_labourrate_not_negative"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.role.code} from {self.effective_from}: LKR {self.rate}/h"

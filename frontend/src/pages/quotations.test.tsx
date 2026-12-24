@@ -271,6 +271,8 @@ const costingPage: CostingPage = {
     { id: 5, code: "C-LAT-01", name: "CNC lathe", rate: "3000.00" },
     { id: 6, code: "M-MIL-01", name: "Milling 1", rate: "2400.00" },
   ],
+  labour_roles: [{ id: 8, code: "FIT", name: "Fitter", rate: "1000.00" }],
+  drawing_analysis: false,
   lines: [
     {
       line_no: 1,
@@ -327,6 +329,8 @@ const costedLine: CostingLine = {
     notes: "",
     operations: [{ machine: { id: 5, code: "C-LAT-01", name: "CNC lathe" }, description: "Turn", minutes: "12.000", rate: "3000.00" }],
     extras: [{ description: "Transport", amount: "2000.00", per_order: true }],
+    labour: [],
+    material_items: [],
     ...noMoulding,
     updated_by: "Sales",
     updated_at: "2026-10-31T10:00:00",
@@ -335,7 +339,9 @@ const costedLine: CostingLine = {
     {
       quantity: "10.000",
       material: "728.28",
+      material_items: "0.00",
       machining: "840.00",
+      labour: "0.00",
       hours_per_1000: null,
       rejects: "0.00",
       packing: "0.00",
@@ -356,7 +362,9 @@ const costedLine: CostingLine = {
     {
       quantity: "50.000",
       material: "728.28",
+      material_items: "0.00",
       machining: "840.00",
+      labour: "0.00",
       hours_per_1000: null,
       rejects: "0.00",
       packing: "0.00",
@@ -509,7 +517,9 @@ test("a moulded line is costed from resin, cavities, cycle time, packing and the
   const mouldResult: CostingResult = {
     quantity: "10000.000",
     material: "5.47",
+    material_items: "0.00",
     machining: "4.00",
+    labour: "0.00",
     hours_per_1000: "1.39",
     rejects: "0.28",
     setup: "0.36",

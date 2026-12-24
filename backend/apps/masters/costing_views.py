@@ -14,7 +14,7 @@ from apps.core.models import Division
 from apps.core.permissions import AreaAccess
 
 from . import costing_rates
-from .models import CostingRate, Material, MaterialRate
+from .models import CostingRate, LabourRate, LabourRole, Material, MaterialRate
 from .services import MastersError
 
 
@@ -246,6 +246,96 @@ class CostingRateDetailView(_Costing):
         rate = get_object_or_404(CostingRate, pk=pk)
         try:
             costing_rates.remove_costing_rate(request.user, rate, _reason(request))
+        except MastersError as error:
+            return _error(error)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# --- Labour roles (owner, 24 Dec 2026) --------------------------------------------------
+
+
+class LabourRateSerializer(MaterialRateSerializer):
+    class Meta(MaterialRateSerializer.Meta):
+        model = LabourRate
+
+
+class LabourRoleSerializer(serializers.ModelSerializer):
+    current_rate = serializers.SerializerMethodField()
+    in_use = serializers.SerializerMethodField()
+
+    class Meta:
+        model = LabourRole
+        fields = ["id", "code", "name", "notes", "is_active", "current_rate", "in_use"]
+
+    def get_current_rate(self, role):
+        rate = costing_rates.labour_rate_on(role, timezone.localdate())
+        return None if rate is None else str(rate)
+
+    def get_in_use(self, role) -> bool:
+        return role.first_used_at is not None
+
+
+class LabourRoleInput(serializers.Serializer):
+    code = serializers.CharField(max_length=30, required=False, allow_blank=True)
+    name = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    notes = serializers.CharField(required=False, allow_blank=True)
+    is_active = serializers.BooleanField(required=False)
+    reason = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class LabourRoleListView(_Costing):
+    def get(self, request):
+        rows = LabourRole.objects.prefetch_related("rates")
+        if request.query_params.get("include_inactive") not in ("1", "true"):
+            rows = rows.filter(is_active=True)
+        return Response(LabourRoleSerializer(rows, many=True).data)
+
+    def post(self, request):
+        data = LabourRoleInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        try:
+            role = costing_rates.create_labour_role(request.user, dict(data.validated_data))
+        except MastersError as error:
+            return _error(error)
+        return Response(LabourRoleSerializer(role).data, status=status.HTTP_201_CREATED)
+
+
+class LabourRoleDetailView(_Costing):
+    def patch(self, request, pk):
+        role = get_object_or_404(LabourRole, pk=pk)
+        data = LabourRoleInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        values = dict(data.validated_data)
+        reason = values.pop("reason")
+        values.pop("code", None)  # a role's code never changes
+        try:
+            role = costing_rates.update_labour_role(request.user, role, values, reason)
+        except MastersError as error:
+            return _error(error)
+        return Response(LabourRoleSerializer(role).data)
+
+
+class LabourRatesView(_Costing):
+    def get(self, request, pk):
+        role = get_object_or_404(LabourRole, pk=pk)
+        return Response(LabourRateSerializer(role.rates.all(), many=True).data)
+
+    def post(self, request, pk):
+        role = get_object_or_404(LabourRole, pk=pk)
+        data = RateInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        try:
+            rate = costing_rates.add_labour_rate(request.user, role, **data.validated_data)
+        except MastersError as error:
+            return _error(error)
+        return Response(LabourRateSerializer(rate).data, status=status.HTTP_201_CREATED)
+
+
+class LabourRateDetailView(_Costing):
+    def delete(self, request, pk, rate_pk):
+        rate = get_object_or_404(LabourRate, pk=rate_pk, role_id=pk)
+        try:
+            costing_rates.remove_labour_rate(request.user, rate, _reason(request))
         except MastersError as error:
             return _error(error)
         return Response(status=status.HTTP_204_NO_CONTENT)

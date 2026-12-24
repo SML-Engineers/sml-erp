@@ -36,6 +36,8 @@ from .models import (
     Quotation,
     QuotationCosting,
     QuotationCostingExtra,
+    QuotationCostingLabour,
+    QuotationCostingMaterialItem,
     QuotationCostingOperation,
     QuotationFile,
     QuotationImage,
@@ -444,6 +446,8 @@ def _copy_costing(old_line, new_line) -> None:
     copied = QuotationCosting.objects.get(pk=source.pk)
     operations = list(source.operations.all())
     extras = list(source.extras.all())
+    labour = list(source.labour.all())
+    items = list(source.material_items.all())
     copied.pk = None
     copied.id = None
     copied.line = new_line
@@ -464,6 +468,27 @@ def _copy_costing(old_line, new_line) -> None:
             description=extra.description,
             amount=extra.amount,
             per_order=extra.per_order,
+        )
+    for row in labour:
+        QuotationCostingLabour.objects.create(
+            costing=copied,
+            seq=row.seq,
+            role=row.role,
+            description=row.description,
+            hours=row.hours,
+            per_order=row.per_order,
+            rate=row.rate,
+        )
+    for item in items:
+        QuotationCostingMaterialItem.objects.create(
+            costing=copied,
+            seq=item.seq,
+            description=item.description,
+            specification=item.specification,
+            quantity=item.quantity,
+            unit=item.unit,
+            unit_cost=item.unit_cost,
+            per_order=item.per_order,
         )
 
 

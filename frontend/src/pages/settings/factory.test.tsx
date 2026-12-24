@@ -63,6 +63,11 @@ const moulder: Machine = {
   tie_bar_v_mm: null,
   max_mould_height_mm: null,
   max_mould_thickness_mm: null,
+  max_diameter_mm: null,
+  max_length_mm: null,
+  max_width_mm: null,
+  max_height_mm: null,
+  capabilities: "",
   in_use: true,
   has_photo: false,
   current_rate: "3200.50",
@@ -144,8 +149,11 @@ test("the admin adds a machine to a section", async () => {
   const form = screen.getByRole("region", { name: "Add machine" });
   fireEvent.change(within(form).getByLabelText("Code"), { target: { value: "m-mil-01" } });
   fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Milling 1" } });
-  // Not a moulding section: no moulding size fields.
+  // Not a moulding section: no moulding size fields, but the workshop sizes (24 Dec 2026).
   expect(within(form).queryByLabelText("Clamping force (t)")).not.toBeInTheDocument();
+  fireEvent.change(within(form).getByLabelText("Largest length (mm)"), { target: { value: "800" } });
+  fireEvent.change(within(form).getByLabelText("Largest width (mm)"), { target: { value: "300" } });
+  fireEvent.change(within(form).getByLabelText("What it does well"), { target: { value: "Slotting, keyways" } });
   fireEvent.click(within(form).getByRole("button", { name: "Save" }));
 
   await waitFor(() =>
@@ -162,6 +170,10 @@ test("the admin adds a machine to a section", async () => {
     status: "active",
     year: null,
     clamping_force_t: null,
+    max_length_mm: "800",
+    max_width_mm: "300",
+    max_diameter_mm: null,
+    capabilities: "Slotting, keyways",
   });
 });
 

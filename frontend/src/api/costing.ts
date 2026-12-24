@@ -89,3 +89,29 @@ export const addDivisionRate = (rate: {
 }) => apiSend<DivisionRate>("POST", "/costing/division-rates/", rate);
 export const removeDivisionRate = (id: number, reason: string) =>
   apiSend<null>("DELETE", `/costing/division-rates/${id}/`, { reason });
+
+// --- Labour roles (owner, 24 Dec 2026): fitters and other labour on workshop quotations ---
+
+export interface LabourRole {
+  id: number;
+  code: string;
+  name: string;
+  notes: string;
+  is_active: boolean;
+  /** LKR per hour in force today, as text; null when no rate has started. */
+  current_rate: string | null;
+  in_use: boolean;
+}
+
+export type LabourRoleChange = Partial<Pick<LabourRole, "code" | "name" | "notes" | "is_active">> & { reason?: string };
+
+export const listLabourRoles = (includeInactive: boolean) =>
+  apiGet<LabourRole[]>(`/costing/labour-roles/${includeInactive ? "?include_inactive=1" : ""}`);
+export const createLabourRole = (change: LabourRoleChange) => apiSend<LabourRole>("POST", "/costing/labour-roles/", change);
+export const updateLabourRole = (id: number, change: LabourRoleChange) =>
+  apiSend<LabourRole>("PATCH", `/costing/labour-roles/${id}/`, change);
+export const listLabourRates = (id: number) => apiGet<MaterialRate[]>(`/costing/labour-roles/${id}/rates/`);
+export const addLabourRate = (id: number, rate: { effective_from: string; rate: string; reason: string }) =>
+  apiSend<MaterialRate>("POST", `/costing/labour-roles/${id}/rates/`, rate);
+export const removeLabourRate = (id: number, rateId: number, reason: string) =>
+  apiSend<null>("DELETE", `/costing/labour-roles/${id}/rates/${rateId}/`, { reason });

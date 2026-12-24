@@ -9,6 +9,10 @@ Machining, for one piece, in LKR (spec 5.5):
 - Setup: setup hours × the division's setup rate ÷ the quantity ordered.
 - Subcontract: heat treatment, plating, transport and so on, per piece, or for the whole
   order and then shared over the quantity.
+- Material items (owner, 24 Dec 2026): raw material and bought-in parts from the quotation
+  maker's Excel list, quantity × unit cost, per piece or for the whole order.
+- Labour (owner, 24 Dec 2026): fitters' and other labour hours × that role's hourly rate on
+  the quotation's date, per piece or for the whole order.
 - Overhead: the overhead % on the direct cost above. Cost = direct cost + overhead.
 - Markup: the margin % entered on the costing is a markup on the cost. Suggested price =
   cost + markup (spec 5.1).
@@ -49,12 +53,14 @@ from apps.core.audit import audit_context
 from apps.core.models import User
 from apps.masters import costing_rates
 from apps.masters import services as masters
-from apps.masters.models import Machine, Material
+from apps.masters.models import LabourRole, Machine, Material
 
 from .models import (
     Quotation,
     QuotationCosting,
     QuotationCostingExtra,
+    QuotationCostingLabour,
+    QuotationCostingMaterialItem,
     QuotationCostingOperation,
     QuotationLine,
 )
@@ -67,6 +73,8 @@ PI = Decimal("3.14159265358979323846")
 HEX_AREA = Decimal("0.86602540378443864676")  # area of a hexagon = 0.866 × across flats²
 MAX_OPERATIONS = 30
 MAX_EXTRAS = 20
+MAX_LABOUR = 20
+MAX_MATERIAL_ITEMS = 100
 FORMS_BY_SIZE = {
     Material.Form.ROUND_BAR: ("diameter",),
     Material.Form.HEX_BAR: ("size across flats",),
@@ -91,6 +99,24 @@ class ExtraInput:
 
 
 @dataclass
+class LabourInput:
+    role: LabourRole | None
+    hours: object
+    description: str = ""
+    per_order: bool = False
+
+
+@dataclass
+class MaterialItemInput:
+    description: str
+    quantity: object
+    unit_cost: object
+    specification: str = ""
+    unit: str = ""
+    per_order: bool = False
+
+
+@dataclass
 class CostingInput:
     material: Material | None = None
     size_a_mm: object = None
@@ -104,6 +130,8 @@ class CostingInput:
     notes: str = ""
     operations: list[OperationInput] = field(default_factory=list)
     extras: list[ExtraInput] = field(default_factory=list)
+    labour: list[LabourInput] = field(default_factory=list)
+    material_items: list[MaterialItemInput] = field(default_factory=list)
     # Moulding (P15-05). `material` is then the resin.
     method: str | None = None  # machining or moulding; by default from the division
     masterbatch: Material | None = None
@@ -231,7 +259,27 @@ def figures(costing: QuotationCosting, quantity: Decimal, unit_price, exchange_r
     subcontract = _cent(
         sum((e.amount / quantity if e.per_order else e.amount for e in extras), Decimal(0))
     )
-    direct = material + machining + rejects + setup + packing + subcontract
+    material_items = _cent(
+        sum(
+            (
+                i.quantity * i.unit_cost / quantity if i.per_order else i.quantity * i.unit_cost
+                for i in costing.material_items.all()
+            ),
+            Decimal(0),
+        )
+    )
+    labour = _cent(
+        sum(
+            (
+                x.hours * x.rate / quantity if x.per_order else x.hours * x.rate
+                for x in costing.labour.all()
+            ),
+            Decimal(0),
+        )
+    )
+    direct = (
+        material + material_items + machining + labour + rejects + setup + packing + subcontract
+    )
     overhead = _cent(direct * costing.overhead_pct / HUNDRED)
     cost = direct + overhead
     margin = _cent(cost * costing.margin_pct / HUNDRED)
@@ -251,7 +299,9 @@ def figures(costing: QuotationCosting, quantity: Decimal, unit_price, exchange_r
     return {
         "quantity": quantity,
         "material": material,
+        "material_items": material_items,
         "machining": machining,
+        "labour": labour,
         "hours_per_1000": hours_per_1000,
         "rejects": rejects,
         "setup": setup,
@@ -414,6 +464,74 @@ def _extras(data: CostingInput) -> list[dict]:
                 "description": description,
                 "amount": amount,
                 "per_order": bool(extra.per_order),
+            }
+        )
+    return rows
+
+
+def _labour(quotation: Quotation, data: CostingInput) -> list[dict]:
+    if len(data.labour) > MAX_LABOUR:
+        raise SalesError(f"At most {MAX_LABOUR} labour rows.")
+    rows = []
+    for n, item in enumerate(data.labour, start=1):
+        where = f"Labour {n}: "
+        role = item.role
+        if not isinstance(role, LabourRole):
+            raise SalesError(where + "choose the kind of labour, for example Fitter.")
+        if not role.is_active:
+            raise SalesError(where + f"labour role {role.code} is inactive.")
+        try:
+            hours = _number(item.hours, "hours", 3, positive=True, maximum=Decimal("99999"))
+        except SalesError as error:
+            raise SalesError(where + str(error)) from None
+        if hours is None:
+            raise SalesError(where + "enter the hours.")
+        rate = costing_rates.labour_rate_on(role, quotation.quote_date)
+        if rate is None:
+            raise SalesError(
+                where + f"{role.name} has no hourly rate on {quotation.quote_date:%d/%m/%Y}. "
+                "Ask the Accountant to enter one."
+            )
+        rows.append(
+            {
+                "seq": n,
+                "role": role,
+                "hours": hours,
+                "rate": rate,
+                "per_order": bool(item.per_order),
+                "description": (item.description or "").strip()[:100],
+            }
+        )
+    return rows
+
+
+def _material_items(data: CostingInput) -> list[dict]:
+    if len(data.material_items) > MAX_MATERIAL_ITEMS:
+        raise SalesError(f"At most {MAX_MATERIAL_ITEMS} material items.")
+    rows = []
+    for n, item in enumerate(data.material_items, start=1):
+        where = f"Material item {n}: "
+        description = (item.description or "").strip()[:200]
+        if not description:
+            raise SalesError(where + "say what it is, for example MS plate.")
+        try:
+            quantity = _number(item.quantity, "quantity", 3, positive=True)
+            unit_cost = _number(item.unit_cost, "unit cost", 2)
+        except SalesError as error:
+            raise SalesError(where + str(error)) from None
+        if quantity is None:
+            raise SalesError(where + "enter the quantity.")
+        if unit_cost is None:
+            raise SalesError(where + "enter the unit cost.")
+        rows.append(
+            {
+                "seq": n,
+                "description": description,
+                "specification": (item.specification or "").strip()[:200],
+                "quantity": quantity,
+                "unit": (item.unit or "").strip()[:20],
+                "unit_cost": unit_cost,
+                "per_order": bool(item.per_order),
             }
         )
     return rows
@@ -587,6 +705,8 @@ def save(user: User, quotation: Quotation, line_no: int, data: CostingInput) -> 
             operations = _operations(quotation, data)
         values |= _packing_and_tooling(data)
         extras = _extras(data)
+        labour = _labour(quotation, data)
+        items = _material_items(data)
         pct = Decimal("999.99")
         overhead = _number(data.overhead_pct, "overhead %", 2, maximum=pct)
         margin = _number(data.margin_pct, "margin %", 2, maximum=pct)
@@ -605,11 +725,19 @@ def save(user: User, quotation: Quotation, line_no: int, data: CostingInput) -> 
         costing, _created = QuotationCosting.objects.update_or_create(line=line, defaults=values)
         costing.operations.all().delete()
         costing.extras.all().delete()
+        costing.labour.all().delete()
+        costing.material_items.all().delete()
         QuotationCostingOperation.objects.bulk_create(
             QuotationCostingOperation(costing=costing, **op) for op in operations
         )
         QuotationCostingExtra.objects.bulk_create(
             QuotationCostingExtra(costing=costing, **extra) for extra in extras
+        )
+        QuotationCostingLabour.objects.bulk_create(
+            QuotationCostingLabour(costing=costing, **row) for row in labour
+        )
+        QuotationCostingMaterialItem.objects.bulk_create(
+            QuotationCostingMaterialItem(costing=costing, **row) for row in items
         )
         # T5 (testing, 21 Nov 2026): an empty costing would count the line at no cost and hide
         # the "no costing" warning, so the Director would see a margin that isn't real.
@@ -624,6 +752,8 @@ def save(user: User, quotation: Quotation, line_no: int, data: CostingInput) -> 
                 masters.mark_used(material)
         for machine in {op["machine"] for op in operations} | {costing.machine} - {None}:
             masters.mark_used(machine)
+        for role in {row["role"] for row in labour}:
+            masters.mark_used(role)
         return costing
 
 
@@ -756,6 +886,27 @@ def _costing_body(costing: QuotationCosting) -> dict:
             {"description": e.description, "amount": str(e.amount), "per_order": e.per_order}
             for e in costing.extras.all()
         ],
+        "labour": [
+            {
+                "role": _ref(x.role),
+                "description": x.description,
+                "hours": str(x.hours),
+                "per_order": x.per_order,
+                "rate": str(x.rate),
+            }
+            for x in costing.labour.select_related("role")
+        ],
+        "material_items": [
+            {
+                "description": i.description,
+                "specification": i.specification,
+                "quantity": str(i.quantity),
+                "unit": i.unit,
+                "unit_cost": str(i.unit_cost),
+                "per_order": i.per_order,
+            }
+            for i in costing.material_items.all()
+        ],
         "method": costing.method,
         "masterbatch": _ref(costing.masterbatch),
         "masterbatch_rate": _text(costing.masterbatch_rate),
@@ -778,6 +929,12 @@ def _costing_body(costing: QuotationCosting) -> dict:
     }
 
 
+def _analysis_configured() -> bool:
+    from . import drawing_analysis
+
+    return drawing_analysis.is_configured()
+
+
 def page(user: User, quotation: Quotation) -> dict:
     """Everything the costing screen needs: each line's costing and results, and, for the
     creator of a draft, the rates in force on the quotation's date to choose from."""
@@ -793,9 +950,13 @@ def page(user: User, quotation: Quotation) -> dict:
         "quote_date": on,
         "can_edit": editable,
         "default_method": default_method(quotation),
+        # Workshop quotations from drawings (owner, 24 Dec 2026): Claude is set up on the
+        # server (an API key), so the "Suggest from drawing" button can be offered.
+        "drawing_analysis": _analysis_configured(),
         "defaults": None,
         "materials": [],
         "machines": [],
+        "labour_roles": [],
         "lines": [],
     }
     rates = costing_rates.costing_rate_on(quotation.division, on)
@@ -835,6 +996,12 @@ def page(user: User, quotation: Quotation) -> dict:
                         "name": machine.name,
                         "rate": str(rate),
                     }
+                )
+        for role in LabourRole.objects.filter(is_active=True):
+            rate = costing_rates.labour_rate_on(role, on)
+            if rate is not None:
+                body["labour_roles"].append(
+                    {"id": role.id, "code": role.code, "name": role.name, "rate": str(rate)}
                 )
     lines = quotation.lines.prefetch_related("breaks").select_related(
         "costing__material",

@@ -161,8 +161,10 @@ def standard(order) -> dict | None:
         kg = costing.weight_kg or ZERO
     material = f["material"]
     return {
-        "material": material,
-        "machine": f["machining"] + f["overhead"],
+        # Workshop material items and labour (owner, 24 Dec 2026) are counted with the
+        # material and the machine time; per kg stays the bar stock's own price.
+        "material": material + f["material_items"],
+        "machine": f["machining"] + f["labour"] + f["overhead"],
         "rejects": f["rejects"],
         "outside": f["packing"] + per_piece,
         "setup": (costing.setup_hours * costing.setup_rate).quantize(CENT, ROUND_HALF_UP),

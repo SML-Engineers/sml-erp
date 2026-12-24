@@ -15,9 +15,19 @@ from apps.accounting.models import TaxCode
 from apps.core import approvals
 from apps.core.models import ApprovalState, Division
 from apps.core.permissions import AreaAccess
-from apps.masters.models import Customer, CustomerContact, Machine, Material
+from apps.masters.models import Customer, CustomerContact, LabourRole, Machine, Material
 
-from . import costing, orders, printing, proformas, quotation_email, services, workflow
+from . import (
+    costing,
+    costing_excel,
+    drawing_analysis,
+    orders,
+    printing,
+    proformas,
+    quotation_email,
+    services,
+    workflow,
+)
 from .document_pdf import before_vat, tax_rows
 from .models import Quotation, QuotationFile, QuotationImage
 from .services import BreakInput, LineInput, SalesError
@@ -492,6 +502,22 @@ class ExtraSerializer(serializers.Serializer):
     per_order = serializers.BooleanField(required=False, default=False)
 
 
+class LabourSerializer(serializers.Serializer):
+    role = serializers.IntegerField(allow_null=True)
+    hours = serializers.CharField(max_length=30, allow_blank=True)
+    description = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    per_order = serializers.BooleanField(required=False, default=False)
+
+
+class MaterialItemSerializer(serializers.Serializer):
+    description = serializers.CharField(max_length=200, allow_blank=True)
+    specification = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    quantity = serializers.CharField(max_length=30, allow_blank=True)
+    unit = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    unit_cost = serializers.CharField(max_length=30, allow_blank=True)
+    per_order = serializers.BooleanField(required=False, default=False)
+
+
 def _optional_text():
     return serializers.CharField(max_length=30, required=False, allow_blank=True, allow_null=True)
 
@@ -509,6 +535,8 @@ class CostingInputSerializer(serializers.Serializer):
     notes = serializers.CharField(required=False, allow_blank=True)
     operations = OperationSerializer(many=True, required=False)
     extras = ExtraSerializer(many=True, required=False)
+    labour = LabourSerializer(many=True, required=False)
+    material_items = MaterialItemSerializer(many=True, required=False)
     method = serializers.ChoiceField(
         choices=["machining", "moulding"], required=False, allow_null=True
     )
@@ -556,6 +584,26 @@ def _costing_input(data: dict) -> costing.CostingInput:
         extras=[
             costing.ExtraInput(e["description"], e["amount"], e.get("per_order", False))
             for e in data.get("extras", [])
+        ],
+        labour=[
+            costing.LabourInput(
+                role=_record(LabourRole, x["role"], "labour role"),
+                hours=x["hours"],
+                description=x.get("description", ""),
+                per_order=x.get("per_order", False),
+            )
+            for x in data.get("labour", [])
+        ],
+        material_items=[
+            costing.MaterialItemInput(
+                description=i["description"],
+                quantity=i["quantity"],
+                unit_cost=i["unit_cost"],
+                specification=i.get("specification", ""),
+                unit=i.get("unit", ""),
+                per_order=i.get("per_order", False),
+            )
+            for i in data.get("material_items", [])
         ],
         notes=data.get("notes", ""),
         method=data.get("method"),
@@ -613,7 +661,8 @@ class QuotationLineCostingView(_Sales):
         data = CostingInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         try:
-            costing.save(request.user, quotation, line_no, _costing_input(data.validated_data))
+            entered = _costing_input(data.validated_data)
+            costing.save(request.user, quotation, line_no, entered)
         except SalesError as error:
             return _error(error)
         return Response(costing.page(request.user, Quotation.objects.get(pk=quotation.pk)))
@@ -639,6 +688,84 @@ class QuotationLineUsePriceView(_Sales):
         except SalesError as error:
             return _error(error)
         return Response(costing.page(request.user, Quotation.objects.get(pk=quotation.pk)))
+
+
+# --- Workshop quotations from drawings (owner, 24 Dec 2026) -------------------------------
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _xlsx(content: bytes, name: str) -> HttpResponse:
+    response = HttpResponse(content, content_type=XLSX)
+    response["Content-Disposition"] = f'attachment; filename="{name}"'
+    return response
+
+
+class DrawingAnalysisView(_Sales):
+    """Claude's proposal from a line's drawings: ask for one (POST), or read the latest."""
+
+    access_write_level = "enter"
+
+    def get(self, request, pk, line_no):
+        quotation = _costing_quotation(request, pk)
+        latest = drawing_analysis.latest(quotation, line_no)
+        return Response(
+            {
+                "configured": drawing_analysis.is_configured(),
+                "analysis": None if latest is None else drawing_analysis.body(latest),
+            }
+        )
+
+    def post(self, request, pk, line_no):
+        quotation = _costing_quotation(request, pk)
+        try:
+            analysis = drawing_analysis.start(
+                request.user, quotation, line_no, str(request.data.get("instructions", ""))
+            )
+        except SalesError as error:
+            return _error(error)
+        analysis.refresh_from_db()
+        return Response(
+            {"configured": True, "analysis": drawing_analysis.body(analysis)},
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+
+class MaterialListReadView(_Sales):
+    """Read the quotation maker's Excel material list for a line. Nothing is saved: the rows
+    go into the costing page, to be checked and saved with the costing."""
+
+    access_write_level = "enter"
+    parser_classes = [MultiPartParser]
+
+    def post(self, request, pk, line_no):
+        quotation = _costing_quotation(request, pk)
+        if not services.can_edit(request.user, quotation):
+            return _error("Only the person who made the quotation changes its costing.")
+        uploaded = request.FILES.get("file")
+        if uploaded is None:
+            return _error("Choose the Excel file of materials.")
+        if uploaded.size > costing_excel.MAX_BYTES:
+            return _error("The file must be 5 MB or smaller.")
+        try:
+            items = costing_excel.read_material_list(uploaded.read())
+        except SalesError as error:
+            return _error(error)
+        return Response({"line_no": line_no, "items": items})
+
+
+class MaterialTemplateView(_Sales):
+    def get(self, request):
+        return _xlsx(costing_excel.material_template(), "material-list-template.xlsx")
+
+
+class CostingWorkbookView(_Sales):
+    """The offer and its full costing as Excel: internal, for those who see the costing."""
+
+    def get(self, request, pk):
+        quotation = _costing_quotation(request, pk)
+        name = f"{quotation.number}-Rev{quotation.revision}-costing.xlsx"
+        return _xlsx(costing_excel.costing_workbook(quotation), name)
 
 
 # --- Approval, sending, outcome and revisions (P15-06) -----------------------------------

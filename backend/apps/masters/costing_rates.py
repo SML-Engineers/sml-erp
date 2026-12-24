@@ -20,7 +20,7 @@ from apps.core.access import effective_access
 from apps.core.audit import audit_context
 from apps.core.models import Division, User
 
-from .models import CostingRate, Material, MaterialRate
+from .models import CostingRate, LabourRate, LabourRole, Material, MaterialRate
 from .services import MastersError, normalise_code
 
 MATERIAL_TEXT = ("name", "grade", "notes")
@@ -275,5 +275,87 @@ def costing_rate_on(division: Division, on_date: date) -> CostingRate | None:
     return (
         division.costing_rates.filter(effective_from__lte=on_date)
         .order_by("-effective_from")
+        .first()
+    )
+
+
+# --- Labour roles and their hourly rates (owner, 24 Dec 2026) ---------------------------
+
+
+def create_labour_role(user: User, values: dict) -> LabourRole:
+    _require_manage(user)
+    code = normalise_code(values.get("code", ""), "labour role")
+    name = (values.get("name") or "").strip()[:100]
+    if not name:
+        raise MastersError("Give the labour role's name, for example Fitter.")
+    if LabourRole.objects.filter(code=code).exists():
+        raise MastersError(f"There is already a labour role {code}.")
+    with audit_context("labour_role_created"), transaction.atomic():
+        return LabourRole.objects.create(
+            code=code, name=name, notes=(values.get("notes") or "").strip(), created_by=user
+        )
+
+
+def update_labour_role(user: User, role: LabourRole, values: dict, reason: str = "") -> LabourRole:
+    """Change a role's name or notes, or deactivate it. The code never changes."""
+    _require_manage(user)
+    with transaction.atomic():
+        role = LabourRole.objects.select_for_update().get(pk=role.pk)
+        event = "labour_role_changed"
+        if "name" in values:
+            name = (values["name"] or "").strip()[:100]
+            if not name:
+                raise MastersError("The labour role's name is required.")
+            role.name = name
+        if "notes" in values:
+            role.notes = (values["notes"] or "").strip()
+        if "is_active" in values and bool(values["is_active"]) != role.is_active:
+            if not values["is_active"]:
+                _require_reason(reason, "deactivating the labour role")
+            role.is_active = bool(values["is_active"])
+            event = "labour_role_deactivated" if not role.is_active else "labour_role_reactivated"
+        with audit_context(event, reason):
+            role.save()
+        return role
+
+
+def add_labour_rate(
+    user: User, role: LabourRole, *, effective_from: date, rate, reason: str = ""
+) -> LabourRate:
+    _require_manage(user)
+    amount = _decimal(rate, "hourly rate", places=2, maximum=Decimal("9999999999999999.99"))
+    _start_date(effective_from)
+    if not role.is_active:
+        raise MastersError(f"Labour role {role.code} is inactive.")
+    with audit_context("labour_rate_added", reason), transaction.atomic():
+        if LabourRate.objects.filter(role=role, effective_from=effective_from).exists():
+            raise MastersError(
+                f"Labour role {role.code} already has a rate from {effective_from}. "
+                "Remove that one first if it has not started yet."
+            )
+        return LabourRate.objects.create(
+            role=role,
+            effective_from=effective_from,
+            rate=amount,
+            reason=reason or "",
+            created_by=user,
+        )
+
+
+def remove_labour_rate(user: User, rate: LabourRate, reason: str) -> None:
+    _require_manage(user)
+    _require_reason(reason, "removing the rate")
+    if rate.effective_from <= timezone.localdate():
+        raise MastersError("This rate is already in force and cannot be removed. Add a new one.")
+    with audit_context("labour_rate_removed", reason), transaction.atomic():
+        rate.delete()
+
+
+def labour_rate_on(role: LabourRole, on_date: date) -> Decimal | None:
+    """The hourly rate in force on a date, or None if none had started."""
+    return (
+        role.rates.filter(effective_from__lte=on_date)
+        .order_by("-effective_from")
+        .values_list("rate", flat=True)
         .first()
     )

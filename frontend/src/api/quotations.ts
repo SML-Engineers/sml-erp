@@ -219,6 +219,26 @@ export interface CostingExtra {
   per_order: boolean;
 }
 
+/** Fitter's or other labour hours at the role's hourly rate (owner, 24 Dec 2026). */
+export interface CostingLabour {
+  role: { id: number; code: string; name: string };
+  description: string;
+  hours: string;
+  per_order: boolean;
+  /** LKR per hour on the quotation's date. */
+  rate: string;
+}
+
+/** Raw material or a bought-in part, usually from the Excel list (owner, 24 Dec 2026). */
+export interface CostingMaterialItem {
+  description: string;
+  specification: string;
+  quantity: string;
+  unit: string;
+  unit_cost: string;
+  per_order: boolean;
+}
+
 export interface LineCosting {
   rates_date: string;
   material: { id: number; code: string; name: string } | null;
@@ -239,6 +259,8 @@ export interface LineCosting {
   notes: string;
   operations: CostingOperation[];
   extras: CostingExtra[];
+  labour: CostingLabour[];
+  material_items: CostingMaterialItem[];
   method: CostingMethod;
   masterbatch: { id: number; code: string; name: string } | null;
   masterbatch_rate: string | null;
@@ -269,7 +291,9 @@ export const TOOLING_MODES: ToolingMode[] = ["none", "separate", "amortised", "c
 export interface CostingResult {
   quantity: string;
   material: string;
+  material_items: string;
   machining: string;
+  labour: string;
   /** Moulding: press hours per 1,000 pieces; null for machining. */
   hours_per_1000: string | null;
   rejects: string;
@@ -317,6 +341,9 @@ export interface CostingPage {
   defaults: { overhead_pct: string; margin_pct: string; setup_rate: string } | null;
   materials: { id: number; code: string; name: string; kind: string; form: string; density: string | null; rate: string; last_paid?: LastPaid | null }[];
   machines: { id: number; code: string; name: string; rate: string }[];
+  labour_roles: { id: number; code: string; name: string; rate: string }[];
+  /** Claude is set up on the server: "Suggest from drawing" can be offered. */
+  drawing_analysis: boolean;
   lines: CostingLine[];
 }
 
@@ -333,6 +360,8 @@ export interface CostingInput {
   notes: string;
   operations: { machine: number | null; minutes: string; description: string }[];
   extras: CostingExtra[];
+  labour: { role: number | null; hours: string; description: string; per_order: boolean }[];
+  material_items: CostingMaterialItem[];
   method: CostingMethod;
   masterbatch: number | null;
   masterbatch_pct: string | null;
@@ -358,6 +387,64 @@ export const removeLineCosting = (id: number, lineNo: number) =>
 /** "Use this price": the costing's suggested price for one quantity goes on the line (owner, 19 Nov 2026). */
 export const applyCostingPrice = (id: number, lineNo: number, quantity: string) =>
   apiSend<CostingPage>("POST", `/quotations/${id}/costing/${lineNo}/use-price/`, { quantity });
+
+// --- Workshop quotations from drawings (owner, 24 Dec 2026) ------------------------------
+
+export interface DrawingProposal {
+  summary: string;
+  part: { description?: string; material?: string; overall_size?: string; critical_features?: string };
+  operations: {
+    machine: { id: number; code: string; name: string };
+    description: string;
+    setup_hours: string;
+    minutes: string;
+    reason: string;
+  }[];
+  /** Total of the operations' setup hours. */
+  setup_hours: string;
+  labour: { role: { id: number; code: string; name: string }; description: string; hours: string; per_order: boolean }[];
+  assumptions: string[];
+  questions: string[];
+  warnings: string[];
+}
+
+export interface DrawingAnalysis {
+  id: number;
+  line_no: number;
+  status: "pending" | "done" | "failed";
+  error: string;
+  files: string[];
+  skipped: { file: string; reason: string }[];
+  instructions: string;
+  result: DrawingProposal | null;
+  requested_by: string;
+  requested_at: string;
+  finished_at: string | null;
+  model: string;
+  input_tokens: number;
+  output_tokens: number;
+}
+
+export interface DrawingAnalysisState {
+  configured: boolean;
+  analysis: DrawingAnalysis | null;
+}
+
+export const getDrawingAnalysis = (id: number, lineNo: number) =>
+  apiGet<DrawingAnalysisState>(`/quotations/${id}/costing/${lineNo}/drawing-analysis/`);
+export const askDrawingAnalysis = (id: number, lineNo: number, instructions: string) =>
+  apiSend<DrawingAnalysisState>("POST", `/quotations/${id}/costing/${lineNo}/drawing-analysis/`, { instructions });
+export function readMaterialList(id: number, lineNo: number, file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  return apiUpload<{ line_no: number; items: CostingMaterialItem[] }>(
+    `/quotations/${id}/costing/${lineNo}/material-list/`,
+    form,
+    "POST",
+  );
+}
+export const materialTemplateUrl = () => `${API_BASE}/quotations/costing/material-template/`;
+export const costingWorkbookUrl = (id: number) => `${API_BASE}/quotations/${id}/costing/excel/`;
 
 // --- Approval, sending, outcome and revisions (P15-06) ----------------------------------
 

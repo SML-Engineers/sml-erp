@@ -28,7 +28,11 @@ export const MOULDING_FIELDS = [
 ] as const;
 export type MouldingField = (typeof MOULDING_FIELDS)[number];
 
-export interface Machine extends Record<MouldingField, string | null> {
+/** Workshop machines (owner, 24 Dec 2026): the largest work the machine takes, in mm. */
+export const WORKSHOP_FIELDS = ["max_diameter_mm", "max_length_mm", "max_width_mm", "max_height_mm"] as const;
+export type WorkshopField = (typeof WORKSHOP_FIELDS)[number];
+
+export interface Machine extends Record<MouldingField | WorkshopField, string | null> {
   id: number;
   code: string;
   name: string;
@@ -40,6 +44,8 @@ export interface Machine extends Record<MouldingField, string | null> {
   year: number | null;
   status: MachineStatus;
   notes: string;
+  /** What the machine does well, e.g. "CNC 3-axis, threading". */
+  capabilities: string;
   in_use: boolean;
   has_photo: boolean;
   /** Exact amount as text (LKR), or null when no rate has started. */

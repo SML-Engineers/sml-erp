@@ -1,0 +1,165 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+
+import type { CostingPage, DrawingAnalysis } from "../api/quotations";
+import { mockApi, renderAt } from "../test-utils";
+import QuotationCostingPage from "./QuotationCostingPage";
+
+// Workshop quotations from drawings (owner, 24 Dec 2026).
+
+const page: CostingPage = {
+  quotation_id: 12,
+  number: "QL26122401",
+  revision: 0,
+  division: "WS",
+  currency: "LKR",
+  exchange_rate: "1.000000",
+  quote_date: "2026-12-24",
+  can_edit: true,
+  default_method: "machining",
+  defaults: { overhead_pct: "15.00", margin_pct: "20.00", setup_rate: "1500.00" },
+  materials: [],
+  machines: [
+    { id: 5, code: "C-LAT-01", name: "CNC lathe", rate: "3000.00" },
+    { id: 6, code: "M-MIL-01", name: "Milling 1", rate: "2400.00" },
+  ],
+  labour_roles: [{ id: 8, code: "FIT", name: "Fitter", rate: "1000.00" }],
+  drawing_analysis: true,
+  lines: [
+    {
+      line_no: 1,
+      description: "Shaft",
+      drawing_no: "UL-1",
+      quantity: "10.000",
+      unit: "pcs",
+      unit_price: "3000.00",
+      is_tooling: false,
+      costing: null,
+      results: null,
+    },
+  ],
+};
+
+const done: DrawingAnalysis = {
+  id: 3,
+  line_no: 1,
+  status: "done",
+  error: "",
+  files: ["UL-1.pdf"],
+  skipped: [{ file: "UL-1.dwg", reason: "Claude cannot read DWG or DXF drawings." }],
+  instructions: "",
+  result: {
+    summary: "Turn from bar, then mill two flats.",
+    part: { description: "Stepped shaft", material: "EN8", overall_size: "dia 48 x 100", critical_features: "dia 25 h7" },
+    operations: [
+      { machine: { id: 5, code: "C-LAT-01", name: "CNC lathe" }, description: "Face and turn", setup_hours: "1.50", minutes: "14.000", reason: "" },
+      { machine: { id: 6, code: "M-MIL-01", name: "Milling 1" }, description: "Mill flats", setup_hours: "0.50", minutes: "6.250", reason: "" },
+    ],
+    setup_hours: "2.00",
+    labour: [{ role: { id: 8, code: "FIT", name: "Fitter" }, description: "Deburr", hours: "0.200", per_order: false }],
+    assumptions: ["Tolerances not shown are ±0.1 mm."],
+    questions: ["Is heat treatment needed?"],
+    warnings: [],
+  },
+  requested_by: "Sales",
+  requested_at: "2026-12-24T09:30:00",
+  finished_at: "2026-12-24T09:31:00",
+  model: "claude-opus-5-6",
+  input_tokens: 1200,
+  output_tokens: 800,
+};
+
+test("Claude's proposal from the drawing goes into the form, to be checked and saved", async () => {
+  const calls = mockApi({
+    "GET /api/v1/quotations/12/costing/": { body: page },
+    "GET /api/v1/quotations/12/costing/1/drawing-analysis/": { body: { configured: true, analysis: null } },
+    "POST /api/v1/quotations/12/costing/1/drawing-analysis/": { body: { configured: true, analysis: done } },
+    "PUT /api/v1/quotations/12/costing/1/": { body: page },
+  });
+  renderAt("/quotations/12/costing", <QuotationCostingPage />, "/quotations/:id/costing");
+  const panel = await screen.findByRole("region", { name: "Suggest from drawing (Claude)" });
+  expect(within(panel).getByText(/sent to Anthropic/)).toBeInTheDocument();
+  fireEvent.change(within(panel).getByLabelText("Notes for Claude (optional)"), { target: { value: "Customer supplies the bar" } });
+  fireEvent.click(within(panel).getByRole("button", { name: "Read the drawing" }));
+
+  expect(await within(panel).findByText("Turn from bar, then mill two flats.")).toBeInTheDocument();
+  expect(within(panel).getByText(/Not read: UL-1.dwg/)).toBeInTheDocument();
+  expect(within(panel).getByText("Is heat treatment needed?")).toBeInTheDocument();
+  expect(within(panel).getByText(/C-LAT-01: Face and turn – setup 1.5 h, 14 min per piece/)).toBeInTheDocument();
+  const [, asked] = calls.mock.calls.find(([url, init]) => url === "/api/v1/quotations/12/costing/1/drawing-analysis/" && init?.method === "POST")!;
+  expect(JSON.parse(String(asked!.body))).toEqual({ instructions: "Customer supplies the bar" });
+
+  fireEvent.click(within(panel).getByRole("button", { name: "Use these in the costing" }));
+  expect(within(panel).getByText(/Check every figure/)).toBeInTheDocument();
+  const form = screen.getByRole("form", { name: "Costing of line 1" });
+  expect(within(form).getByLabelText("Minutes per piece, operation 2")).toHaveValue("6.250");
+  expect(within(form).getByLabelText("Hours of labour 1")).toHaveValue("0.200");
+  expect(within(form).getByLabelText("Setup hours (whole order)")).toHaveValue("2.00");
+  // The person can still change a figure before saving.
+  fireEvent.change(within(form).getByLabelText("Minutes per piece, operation 1"), { target: { value: "16" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Save costing" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/quotations/12/costing/1/", expect.objectContaining({ method: "PUT" })));
+  const [, init] = calls.mock.calls.find(([url]) => url === "/api/v1/quotations/12/costing/1/")!;
+  expect(JSON.parse(String(init!.body))).toMatchObject({
+    operations: [
+      { machine: 5, minutes: "16", description: "Face and turn" },
+      { machine: 6, minutes: "6.250", description: "Mill flats" },
+    ],
+    labour: [{ role: 8, hours: "0.200", description: "Deburr", per_order: false }],
+    setup_hours: "2.00",
+  });
+});
+
+test("without a Claude key the panel says so and asks nothing", async () => {
+  mockApi({ "GET /api/v1/quotations/12/costing/": { body: { ...page, drawing_analysis: false } } });
+  renderAt("/quotations/12/costing", <QuotationCostingPage />, "/quotations/:id/costing");
+  const panel = await screen.findByRole("region", { name: "Suggest from drawing (Claude)" });
+  expect(within(panel).getByText(/not set up on this server/)).toBeInTheDocument();
+  expect(within(panel).queryByRole("button", { name: "Read the drawing" })).not.toBeInTheDocument();
+});
+
+test("the material list is loaded from Excel and labour is typed, then saved with the costing", async () => {
+  const calls = mockApi({
+    "GET /api/v1/quotations/12/costing/": { body: { ...page, drawing_analysis: false } },
+    "POST /api/v1/quotations/12/costing/1/material-list/": {
+      body: {
+        line_no: 1,
+        items: [
+          { description: "MS round bar EN8", specification: "Dia 60", quantity: "1.500", unit: "kg", unit_cost: "450.00", per_order: false },
+          { description: "Plate cutting", specification: "", quantity: "1.000", unit: "lot", unit_cost: "5000.00", per_order: true },
+        ],
+      },
+    },
+    "PUT /api/v1/quotations/12/costing/1/": { body: page },
+  });
+  renderAt("/quotations/12/costing", <QuotationCostingPage />, "/quotations/:id/costing");
+  const form = await screen.findByRole("form", { name: "Costing of line 1" });
+  const items = within(form).getByRole("group", { name: "Material items of line 1" });
+  expect(within(items).getByRole("link", { name: "Download the Excel template" })).toHaveAttribute(
+    "href",
+    "/api/v1/quotations/costing/material-template/",
+  );
+  const file = new File(["xlsx"], "job-45.xlsx");
+  fireEvent.change(within(items).getByLabelText("Load from Excel"), { target: { files: [file] } });
+  expect(await within(items).findByText(/2 items loaded from job-45.xlsx/)).toBeInTheDocument();
+  expect(within(items).getByLabelText("Unit cost of item 2")).toHaveValue("5000.00");
+
+  const labour = within(form).getByRole("group", { name: "Labour of line 1" });
+  fireEvent.click(within(labour).getByRole("button", { name: "Add labour" }));
+  fireEvent.change(within(labour).getByLabelText("Labour 1"), { target: { value: "8" } });
+  fireEvent.change(within(labour).getByLabelText("Hours of labour 1"), { target: { value: "1.5" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Save costing" }));
+
+  await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/quotations/12/costing/1/", expect.objectContaining({ method: "PUT" })));
+  const [, init] = calls.mock.calls.find(([url]) => url === "/api/v1/quotations/12/costing/1/")!;
+  const sent = JSON.parse(String(init!.body));
+  expect(sent.material_items).toHaveLength(2);
+  expect(sent.material_items[1]).toMatchObject({ description: "Plate cutting", per_order: true });
+  expect(sent.labour).toEqual([{ role: 8, hours: "1.5", description: "", per_order: false }]);
+});
+
+test("the costing and offer can be downloaded as Excel", async () => {
+  mockApi({ "GET /api/v1/quotations/12/costing/": { body: { ...page, can_edit: false } } });
+  renderAt("/quotations/12/costing", <QuotationCostingPage />, "/quotations/:id/costing");
+  const link = await screen.findByRole("link", { name: "Download costing and offer (Excel)" });
+  expect(link).toHaveAttribute("href", "/api/v1/quotations/12/costing/excel/");
+});

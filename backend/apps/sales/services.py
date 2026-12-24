@@ -12,6 +12,7 @@
 """
 
 import hashlib
+import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -44,7 +45,12 @@ FILE_TYPES = {  # what the file really is, read from its first bytes
     b"%PDF-": ("application/pdf", ".pdf"),
     b"\xff\xd8\xff": ("image/jpeg", ".jpg"),
     b"\x89PNG\r\n\x1a\n": ("image/png", ".png"),
+    # AutoCAD drawings (owner, 24 Dec 2026): DWG from release 13 onwards, binary DXF.
+    b"AC10": ("image/vnd.dwg", ".dwg"),
+    b"AutoCAD Binary DXF": ("image/vnd.dxf", ".dxf"),
 }
+DXF_TEXT = re.compile(rb"^\s*(0\s+SECTION|999\s)")  # a DXF drawing saved as text
+CAD_TYPES = {"image/vnd.dwg", "image/vnd.dxf"}
 
 
 # Product pictures emailed to the customer (owner's request, 4 Nov 2026).
@@ -400,12 +406,15 @@ def _kind(head: bytes):
     for magic, kind in FILE_TYPES.items():
         if head.startswith(magic):
             return kind
+    if DXF_TEXT.match(head):
+        return ("image/vnd.dxf", ".dxf")
     return None
 
 
 def add_file(user: User, quotation: Quotation, uploaded, line_no: int | None = None):
-    """Attach a drawing or other file: PDF, JPG or PNG (checked from the file itself), at
-    most 20 MB, to a line of the draft or to the whole quotation. Returns (file, warnings)."""
+    """Attach a drawing or other file: PDF, JPG, PNG, DWG or DXF (checked from the file
+    itself), at most 20 MB, to a line of the draft or to the whole quotation. Returns (file,
+    warnings)."""
     with audit_context("quotation_file_added"), transaction.atomic():
         quotation = Quotation.objects.select_for_update().get(pk=quotation.pk)
         if not can_edit(user, quotation):
@@ -417,9 +426,9 @@ def add_file(user: User, quotation: Quotation, uploaded, line_no: int | None = N
         if uploaded.size > MAX_FILE_BYTES:
             raise SalesError("The file is larger than 20 MB.")
         content = uploaded.read()
-        kind = _kind(content[:8])
+        kind = _kind(content[:64])
         if kind is None:
-            raise SalesError("Only PDF, JPG and PNG files can be attached.")
+            raise SalesError("Only PDF, JPG, PNG, DWG and DXF files can be attached.")
         content_type, extension = kind
         digest = hashlib.sha256(content).hexdigest()
         warnings = [

@@ -48,6 +48,7 @@ const ws: DivisionRate = {
 const api = (extra: Parameters<typeof mockApi>[0] = {}) => ({
   "GET /api/v1/costing/division-rates/": { body: [ws] },
   "GET /api/v1/costing/materials/": { body: [en8] },
+  "GET /api/v1/costing/labour-roles/": { body: [] },
   "GET /api/v1/costing/materials/3/rates/": {
     body: [{ id: 8, effective_from: "2026-10-01", rate: "400.00", reason: "", created_by: null, created_at: "", in_force: true }],
   },
@@ -190,4 +191,41 @@ test("the Accountant links a material to its stock item and sees the last price 
   );
   const [, init] = calls.mock.calls.find(([url]) => url === "/api/v1/costing/materials/3/")!;
   expect(JSON.parse(String(init!.body))).toMatchObject({ stock_item: "EN8-40" });
+});
+
+// Owner, 24 Dec 2026: fitters' and other labour rates for workshop quotations.
+test("the Accountant adds a labour role and its hourly rate", async () => {
+  const fitter = { id: 4, code: "FIT", name: "Fitter", notes: "", is_active: true, current_rate: null, in_use: false };
+  const calls = mockApi(
+    api({
+      "POST /api/v1/costing/labour-roles/": { status: 201, body: fitter },
+      "GET /api/v1/costing/labour-roles/4/rates/": { body: [] },
+      "POST /api/v1/costing/labour-roles/4/rates/": {
+        status: 201,
+        body: { id: 9, effective_from: "2027-01-01", rate: "1000.00", reason: "", created_by: null, created_at: "", in_force: false },
+      },
+    }),
+  );
+  renderAt("/costing-rates", <CostingRatesPage me={accountant} />);
+  const form = await screen.findByRole("form", { name: "Add labour role" });
+  fireEvent.change(within(form).getByLabelText("Code"), { target: { value: "fit" } });
+  fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Fitter" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Add labour role" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/costing/labour-roles/", expect.objectContaining({ method: "POST" })));
+  const [, made] = calls.mock.calls.find(([url, init]) => url === "/api/v1/costing/labour-roles/" && init?.method === "POST")!;
+  expect(JSON.parse(String(made!.body))).toEqual({ code: "FIT", name: "Fitter" });
+});
+
+test("sales staff see the labour rates but cannot add roles", async () => {
+  mockApi(
+    api({
+      "GET /api/v1/costing/labour-roles/": {
+        body: [{ id: 4, code: "FIT", name: "Fitter", notes: "", is_active: true, current_rate: "1000.00", in_use: true }],
+      },
+    }),
+  );
+  renderAt("/costing-rates", <CostingRatesPage me={executive} />);
+  const table = await screen.findByRole("table", { name: "Labour rates (fitters and others)" });
+  expect(within(table).getByText("1,000.00")).toBeInTheDocument();
+  expect(screen.queryByRole("form", { name: "Add labour role" })).not.toBeInTheDocument();
 });

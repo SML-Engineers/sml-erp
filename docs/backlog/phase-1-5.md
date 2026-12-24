@@ -160,6 +160,27 @@ Status: `[ ]` to do · `[x]` done
     amount before discount and tax. On the printed quotation and proforma the line that
     includes SSCL is named "Amount before VAT" instead of "Subtotal".
 
+- [x] **P15-13 Workshop quotations from drawings** (owner, 24 Dec 2026; spec 5.1)
+  The quotation maker gives the drawing and the material list; the machines' sizes and the
+  machine, fitter and labour rates come from the rate tables; Claude proposes how the part is
+  made; the result is an Excel workbook with the costing and the final offer.
+  - Done: labour roles (Fitter, Welder …) with dated hourly rates, kept by the Accountant
+    under Sales → Costing rates (owner's choice on 24 Dec: the maker cannot change rates);
+    database guards as for the other rates. Workshop machines record their largest work
+    (diameter, length, width, height or thickness) and what they do well (Settings →
+    Factory). The costing gains material items (typed, or loaded from an Excel list with a
+    downloadable template; Excel floats read exactly) and labour rows, per piece or for the
+    order; both change only in a draft (database guard) and are copied by revisions and
+    Duplicate. DWG and DXF drawings can be attached. "Suggest from drawing" sends the line's
+    PDF, JPG or PNG drawings with the machines' sizes and the labour roles (not the rates) to
+    Claude (model in DRAWING_ANALYSIS_MODEL, default claude-opus-5-6, server-side refusal
+    fallback on) as a background job; the proposal (operations with machine, setup hours and
+    minutes, labour, assumptions, questions, warnings) is checked against the machines and
+    roles in force, kept as an insert-once record, and only goes into the costing form when
+    the maker presses "Use these in the costing" and saves. Off until ANTHROPIC_API_KEY is
+    set. "Download costing and offer (Excel)" on the costing page: the offer, a summary per
+    line and quantity, and a sheet per line, marked internal.
+
 ## C. Proforma invoices, advances and sales orders
 
 - [x] **P15-08 Proforma invoices** (spec 5.2, 5.5)

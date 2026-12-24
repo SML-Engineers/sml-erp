@@ -430,6 +430,102 @@ class QuotationCostingExtra(models.Model):
         return f"{self.description} {self.amount}"
 
 
+class QuotationCostingLabour(models.Model):
+    """Hours of a kind of labour (fitter, welder, helper ...) for a workshop job, at that
+    role's hourly rate on the quotation's date (owner, 24 Dec 2026). Hours per piece, or for
+    the whole order (then shared over the quantity)."""
+
+    costing = models.ForeignKey(QuotationCosting, on_delete=models.CASCADE, related_name="labour")
+    seq = models.PositiveSmallIntegerField()
+    role = models.ForeignKey("masters.LabourRole", on_delete=models.PROTECT, related_name="+")
+    description = models.CharField(max_length=100, blank=True)
+    hours = models.DecimalField(max_digits=10, decimal_places=3)
+    per_order = models.BooleanField(default=False)
+    rate = models.DecimalField("Hourly rate (LKR)", max_digits=18, decimal_places=2)
+
+    class Meta:
+        ordering = ["costing", "seq"]
+        constraints = [
+            models.UniqueConstraint(fields=["costing", "seq"], name="sales_costing_labour_seq"),
+            models.CheckConstraint(
+                condition=models.Q(hours__gt=0) & models.Q(rate__gte=0),
+                name="sales_costing_labour_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.seq}. {self.role_id} {self.hours} h"
+
+
+class QuotationCostingMaterialItem(models.Model):
+    """Raw material or a bought-in part for a workshop job, usually loaded from the
+    quotation maker's Excel list (owner, 24 Dec 2026): steel plate, bar, bolts, bearings.
+    A quantity at a unit cost, per piece made, or for the whole order (then shared)."""
+
+    costing = models.ForeignKey(
+        QuotationCosting, on_delete=models.CASCADE, related_name="material_items"
+    )
+    seq = models.PositiveSmallIntegerField()
+    description = models.CharField(max_length=200)
+    specification = models.CharField("Size or grade", max_length=200, blank=True)
+    quantity = models.DecimalField(max_digits=14, decimal_places=3)
+    unit = models.CharField(max_length=20, blank=True)
+    unit_cost = models.DecimalField("Unit cost (LKR)", max_digits=18, decimal_places=2)
+    per_order = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["costing", "seq"]
+        constraints = [
+            models.UniqueConstraint(fields=["costing", "seq"], name="sales_costing_item_seq"),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0) & models.Q(unit_cost__gte=0),
+                name="sales_costing_item_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.description} {self.quantity} × {self.unit_cost}"
+
+
+class DrawingAnalysis(models.Model):
+    """Claude's reading of a line's drawings (owner, 24 Dec 2026): the machining steps,
+    machines, setup and labour hours it proposes from the drawing, the machines' sizes and the
+    rates in force. Only a proposal: the quotation maker checks it, changes it and saves the
+    costing as usual. Kept as a record of what was asked and answered; never changed after it
+    finishes (database guard)."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Working"
+        DONE = "done", "Done"
+        FAILED = "failed", "Failed"
+
+    quotation = models.ForeignKey(
+        Quotation, on_delete=models.CASCADE, related_name="drawing_analyses"
+    )
+    line_no = models.PositiveSmallIntegerField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    model_name = models.CharField(max_length=60)
+    instructions = models.TextField(blank=True)
+    # The files read and the files that could not be read (e.g. DWG), with the reason.
+    files = models.JSONField(default=list)
+    skipped = models.JSONField(default=list)
+    result = models.JSONField(null=True, blank=True)
+    error = models.TextField(blank=True)
+    input_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    requested_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-requested_at", "-id"]
+
+    def __str__(self):
+        return f"Drawing analysis of {self.quotation_id} line {self.line_no}"
+
+
 # --- Customer advances (P15-09, spec 5.2) -----------------------------------------------
 
 

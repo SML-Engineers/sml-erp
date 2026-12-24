@@ -19,3 +19,7 @@ openpyxl>=3.1,<4
 defusedxml>=0.7.1,<0.8
 reportlab>=5.1.2,<6
 pypdf>=6,<7
+# Claude reads workshop drawings for quotations (owner, 24 Dec 2026); pydantic describes its
+# answer.
+anthropic>=2.25,<3
+pydantic>=2.10,<3

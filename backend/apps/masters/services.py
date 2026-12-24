@@ -31,7 +31,8 @@ MOULDING_FIELDS = (
     "max_mould_height_mm",
     "max_mould_thickness_mm",
 )
-MACHINE_TEXT_FIELDS = ("make", "model", "serial_no", "notes")
+WORKSHOP_FIELDS = ("max_diameter_mm", "max_length_mm", "max_width_mm", "max_height_mm")
+MACHINE_TEXT_FIELDS = ("make", "model", "serial_no", "notes", "capabilities")
 
 
 class MastersError(Exception):
@@ -273,7 +274,7 @@ def _apply_machine_fields(machine: Machine, data: dict) -> None:
             setattr(machine, field, (data[field] or "").strip())
     if "year" in data:
         machine.year = _year(data["year"])
-    for field in MOULDING_FIELDS:
+    for field in (*MOULDING_FIELDS, *WORKSHOP_FIELDS):
         if field in data:
             label = Machine._meta.get_field(field).verbose_name
             setattr(machine, field, _measure(data[field], str(label)))

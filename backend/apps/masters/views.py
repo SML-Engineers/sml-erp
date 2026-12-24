@@ -73,6 +73,8 @@ class MachineSerializer(serializers.ModelSerializer):
             "status",
             "notes",
             *services.MOULDING_FIELDS,
+            *services.WORKSHOP_FIELDS,
+            "capabilities",
             "in_use",
             "has_photo",
             "current_rate",
@@ -133,6 +135,11 @@ class MachineInput(serializers.Serializer):
     tie_bar_v_mm = _optional_decimal()
     max_mould_height_mm = _optional_decimal()
     max_mould_thickness_mm = _optional_decimal()
+    max_diameter_mm = _optional_decimal()
+    max_length_mm = _optional_decimal()
+    max_width_mm = _optional_decimal()
+    max_height_mm = _optional_decimal()
+    capabilities = serializers.CharField(required=False, allow_blank=True)
     reason = serializers.CharField(required=False, allow_blank=True, default="")
 
 

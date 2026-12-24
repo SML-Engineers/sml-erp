@@ -7,7 +7,12 @@ import { ApiError } from "../api/client";
 import LastPaidNote from "../components/LastPaidNote";
 import {
   applyCostingPrice,
+  askDrawingAnalysis,
+  costingWorkbookUrl,
   getCosting,
+  getDrawingAnalysis,
+  materialTemplateUrl,
+  readMaterialList,
   quotationsKey,
   removeLineCosting,
   saveLineCosting,
@@ -16,8 +21,10 @@ import {
   type CostingInput,
   type CostingMethod,
   type CostingLine,
+  type CostingMaterialItem,
   type CostingPage,
   type CostingResult,
+  type DrawingProposal,
   type PackingPer,
   type ToolingMode,
 } from "../api/quotations";
@@ -74,6 +81,13 @@ export default function QuotationCostingPage() {
               setup: formatDecimal(data.defaults.setup_rate),
             })}`}
           {data.currency !== "LKR" && ` ${t("quoteCosting.inLkr", { currency: data.currency, rate: data.exchange_rate })}`}
+        </p>
+      )}
+      {data && (
+        <p>
+          <a className="button secondary" href={costingWorkbookUrl(data.quotation_id)} download>
+            {t("quoteCosting.downloadExcel")}
+          </a>
         </p>
       )}
       {data?.can_edit && !data.defaults && <p className="form-error">{t("quoteCosting.noDefaults", { division: data.division })}</p>}
@@ -147,6 +161,20 @@ function CostingForm({ page, line }: { page: CostingPage; line: CostingLine }) {
     c?.operations.map((op) => ({ machine: String(op.machine.id), minutes: op.minutes, description: op.description })) ?? [],
   );
   const [extras, setExtras] = useState<CostingExtra[]>(c?.extras ?? []);
+  const [items, setItems] = useState<CostingMaterialItem[]>(c?.material_items ?? []);
+  const [labour, setLabour] = useState(
+    c?.labour.map((x) => ({ role: String(x.role.id), hours: x.hours, description: x.description, per_order: x.per_order })) ?? [],
+  );
+  const labourRoles = [...page.labour_roles];
+  for (const x of c?.labour ?? []) {
+    if (!labourRoles.some((r) => r.id === x.role.id)) labourRoles.push({ ...x.role, rate: x.rate });
+  }
+  /** Claude's proposal from the drawing goes into the form, to be checked and saved. */
+  const applyProposal = (proposal: DrawingProposal) => {
+    setOperations(proposal.operations.map((op) => ({ machine: String(op.machine.id), minutes: op.minutes, description: op.description })));
+    setLabour(proposal.labour.map((x) => ({ role: String(x.role.id), hours: x.hours, description: x.description, per_order: x.per_order })));
+    if (Number(proposal.setup_hours)) set("setup_hours")(proposal.setup_hours);
+  };
   const set = (field: keyof typeof values) => (value: string) => setValues((now) => ({ ...now, [field]: value }));
   const material = page.materials.find((m) => String(m.id) === values.material);
   const sizes = material && material.density ? (SIZES[material.form] ?? []) : [];
@@ -183,6 +211,8 @@ function CostingForm({ page, line }: { page: CostingPage; line: CostingLine }) {
         notes: values.notes,
         operations: (moulding ? [] : operations).map((op) => ({ machine: op.machine ? Number(op.machine) : null, minutes: op.minutes, description: op.description })),
         extras,
+        labour: (moulding ? [] : labour).map((x) => ({ role: x.role ? Number(x.role) : null, hours: x.hours, description: x.description, per_order: x.per_order })),
+        material_items: moulding ? [] : items,
         method: values.method as CostingMethod,
         masterbatch: moulding && values.masterbatch ? Number(values.masterbatch) : null,
         masterbatch_pct: blank(values.masterbatch_pct),
@@ -337,6 +367,7 @@ function CostingForm({ page, line }: { page: CostingPage; line: CostingLine }) {
         </>
       ) : (
         <>
+        <DrawingPanel page={page} line={line} onUse={applyProposal} />
         <h3 className="wide">{t("quoteCosting.material")}</h3>
         <label>
           {t("quoteCosting.material")}
@@ -418,6 +449,49 @@ function CostingForm({ page, line }: { page: CostingPage; line: CostingLine }) {
           })}
           <button type="button" className="small secondary" onClick={() => setOperations((now) => [...now, { machine: "", minutes: "", description: "" }])}>
             {t("quoteCosting.addOperation")}
+          </button>
+        </div>
+        <MaterialItems page={page} line={line} items={items} setItems={setItems} />
+
+        <h3 className="wide">{t("quoteCosting.labourTitle")}</h3>
+        <div className="wide" role="group" aria-label={t("quoteCosting.labourOf", { n })}>
+          <p className="muted">{t("quoteCosting.labourHelp")}</p>
+          {labourRoles.length === 0 && <p className="muted">{t("quoteCosting.noLabourRoles", { date: page.quote_date })}</p>}
+          {labour.map((x, row) => {
+            const change = (patch: Partial<typeof x>) => setLabour((now) => now.map((y, r) => (r === row ? { ...y, ...patch } : y)));
+            const r = String(row + 1);
+            return (
+              <div key={row} className="inline-form">
+                <label>
+                  {t("quoteCosting.labourRole")}
+                  <select aria-label={t("quoteCosting.labourRoleOf", { r })} value={x.role} onChange={(e) => change({ role: e.target.value })}>
+                    <option value="">—</option>
+                    {labourRoles.map((role) => (
+                      <option key={role.id} value={role.id}>
+                        {codeAndName(role.code, role.name)} ({t("quoteCosting.perHour", { rate: formatDecimal(role.rate) })})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t("quoteCosting.labourWork")}
+                  <input value={x.description} maxLength={100} onChange={(e) => change({ description: e.target.value })} />
+                </label>
+                <label>
+                  {t("quoteCosting.labourHours")}
+                  <input inputMode="decimal" className="num" aria-label={t("quoteCosting.labourHoursOf", { r })} value={x.hours} onChange={(e) => change({ hours: e.target.value })} />
+                </label>
+                <label>
+                  <input type="checkbox" checked={x.per_order} onChange={(e) => change({ per_order: e.target.checked })} /> {t("quoteCosting.forOrder")}
+                </label>
+                <button type="button" className="small secondary" onClick={() => setLabour((now) => now.filter((_, i) => i !== row))}>
+                  {t("vouchers.removeLine")}
+                </button>
+              </div>
+            );
+          })}
+          <button type="button" className="small secondary" onClick={() => setLabour((now) => [...now, { role: "", hours: "", description: "", per_order: false }])}>
+            {t("quoteCosting.addLabour")}
           </button>
         </div>
         </>
@@ -526,6 +600,27 @@ function CostingSummary({ line }: { line: CostingLine }) {
           ))}
         </ul>
       )}
+      {(c.material_items ?? []).length > 0 && (
+        <ul className="changes" aria-label={t("quoteCosting.materialItems")}>
+          {c.material_items.map((i, k) => (
+            <li key={k}>
+              {t("quoteCosting.itemSummary", { qty: formatQuantity(i.quantity), unit: i.unit, item: [i.description, i.specification].filter(Boolean).join(" "), cost: formatDecimal(i.unit_cost) })}
+              {i.per_order && ` ${t("quoteCosting.perOrderShort")}`}
+            </li>
+          ))}
+        </ul>
+      )}
+      {(c.labour ?? []).length > 0 && (
+        <ul className="changes" aria-label={t("quoteCosting.labourTitle")}>
+          {c.labour.map((x, k) => (
+            <li key={k}>
+              {t("quoteCosting.labourSummary", { role: x.role.name, hours: formatQuantity(x.hours), rate: formatDecimal(x.rate) })}
+              {x.description && ` – ${x.description}`}
+              {x.per_order && ` ${t("quoteCosting.perOrderShort")}`}
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="muted">
         {t("quoteCosting.setupSummary", { hours: c.setup_hours, rate: formatDecimal(c.setup_rate) })} ·{" "}
         {t("quoteCosting.pctSummary", { overhead: c.overhead_pct, margin: c.margin_pct })}
@@ -545,8 +640,10 @@ function Results({ page, line, results }: { page: CostingPage; line: CostingLine
   const someNonZero = (pick: (r: CostingResult) => string) => results.some((r) => Number(pick(r)) !== 0);
   const rows: [string, (r: CostingResult) => string, boolean?][] = [
     ["material", (r) => formatDecimal(r.material)],
-    [moulding ? "machine" : "machining", (r) => formatDecimal(r.machining)],
   ];
+  if (someNonZero((r) => r.material_items ?? "0")) rows.push(["materialItems", (r) => formatDecimal(r.material_items)]);
+  rows.push([moulding ? "machine" : "machining", (r) => formatDecimal(r.machining)]);
+  if (someNonZero((r) => r.labour ?? "0")) rows.push(["labour", (r) => formatDecimal(r.labour)]);
   if (moulding) rows.push(["rejects", (r) => formatDecimal(r.rejects)]);
   rows.push(["setup", (r) => formatDecimal(r.setup)]);
   if (someNonZero((r) => r.packing)) rows.push(["packing", (r) => formatDecimal(r.packing)]);
@@ -630,6 +727,241 @@ function Results({ page, line, results }: { page: CostingPage; line: CostingLine
           ⚠ {t("quoteCosting.belowCost", { quantities: results.filter((r) => r.below_cost).map((r) => formatQuantity(r.quantity)).join(", ") })}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Raw material and bought-in parts, typed or loaded from the quotation maker's Excel list. */
+function MaterialItems(props: {
+  page: CostingPage;
+  line: CostingLine;
+  items: CostingMaterialItem[];
+  setItems: (update: (now: CostingMaterialItem[]) => CostingMaterialItem[]) => void;
+}) {
+  const { t } = useTranslation();
+  const { page, line, items, setItems } = props;
+  const n = String(line.line_no);
+  const [loaded, setLoaded] = useState("");
+  const load = useMutation({
+    mutationFn: (file: File) => readMaterialList(page.quotation_id, line.line_no, file),
+    onSuccess: (answer, file) => {
+      setItems(() => answer.items);
+      setLoaded(t("quoteCosting.loadedItems", { count: answer.items.length, file: file.name }));
+    },
+  });
+  return (
+    <>
+      <h3 className="wide">{t("quoteCosting.materialItems")}</h3>
+      <div className="wide" role="group" aria-label={t("quoteCosting.materialItemsOf", { n })}>
+        <p className="muted">{t("quoteCosting.materialItemsHelp")}</p>
+        <p>
+          <label className="button secondary small">
+            {t("quoteCosting.loadExcel")}
+            <input
+              type="file"
+              hidden
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) load.mutate(file);
+                e.target.value = "";
+              }}
+            />
+          </label>{" "}
+          <a href={materialTemplateUrl()} download>
+            {t("quoteCosting.template")}
+          </a>
+        </p>
+        <p className="muted">{t("quoteCosting.loadExcelHelp")}</p>
+        {loaded && <p role="status">{loaded}</p>}
+        <ErrorLine error={load.error} />
+        {items.map((item, row) => {
+          const change = (patch: Partial<CostingMaterialItem>) => setItems((now) => now.map((x, r) => (r === row ? { ...x, ...patch } : x)));
+          const r = String(row + 1);
+          return (
+            <div key={row} className="inline-form">
+              <label>
+                {t("quoteCosting.itemDescription")}
+                <input aria-label={t("quoteCosting.itemDescriptionOf", { r })} value={item.description} maxLength={200} onChange={(e) => change({ description: e.target.value })} />
+              </label>
+              <label>
+                {t("quoteCosting.itemSpec")}
+                <input value={item.specification} maxLength={200} onChange={(e) => change({ specification: e.target.value })} />
+              </label>
+              <label>
+                {t("quoteCosting.itemQty")}
+                <input inputMode="decimal" className="num" aria-label={t("quoteCosting.itemQtyOf", { r })} value={item.quantity} onChange={(e) => change({ quantity: e.target.value })} />
+              </label>
+              <label>
+                {t("quoteCosting.itemUnit")}
+                <input className="num" value={item.unit} maxLength={20} onChange={(e) => change({ unit: e.target.value })} />
+              </label>
+              <label>
+                {t("quoteCosting.itemCost")}
+                <input inputMode="decimal" className="num" aria-label={t("quoteCosting.itemCostOf", { r })} value={item.unit_cost} onChange={(e) => change({ unit_cost: e.target.value })} />
+              </label>
+              <label>
+                <input type="checkbox" checked={item.per_order} onChange={(e) => change({ per_order: e.target.checked })} /> {t("quoteCosting.forOrder")}
+              </label>
+              <button type="button" className="small secondary" onClick={() => setItems((now) => now.filter((_, i) => i !== row))}>
+                {t("vouchers.removeLine")}
+              </button>
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          className="small secondary"
+          onClick={() => setItems((now) => [...now, { description: "", specification: "", quantity: "", unit: "", unit_cost: "", per_order: false }])}
+        >
+          {t("quoteCosting.addItem")}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** Claude reads the line's drawings and proposes operations, setup and labour (owner, 24 Dec
+ * 2026). Nothing is saved until the quotation maker has checked the form and saved it. */
+function DrawingPanel({ page, line, onUse }: { page: CostingPage; line: CostingLine; onUse: (proposal: DrawingProposal) => void }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const key = [...quotationsKey, "drawing", String(page.quotation_id), line.line_no];
+  const [notes, setNotes] = useState("");
+  const [used, setUsed] = useState(false);
+  const state = useQuery({
+    queryKey: key,
+    queryFn: () => getDrawingAnalysis(page.quotation_id, line.line_no),
+    enabled: page.drawing_analysis,
+    refetchInterval: (query) => (query.state.data?.analysis?.status === "pending" ? 4000 : false),
+  });
+  const ask = useMutation({
+    mutationFn: () => askDrawingAnalysis(page.quotation_id, line.line_no, notes),
+    onSuccess: (latest) => {
+      setUsed(false);
+      queryClient.setQueryData(key, latest);
+    },
+  });
+  if (page.default_method !== "machining") return null;
+  const analysis = state.data?.analysis;
+  const result = analysis?.status === "done" ? analysis.result : null;
+  return (
+    <section className="wide panel" aria-label={t("quoteCosting.drawing.title")}>
+      <h3>{t("quoteCosting.drawing.title")}</h3>
+      {!page.drawing_analysis ? (
+        <p className="muted">{t("quoteCosting.drawing.notSetUp")}</p>
+      ) : (
+        <>
+          <p className="muted">
+            {t("quoteCosting.drawing.help")} {t("quoteCosting.drawing.sent")}
+          </p>
+          <label>
+            {t("quoteCosting.drawing.notes")}
+            <textarea rows={2} value={notes} maxLength={2000} placeholder={t("quoteCosting.drawing.notesPlaceholder")} onChange={(e) => setNotes(e.target.value)} />
+          </label>
+          <p>
+            <button type="button" className="secondary" disabled={ask.isPending || analysis?.status === "pending"} onClick={() => ask.mutate()}>
+              {analysis ? t("quoteCosting.drawing.askAgain") : t("quoteCosting.drawing.ask")}
+            </button>
+          </p>
+          <ErrorLine error={ask.error ?? state.error} />
+          {analysis && (
+            <div>
+              <p className="muted">
+                {t("quoteCosting.drawing.by", { name: analysis.requested_by, when: analysis.requested_at.slice(0, 16).replace("T", " ") })}
+                {analysis.files.length > 0 && ` · ${t("quoteCosting.drawing.read", { files: analysis.files.join(", ") })}`}
+              </p>
+              {analysis.skipped.map((s) => (
+                <p key={s.file} className="notice">
+                  {t("quoteCosting.drawing.skipped", { file: s.file, reason: s.reason })}
+                </p>
+              ))}
+              {analysis.status === "pending" && <p role="status">{t("quoteCosting.drawing.working")}</p>}
+              {analysis.status === "failed" && (
+                <p className="form-error" role="alert">
+                  {t("quoteCosting.drawing.failed", { error: analysis.error })}
+                </p>
+              )}
+              {result && <Proposal result={result} />}
+              {result && (
+                <p>
+                  <button
+                    type="button"
+                    disabled={result.operations.length === 0 && result.labour.length === 0}
+                    onClick={() => {
+                      onUse(result);
+                      setUsed(true);
+                    }}
+                  >
+                    {t("quoteCosting.drawing.use")}
+                  </button>
+                </p>
+              )}
+              {used && (
+                <p className="notice" role="status">
+                  {t("quoteCosting.drawing.used")}
+                </p>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Proposal({ result }: { result: DrawingProposal }) {
+  const { t } = useTranslation();
+  const list = (title: string, entries: string[], className?: string) =>
+    entries.length > 0 && (
+      <>
+        <h4>{title}</h4>
+        <ul className={className ?? "changes"}>
+          {entries.map((entry, i) => (
+            <li key={i}>{entry}</li>
+          ))}
+        </ul>
+      </>
+    );
+  return (
+    <div>
+      <p>{result.summary}</p>
+      {result.part.description && (
+        <p className="muted">
+          {t("quoteCosting.drawing.partLine", {
+            description: result.part.description,
+            material: result.part.material ?? "",
+            size: result.part.overall_size ?? "",
+          })}
+          {result.part.critical_features && <> · {t("quoteCosting.drawing.critical", { features: result.part.critical_features })}</>}
+        </p>
+      )}
+      {list(
+        t("quoteCosting.drawing.operations"),
+        result.operations.map((op) =>
+          t("quoteCosting.drawing.opLine", {
+            machine: op.machine.code,
+            description: op.description,
+            setup: formatQuantity(op.setup_hours),
+            minutes: formatQuantity(op.minutes),
+          }),
+        ),
+      )}
+      {result.operations.length > 0 && <p className="muted">{t("quoteCosting.drawing.setupTotal", { hours: result.setup_hours })}</p>}
+      {list(
+        t("quoteCosting.drawing.labour"),
+        result.labour.map((x) =>
+          t("quoteCosting.drawing.labourLine", {
+            role: x.role.name,
+            description: x.description,
+            hours: formatQuantity(x.hours),
+            per: x.per_order ? t("quoteCosting.drawing.perOrder") : t("quoteCosting.drawing.perPiece"),
+          }),
+        ),
+      )}
+      {list(t("quoteCosting.drawing.assumptions"), result.assumptions)}
+      {list(t("quoteCosting.drawing.questions"), result.questions)}
+      {list(t("quoteCosting.drawing.warnings"), result.warnings)}
     </div>
   );
 }

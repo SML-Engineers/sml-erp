@@ -106,6 +106,22 @@ urlpatterns = [
         co.MaterialRateDetailView.as_view(),
         name="material-rate-detail",
     ),
+    path("costing/labour-roles/", co.LabourRoleListView.as_view(), name="labour-role-list"),
+    path(
+        "costing/labour-roles/<int:pk>/",
+        co.LabourRoleDetailView.as_view(),
+        name="labour-role-detail",
+    ),
+    path(
+        "costing/labour-roles/<int:pk>/rates/",
+        co.LabourRatesView.as_view(),
+        name="labour-role-rates",
+    ),
+    path(
+        "costing/labour-roles/<int:pk>/rates/<int:rate_pk>/",
+        co.LabourRateDetailView.as_view(),
+        name="labour-rate-detail",
+    ),
     path("costing/division-rates/", co.CostingRateListView.as_view(), name="costing-rate-list"),
     path(
         "costing/division-rates/<int:pk>/",

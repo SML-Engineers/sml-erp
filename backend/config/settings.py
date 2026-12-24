@@ -246,6 +246,11 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="SML ERP <no-reply@localh
 # The address people open the ERP at; links in emails start with it.
 APP_URL = env("APP_URL", default="http://localhost:8080")
 
+# --- Claude (workshop quotations from drawings, owner 24 Dec 2026) ------------------------
+# Left empty, the "Suggest from drawing" button says it is not set up; nothing is sent.
+ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
+DRAWING_ANALYSIS_MODEL = env("DRAWING_ANALYSIS_MODEL", default="claude-opus-5-6")
+
 # --- Security ---------------------------------------------------------------------------
 SESSION_COOKIE_HTTPONLY = True
 # Idle timeout: the session expires after this many minutes without any request.

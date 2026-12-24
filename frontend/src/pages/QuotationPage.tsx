@@ -642,6 +642,7 @@ function Files({ quotation }: { quotation: QuotationDetail }) {
           </li>
         ))}
       </ul>
+      {quotation.can_edit && <p className="muted">{t("quotations.filesHelp")}</p>}
       {quotation.can_edit && (
         <div className="inline-form">
           <label>
@@ -660,7 +661,7 @@ function Files({ quotation }: { quotation: QuotationDetail }) {
             {t("vouchers.chooseFiles")}
             <input
               type="file"
-              accept="application/pdf,image/jpeg,image/png"
+              accept="application/pdf,image/jpeg,image/png,.dwg,.dxf"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) upload.mutate(file);

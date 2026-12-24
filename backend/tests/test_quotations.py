@@ -336,7 +336,7 @@ def test_drawings_are_attached_to_a_line(executive, other_executive, unilever):
     not_pdf = client.post(
         url, {"file": SimpleUploadedFile("x.exe", b"MZ\x90\x00")}, format="multipart"
     )
-    assert "Only PDF, JPG and PNG" in not_pdf.json()["detail"]
+    assert "Only PDF, JPG, PNG, DWG and DXF" in not_pdf.json()["detail"]
     removed = client.delete(f"{url}{stored['id']}/")
     assert removed.status_code == 200 and removed.json()["files"] == []
 

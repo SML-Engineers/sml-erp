@@ -57,6 +57,26 @@ urlpatterns = [
         name="quotation-line-costing",
     ),
     path(
+        "quotations/costing/material-template/",
+        views.MaterialTemplateView.as_view(),
+        name="quotation-material-template",
+    ),
+    path(
+        "quotations/<int:pk>/costing/excel/",
+        views.CostingWorkbookView.as_view(),
+        name="quotation-costing-excel",
+    ),
+    path(
+        "quotations/<int:pk>/costing/<int:line_no>/drawing-analysis/",
+        views.DrawingAnalysisView.as_view(),
+        name="quotation-drawing-analysis",
+    ),
+    path(
+        "quotations/<int:pk>/costing/<int:line_no>/material-list/",
+        views.MaterialListReadView.as_view(),
+        name="quotation-material-list",
+    ),
+    path(
         "quotations/<int:pk>/costing/<int:line_no>/use-price/",
         views.QuotationLineUsePriceView.as_view(),
         name="quotation-line-use-price",

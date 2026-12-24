@@ -645,6 +645,15 @@ Status: `[ ]` to do · `[x]` done
     party, or a total that differs from that party's opening balance stops it; each side is
     brought over once. They then appear in the agings, are paid by receipts and vouchers like
     any other, and are not printed or emailed (their copy is in QuickBooks).
+  - Practice run with made-up QuickBooks files (23 Dec 2026): part 1 now also refuses a
+    customer whose payments and credits are more than their open invoices (or a supplier
+    paid more than their bills), since part 2 could never bring them over once posted; lists
+    Undeposited Funds, QuickBooks' Opening Balance Equity, Uncategorized accounts and
+    unapplied payments as warnings, shown to the Director on the document; treats an account
+    with the detail type Inventory (QuickBooks' "Inventory Asset") as stock. Part 2 matches a
+    class to a division by code, name or part of the name, and refuses a class that matches
+    none (it used to fall back to HO). The A/R ageing may also be grouped by age band with
+    a Name column; "Non-inventory Part" items are not stock.
 
 - [ ] **P2-29 Parallel run, user acceptance testing and go-live** (spec 8.2)
   One month entered in both systems; the trial balance, receivables, payables and bank

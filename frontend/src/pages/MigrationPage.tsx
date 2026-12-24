@@ -147,6 +147,16 @@ function Document({ doc }: { doc: OpeningDoc }) {
         {t("mig.linesTotal", { count: String(doc.lines.length), debit: formatDecimal(doc.total_debit), credit: formatDecimal(doc.total_credit) })} ·{" "}
         {doc.created_by}
       </p>
+      {doc.report.warnings.length > 0 && (
+        <div role="region" aria-label={t("mig.lookAt")}>
+          <h3>{t("mig.lookAt")}</h3>
+          {doc.report.warnings.map((w) => (
+            <p key={w} className="notice">
+              ⚠ {w}
+            </p>
+          ))}
+        </div>
+      )}
       <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? t("mig.hideLines") : t("mig.showLines")}
       </button>

@@ -284,3 +284,309 @@ def test_the_open_items_api(accountant, posted):
     state = api.get("/api/v1/migration/").json()
     assert state["open_invoices"] == {"count": 2, "total": "150000.00"}
     assert state["open_bills"] == {"count": 1, "total": "80000.00"}
+
+
+# --- Practice run with made-up QuickBooks files (23 Dec 2026) ---------------------------------
+
+
+def receivables_with(lines, name="Lanka Tiles PLC"):
+    """The A/R ageing grouped by customer, with any lines (type, amount)."""
+    rows = [
+        ["", "Type", "", "Date", "", "Num", "", "Due Date", "", "Open Balance"],
+        [name],
+    ]
+    rows += [
+        ["", kind, "", f"0{n + 1}/10/2026", "", f"D-{n}", "", "31/10/2026", "", amount]
+        for n, (kind, amount) in enumerate(lines)
+    ]
+    rows.append([f"Total {name}", "", "", "", "", "", "", "", "", sum(a for _, a in lines)])
+    return book(rows)
+
+
+def test_a_customer_paid_more_than_its_invoices_is_refused_before_posting(accountant, masters):
+    """Part 2 could never bring such a customer's invoices over once part 1 is posted, and a
+    posted opening entry never changes, so part 1 refuses it."""
+    content = receivables_with([("Invoice", 100000), ("Invoice", 100000), ("Payment", -50000)])
+    report = qb.check(**files(receivables=content))["report"]
+    assert report["errors"] == [], report  # fits: taken off the oldest, with a warning
+    assert any("1 customer payments and credit notes (50,000.00)" in w for w in report["warnings"])
+
+    tb = trial_balance()  # debtors 150,000; payments that fit are never refused
+    over = receivables_with([("Invoice", 400000), ("Payment", -200000), ("Payment", -50000)])
+    assert qb.check(**files(trial_balance=tb, receivables=over))["report"]["errors"] == []
+    over = receivables_with([("Payment", -250000), ("Invoice", 400000)])
+    assert qb.check(**files(receivables=over))["report"]["errors"] == []
+    credit = receivables_with([("Invoice", 100000), ("Payment", -250000), ("Invoice", 300000)])
+    assert qb.check(**files(receivables=credit))["report"]["errors"] == []
+    # A customer in credit: two customers netting to the debtors balance
+    rows = [
+        ["", "Type", "", "Date", "", "Num", "", "Due Date", "", "Open Balance"],
+        ["Lanka Tiles PLC"],
+        ["", "Invoice", "", "01/10/2026", "", "INV-1", "", "31/10/2026", "", 200000],
+        ["Total Lanka Tiles PLC", "", "", "", "", "", "", "", "", 200000],
+        ["Galle Agro Equipment"],
+        ["", "Invoice", "", "01/09/2026", "", "INV-2", "", "30/09/2026", "", 10000],
+        ["", "Payment", "", "05/10/2026", "", "CHQ 1", "", "05/10/2026", "", -60000],
+        ["Total Galle Agro Equipment", "", "", "", "", "", "", "", "", -50000],
+    ]
+    report = qb.check(**files(receivables=book(rows)))["report"]
+    assert any(
+        "Galle Agro Equipment: payments and credits of 50,000.00 are more than the open invoices"
+        in e
+        for e in report["errors"]
+    ), report["errors"]
+    with pytest.raises(MigrationError, match="Correct what the check found"):
+        qb.make(accountant, **files(receivables=book(rows)))
+
+
+def test_a_supplier_paid_twice_is_refused_before_posting(masters):
+    rows = [
+        ["", "Type", "", "Date", "", "Num", "", "Name", "", "Due Date", "", "Open Balance"],
+        ["Current"],
+        [
+            "",
+            "Bill",
+            "",
+            "15/10/2026",
+            "",
+            "B-1",
+            "",
+            "Shenzhen Moulds Co",
+            "",
+            "14/11/2026",
+            "",
+            100000,
+        ],
+        [
+            "",
+            "Bill Pmt -Cheque",
+            "",
+            "20/10/2026",
+            "",
+            "1001",
+            "",
+            "Shenzhen Moulds Co",
+            "",
+            "20/10/2026",
+            "",
+            -100000,
+        ],
+        [
+            "",
+            "Bill",
+            "",
+            "16/10/2026",
+            "",
+            "B-2",
+            "",
+            "Polymer Lanka",
+            "",
+            "14/11/2026",
+            "",
+            100000,
+        ],
+        [
+            "",
+            "Credit",
+            "",
+            "21/10/2026",
+            "",
+            "CN-1",
+            "",
+            "Polymer Lanka",
+            "",
+            "21/10/2026",
+            "",
+            -20000,
+        ],
+    ]
+    report = qb.check(**files(payables=book(rows)))["report"]
+    assert not any("Shenzhen" in e for e in report["errors"])  # paid in full: nil, no error
+    assert any("2 supplier payments and credits (120,000.00)" in w for w in report["warnings"])
+    rows[3][-1] = -180000
+    report = qb.check(**files(payables=book(rows)))["report"]
+    assert any(
+        "Shenzhen Moulds Co: payments and credits of 80,000.00 are more than the open bills" in e
+        for e in report["errors"]
+    ), report["errors"]
+
+
+def _tb(extra):
+    rows = [
+        ["", "Oct 31, 26"],
+        ["", "", "Debit", "", "Credit"],
+        ["", f"1010 · {acc('1010').name}", 500000, None, None],
+        ["", acc("4010").name, None, None, 500000],
+    ]
+    return book(rows + extra)
+
+
+def test_balances_the_clean_up_should_clear_are_shown_to_the_director(
+    accountant, director, masters
+):
+    from apps.accounting import services
+    from apps.accounting.models import DetailType
+
+    uncategorised = services.create_account(
+        accountant,
+        name="Uncategorized Expenses",
+        account_type="expense",
+        detail_type=DetailType.objects.filter(account_type="expense").first(),
+    )
+    content = _tb(
+        [
+            ["", role("undeposited_funds").name, 218200000, None, None],
+            ["", role("opening_balance_equity").name, None, None, 20300000],
+            ["", uncategorised.name, 1180500, None, None],
+            ["", role("retained_earnings").name, None, None, 199080500],
+        ]
+    )
+    report = qb.check(trial_balance=content)["report"]
+    assert report["errors"] == [], report
+    assert [w.split(" stands at ")[0] for w in report["warnings"]] == [
+        role("undeposited_funds").name,
+        f"{role('opening_balance_equity').name} in QuickBooks",
+        "Uncategorized Expenses",
+    ]
+    doc = qb.make(accountant, trial_balance=content)
+    shown = as_user(accountant).get("/api/v1/migration/").json()["documents"][0]
+    assert shown["report"]["warnings"] == doc.report["warnings"]
+
+
+def test_quickbooks_inventory_asset_is_not_posted_twice(accountant, masters):
+    """QuickBooks' own Inventory Asset account, added with the detail type Inventory, goes
+    against Opening balance equity like the stock accounts: the opening stock count posts the
+    stock."""
+    from apps.accounting import services
+    from apps.accounting.models import DetailType
+
+    inventory = services.create_account(
+        accountant,
+        name="Inventory Asset",
+        number="1250",
+        account_type="other_current_asset",
+        detail_type=DetailType.objects.get(account_type="other_current_asset", name="Inventory"),
+    )
+    content = _tb(
+        [
+            ["", inventory.name, 14277000, None, None],
+            ["", role("retained_earnings").name, None, None, 14277000],
+        ]
+    )
+    found = qb.check(trial_balance=content)
+    assert found["report"]["stock_in_trial_balance"] == "14277000.00"
+    assert {x["account"].system_role for x in found["lines"]} >= {"opening_balance_equity"}
+    assert inventory not in {x["account"] for x in found["lines"]}
+
+    stock_named = services.create_account(
+        accountant,
+        name="Stock in trade",
+        account_type="other_current_asset",
+        detail_type=DetailType.objects.get(
+            account_type="other_current_asset", name="Prepaid expenses"
+        ),
+    )
+    content = _tb(
+        [
+            ["", stock_named.name, 1000, None, None],
+            ["", role("retained_earnings").name, None, None, 1000],
+        ]
+    )
+    (warning,) = qb.check(trial_balance=content)["report"]["warnings"]
+    assert "not a stock account" in warning
+
+
+def test_the_ar_ageing_grouped_by_age_band_is_read_by_name():
+    """QuickBooks' A/R Aging Detail can be grouped by age band, with the customer in a Name
+    column, like the A/P ageing: the bands are not customers."""
+    rows = [
+        ["", "Type", "", "Date", "", "Num", "", "Name", "", "Due Date", "", "Open Balance"],
+        ["Current"],
+        [
+            "",
+            "Invoice",
+            "",
+            "01/10/2026",
+            "",
+            "INV-1",
+            "",
+            "Lanka Tiles PLC",
+            "",
+            "31/10/2026",
+            "",
+            100000,
+        ],
+        ["Total Current", "", "", "", "", "", "", "", "", "", "", 100000],
+        ["31 - 60"],
+        [
+            "",
+            "Invoice",
+            "",
+            "01/08/2026",
+            "",
+            "INV-0",
+            "",
+            "Lanka Tiles PLC",
+            "",
+            "31/08/2026",
+            "",
+            50000,
+        ],
+        [
+            "",
+            "Invoice",
+            "",
+            "02/08/2026",
+            "",
+            "INV-9",
+            "",
+            "Kandy Traders",
+            "",
+            "01/09/2026",
+            "",
+            7000,
+        ],
+        ["Total 31 - 60", "", "", "", "", "", "", "", "", "", "", 57000],
+        ["TOTAL", "", "", "", "", "", "", "", "", "", "", 157000],
+    ]
+    content = book(rows)
+    got = qb.read_receivables(content)
+    assert dict(got["customers"]) == {"Lanka Tiles PLC": D("150000"), "Kandy Traders": D("7000")}
+    assert [(i["party"], i["num"]) for i in qb.read_receivable_items(content)] == [
+        ("Lanka Tiles PLC", "INV-1"),
+        ("Lanka Tiles PLC", "INV-0"),
+        ("Kandy Traders", "INV-9"),
+    ]
+
+
+def test_non_inventory_parts_are_not_stock():
+    content = book(
+        [
+            ["", "Item", "", "Type", "", "Cost", "", "Quantity On Hand"],
+            ["", "PP-H001", "", "Inventory Part", "", 450, "", 1000],
+            ["", "Cutting oil", "", "Non-inventory Part", "", 980, "", 200],
+        ]
+    )
+    assert qb.read_items(content) == {"value": D("450000.00"), "items": 1}
+
+
+def test_a_name_ending_in_a_full_stop_is_listed_once(masters):
+    report = qb.check(**files(receivables=receivables(name="Unilever Sri Lanka Ltd.")))["report"]
+    assert any(e.endswith("same name): Unilever Sri Lanka Ltd.") for e in report["errors"])
+
+
+def test_the_class_finds_its_division_or_is_refused(accountant, posted):
+    def with_class(name):
+        rows = [
+            ["", "Type", "", "Date", "", "Num", "", "Due Date", "", "Class", "", "Open Balance"],
+            ["Lanka Tiles PLC"],
+            ["", "Invoice", "", "01/10/2026", "", "INV-0", "", "31/10/2026", "", name, "", 150000],
+        ]
+        return book(rows)
+
+    planned = qb.plan_open_items("receivables", with_class("Injection Moulding"), None)["planned"]
+    assert planned[0]["division"].code == "IM"
+    planned = qb.plan_open_items("receivables", with_class("ws"), None)["planned"]
+    assert planned[0]["division"].code == "WS"
+    report = qb.plan_open_items("receivables", with_class("Garden furniture"), None)["report"]
+    assert any("the class Garden furniture is not a division" in e for e in report["errors"])

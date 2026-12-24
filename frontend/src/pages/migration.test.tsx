@@ -81,3 +81,15 @@ test("once posted, the open invoices are checked and brought over", async () => 
     expect(calls.mock.calls.filter(([url, init]) => url === "/api/v1/migration/open-items/" && init?.method === "POST")).toHaveLength(2),
   );
 });
+
+test("the Director sees what the check raised before approving", async () => {
+  const warned = { ...waiting, report: { ...waiting.report, warnings: ["Undeposited Funds stands at 218,215,400.00."] } };
+  mockApi({
+    "GET /api/v1/migration/": {
+      body: { can_enter: false, documents: [warned], posted: false, open_invoices: { count: 0, total: "0.00" }, open_bills: { count: 0, total: "0.00" } },
+    },
+  });
+  renderAt("/migration", <MigrationPage />);
+  const raised = await screen.findByRole("region", { name: "Points the check raised" });
+  expect(raised).toHaveTextContent("Undeposited Funds stands at 218,215,400.00.");
+});

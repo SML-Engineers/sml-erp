@@ -208,6 +208,8 @@ test("the Accountant adds a labour role and its hourly rate", async () => {
   );
   renderAt("/costing-rates", <CostingRatesPage me={accountant} />);
   const form = await screen.findByRole("form", { name: "Add labour role" });
+  const roles = screen.getByRole("region", { name: "Labour rates (fitters and others)" });
+  expect(within(roles).getByLabelText("Show deactivated labour roles")).not.toBeChecked();
   fireEvent.change(within(form).getByLabelText("Code"), { target: { value: "fit" } });
   fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Fitter" } });
   fireEvent.click(within(form).getByRole("button", { name: "Add labour role" }));

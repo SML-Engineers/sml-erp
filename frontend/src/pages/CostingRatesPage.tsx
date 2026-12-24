@@ -489,7 +489,7 @@ function LabourRoles({ canManage }: { canManage: boolean }) {
       <div className="toolbar">
         <label className="check">
           <input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />
-          {t("costing.showInactive")}
+          {t("costing.showInactiveRoles")}
         </label>
       </div>
       {canManage && (

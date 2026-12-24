@@ -105,8 +105,8 @@ def _bucket(days_overdue: int) -> str:
 
 
 def open_at(rows: list[TaxInvoice], as_at: date) -> dict[int, Decimal]:
-    """Per issued invoice: its total less what was credited, received (posted receipts) and
-    set off on or before `as_at`."""
+    """Per issued invoice: its total less what was credited (not the part kept as an advance),
+    received (posted receipts) and set off on or before `as_at`."""
     left = {i.pk: i.total_amount for i in rows}
     keys = list(left)
     taken = [
@@ -114,7 +114,9 @@ def open_at(rows: list[TaxInvoice], as_at: date) -> dict[int, Decimal]:
             invoice__in=keys, status=CreditNote.Status.APPROVED, credit_date__lte=as_at
         )
         .values("invoice")
-        .annotate(total=Sum("total_amount")),
+        # Round 8: the part of a note kept as the customer's advance (the invoice was already
+        # paid) is not taken off the invoice, or a paid invoice would show a minus here.
+        .annotate(total=Sum(F("total_amount") - F("to_advance"))),
         ReceiptAllocation.objects.filter(
             invoice__in=keys,
             receipt__status__in=[CustomerReceipt.Status.POSTED, CustomerReceipt.Status.RETURNED],

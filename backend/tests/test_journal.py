@@ -341,7 +341,10 @@ def test_the_accountant_asks_for_a_reversal_and_the_director_approves_it(account
     detail = as_user(director).get(f"/api/v1/journal/{original.pk}/").json()
     reversal = JournalEntry.objects.get(reversal_of=original)
     assert detail["reversed_by"]["number"] == reversal.number
-    assert reversal.narration == f"Reversal of {original.number}: {mj.number}: {mj.narration}"
+    # Round 8 retest: "Reversal of JV…" once, the reason, then the journal's number.
+    reason = mj.narration.removeprefix(f"Reversal of {original.number}: ")
+    assert reason != mj.narration
+    assert reversal.narration == f"Reversal of {original.number}: {reason} ({mj.number})"
     assert detail["amount"] == "80.00"
     assert [line["debit"] for line in detail["lines"]] == ["80.00", "0.00"]
     assert detail["lines"][0]["division"] == "WS"

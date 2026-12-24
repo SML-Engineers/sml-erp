@@ -170,8 +170,15 @@ function CostingForm({ page, line }: { page: CostingPage; line: CostingLine }) {
   for (const x of c?.labour ?? []) {
     if (!labourRoles.some((r) => r.id === x.role.id)) labourRoles.push({ ...x.role, rate: x.rate });
   }
+  const [fromDrawing, setFromDrawing] = useState<{ unpriced: string[]; labourGaps: string[] }>({ unpriced: [], labourGaps: [] });
   /** Claude's proposal from the drawing goes into the form, to be checked and saved. */
   const applyProposal = (proposal: DrawingProposal) => {
+    const proposed = proposal.materials ?? [];
+    if (proposed.length > 0) setItems(proposed.map(({ note: _note, ...item }) => item));
+    setFromDrawing({
+      unpriced: proposed.filter((x) => !x.unit_cost).map((x) => `${x.description}: ${x.note}`),
+      labourGaps: proposal.labour_without_role ?? [],
+    });
     setOperations(proposal.operations.map((op) => ({ machine: String(op.machine.id), minutes: op.minutes, description: op.description })));
     setLabour(proposal.labour.map((x) => ({ role: String(x.role.id), hours: x.hours, description: x.description, per_order: x.per_order })));
     if (Number(proposal.setup_hours)) set("setup_hours")(proposal.setup_hours);
@@ -452,12 +459,22 @@ function CostingForm({ page, line }: { page: CostingPage; line: CostingLine }) {
             {t("quoteCosting.addOperation")}
           </button>
         </div>
-        <MaterialItems page={page} line={line} items={items} setItems={setItems} />
+        <MaterialItems page={page} line={line} items={items} setItems={setItems} unpriced={fromDrawing.unpriced} />
 
         <h3 className="wide">{t("quoteCosting.labourTitle")}</h3>
         <div className="wide" role="group" aria-label={t("quoteCosting.labourOf", { n })}>
           <p className="muted">{t("quoteCosting.labourHelp")}</p>
           {labourRoles.length === 0 && <p className="muted">{t("quoteCosting.noLabourRoles", { date: page.quote_date })}</p>}
+          {fromDrawing.labourGaps.length > 0 && (
+            <div className="notice" role="note">
+              {t("quoteCosting.drawing.labourGaps")}
+              <ul>
+                {fromDrawing.labourGaps.map((x, i) => (
+                  <li key={i}>{x}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {labour.map((x, row) => {
             const change = (patch: Partial<typeof x>) => setLabour((now) => now.map((y, r) => (r === row ? { ...y, ...patch } : y)));
             const r = String(row + 1);
@@ -738,9 +755,10 @@ function MaterialItems(props: {
   line: CostingLine;
   items: CostingMaterialItem[];
   setItems: (update: (now: CostingMaterialItem[]) => CostingMaterialItem[]) => void;
+  unpriced?: string[];
 }) {
   const { t } = useTranslation();
-  const { page, line, items, setItems } = props;
+  const { page, line, items, setItems, unpriced = [] } = props;
   const n = String(line.line_no);
   const [loaded, setLoaded] = useState("");
   const load = useMutation({
@@ -775,6 +793,16 @@ function MaterialItems(props: {
         </div>
         <p className="muted">{t("quoteCosting.loadExcelHelp")}</p>
         {loaded && <p role="status">{loaded}</p>}
+        {unpriced.length > 0 && (
+          <div className="notice" role="note">
+            {t("quoteCosting.drawing.unpriced")}
+            <ul>
+              {unpriced.map((x, i) => (
+                <li key={i}>{x}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <ErrorLine error={load.error} />
         {items.map((item, row) => {
           const change = (patch: Partial<CostingMaterialItem>) => setItems((now) => now.map((x, r) => (r === row ? { ...x, ...patch } : x)));
@@ -799,7 +827,7 @@ function MaterialItems(props: {
               </label>
               <label>
                 {t("quoteCosting.itemCost")}
-                <input inputMode="decimal" className="num" aria-label={t("quoteCosting.itemCostOf", { r })} value={item.unit_cost} onChange={(e) => change({ unit_cost: e.target.value })} />
+                <input inputMode="decimal" className="num" aria-label={t("quoteCosting.itemCostOf", { r })} value={item.unit_cost} placeholder={t("quoteCosting.enterPrice")} onChange={(e) => change({ unit_cost: e.target.value })} />
               </label>
               <label>
                 <input type="checkbox" checked={item.per_order} onChange={(e) => change({ per_order: e.target.checked })} /> {t("quoteCosting.forOrder")}
@@ -952,6 +980,18 @@ function Proposal({ result }: { result: DrawingProposal }) {
         )),
       )}
       {result.operations.length > 0 && <p className="muted">{t("quoteCosting.drawing.setupTotal", { hours: result.setup_hours })}</p>}
+      {list(
+        t("quoteCosting.drawing.materials"),
+        (result.materials ?? []).map((x) =>
+          t("quoteCosting.drawing.materialLine", {
+            qty: formatQuantity(x.quantity),
+            unit: x.unit,
+            item: [x.description, x.specification].filter(Boolean).join(", "),
+            price: x.unit_cost ? t("quoteCosting.drawing.pricePer", { cost: formatDecimal(x.unit_cost), unit: x.unit }) : t("quoteCosting.drawing.noPrice"),
+          }),
+        ),
+      )}
+      {list(t("quoteCosting.drawing.labourGapsTitle"), result.labour_without_role ?? [], "changes notice")}
       {list(
         t("quoteCosting.drawing.labour"),
         result.labour.map((x) =>

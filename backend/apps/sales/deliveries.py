@@ -214,6 +214,18 @@ def _header(note: DeliveryNote, values: dict) -> None:
         note.notes = str(values["notes"] or "").strip()[:2000]
 
 
+def _require_part(order_line, item) -> None:
+    """Retest round 9: a line made on a production order or job leaves from stock. Leaving
+    "Part from stock" empty would let the goods go out without being made or taken out of the
+    finished goods store, and be invoiced with no cost of sales."""
+    made = finished.part_for(order_line)
+    if item is None and made is not None:
+        raise SalesError(
+            f"Line {order_line.line_no}: {made.code} is made for this line on a production order "
+            f"or job, so it must leave from stock: give {made.code} as the part from stock."
+        )
+
+
 def _fill(note: DeliveryNote, given: list[LineInput], *, check_remaining: bool) -> None:
     if not given:
         raise SalesError("Enter the quantity delivered on at least one line.")
@@ -235,6 +247,7 @@ def _fill(note: DeliveryNote, given: list[LineInput], *, check_remaining: bool) 
                 f"to deliver."
             )
         item = finished.part_for(line) if g.item is DEFAULT else g.item
+        _require_part(line, item)
         if item is not None:
             try:
                 finished.check_part(item, f"Line {line.line_no}")
@@ -341,6 +354,7 @@ def _issue(user: User, note: DeliveryNote) -> DeliveryNote:
             raise SalesError(f"Sales order {order.number} is {order.get_status_display().lower()}.")
         left = remaining(order)
         for line in note.lines.select_related("order_line"):
+            _require_part(line.order_line, line.item)
             if line.quantity > left[line.order_line_id]:
                 ol = line.order_line
                 raise SalesError(

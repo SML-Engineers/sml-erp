@@ -1186,6 +1186,8 @@ class Command(BaseCommand):
                     description="Drive shaft SH-600, EN8, 45 dia x 600",
                     quantity="30",
                     unit_price="9500",
+                    # Retest round 9: local sales carry VAT and SSCL (testing T9), not no tax.
+                    tax_code=TaxCode.objects.get(code=MADE_GOODS_TAX_CODE),
                 )
             ],
         )

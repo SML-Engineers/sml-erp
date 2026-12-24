@@ -776,6 +776,17 @@ def row(report: ShiftReport, people: dict | None = None) -> dict:
 def payload(report: ShiftReport, user: User) -> dict:
     look = _Lookups(report)
     start, end, close = window(report.day, report.shift)
+    # Retest round 9: each machine's last shot counter from earlier reports, so a new run
+    # starts where the machine's counter was left (the supervisor can still change it).
+    counters = dict(
+        MouldingRun.objects.filter(
+            machine__in=look.machines.values(), started_at__lt=start
+        )
+        .exclude(report=report)
+        .values_list("machine")
+        .annotate(last=Max("end_counter"))
+        .values_list("machine", "last")
+    )
     editable = True
     try:
         _editable(user, report)
@@ -854,7 +865,10 @@ def payload(report: ShiftReport, user: User) -> dict:
         "editable": editable,
         "version": version_of(report),
         "options": {
-            "machines": [{"code": c, "name": m.name} for c, m in sorted(look.machines.items())],
+            "machines": [
+                {"code": c, "name": m.name, "last_counter": counters.get(m.pk)}
+                for c, m in sorted(look.machines.items())
+            ],
             "orders": [
                 {
                     "id": o.pk,

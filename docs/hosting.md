@@ -157,6 +157,15 @@ Edit the file (`nano /srv/sml-erp/.env.production`), fill `EMAIL_HOST`, `EMAIL_H
 `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`, save, and run `deploy.sh` again. (Quotations,
 invoices and reports are sent from the mailbox set in **Settings → Document email**.)
 
+**Reading workshop drawings with Claude** needs an Anthropic API key. Sign in at
+platform.claude.com, open **Settings → Billing** to add credit and set a monthly limit,
+then **API keys → Create key** and copy it (it is shown once; do not paste it into chats
+or files other than this one). On the server, `nano /srv/sml-erp/.env.production`, add
+the line `ANTHROPIC_API_KEY=<the key>`, save, and run `deploy.sh` again. To check, open a
+workshop quotation's costing page: the **Read the drawing** button appears. To switch it
+off, delete the line and run `deploy.sh` again; to stop the key everywhere, delete it on
+platform.claude.com.
+
 **On the test server only**, you can load demo data so people can try every step at once:
 `docker compose -f deploy/docker-compose.prod.yml --env-file /srv/sml-erp/.env.production run --rm backend python manage.py load_demo_data`.
 It creates demo users for every role (all `@demo.sml.lk`, sharing one authenticator entry it

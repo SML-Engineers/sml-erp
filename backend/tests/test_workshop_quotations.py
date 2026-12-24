@@ -530,6 +530,23 @@ def test_claude_proposes_operations_and_labour_that_the_costing_can_use(
     assert shown["analysis"]["instructions"] == "Customer supplies the bar."
 
 
+def test_a_long_description_is_cut_at_a_word_and_kept_whole_in_the_reason(
+    drawn, executive, claude, django_capture_on_commit_callbacks, monkeypatch
+):
+    long = (
+        "Head, second side: grip on dia 27 in soft jaws, face the back to 13.5 overall "
+        "and 2 mm flange thickness"
+    )
+    proposal = {**PROPOSAL, "operations": [{**PROPOSAL["operations"][0], "description": long}]}
+    monkeypatch.setattr(drawing_analysis, "call_claude", lambda a, f: (proposal, 1, 1))
+    with django_capture_on_commit_callbacks(execute=True):
+        ask(executive, drawn)
+    op = DrawingAnalysis.objects.get().result["operations"][0]
+    assert len(op["description"]) <= 100
+    assert op["description"].endswith("flange…")
+    assert op["reason"].startswith(long)
+
+
 def test_a_finished_analysis_is_never_changed(
     drawn, executive, claude, django_capture_on_commit_callbacks
 ):

@@ -48,6 +48,7 @@ READABLE = {"application/pdf": "document", "image/jpeg": "image", "image/png": "
 MAX_SEND_BYTES = 22 * 1024 * 1024
 MAX_INSTRUCTIONS = 2000
 # An analysis still "working" after this long is taken as lost (the worker stopped).
+DESCRIPTION_LENGTH = 100  # the costing's operation and labour descriptions
 STALE_MINUTES = 15
 MAX_PER_LINE_PER_DAY = 10
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -70,7 +71,9 @@ class PartSummary(BaseModel):
 
 class ProposedOperation(BaseModel):
     machine_code: str = Field(description="Code of one of the listed machines, exactly as given.")
-    description: str = Field(description="What is done, e.g. 'Face, turn OD 80h7, chamfer'.")
+    description: str = Field(
+        description="What is done, at most 90 characters, e.g. 'Face, turn OD 80h7, chamfer'."
+    )
     setup_hours: str = Field(
         description="Setup hours for this operation, once per order, e.g. '0.5'."
     )
@@ -80,7 +83,9 @@ class ProposedOperation(BaseModel):
 
 class ProposedLabour(BaseModel):
     role_code: str = Field(description="Code of one of the listed labour roles, exactly as given.")
-    description: str = Field(description="The work, e.g. 'Deburr and fit bearings'.")
+    description: str = Field(
+        description="The work, at most 90 characters, e.g. 'Deburr and fit bearings'."
+    )
     hours: str = Field(description="Hours, e.g. '0.25'.")
     per_order: bool = Field(description="True if the hours are for the whole order, not per piece.")
 
@@ -118,6 +123,8 @@ labour with the right role.
 When the drawing is unclear or something is missing, state your assumption and add a \
 question for the customer.
 - Give numbers as plain decimals in text, such as "0.5" or "12", with no units.
+- Keep each operation and labour description short, at most 90 characters; put any \
+detail in the reason.
 - Write in plain English for a sales person who is not an engineer."""
 
 
@@ -331,6 +338,16 @@ def call_claude(analysis: DrawingAnalysis, facts: dict):
     return response.parsed_output.model_dump(), usage.input_tokens, usage.output_tokens
 
 
+def _short(text: str) -> str:
+    """Fit a description into the costing's 100 characters, cut at a word, not mid-word."""
+    if len(text) <= DESCRIPTION_LENGTH:
+        return text
+    cut = text[: DESCRIPTION_LENGTH - 1]
+    if " " in cut:
+        cut = cut[: cut.rindex(" ")]
+    return cut.rstrip(" ,;:-") + "…"
+
+
 def _decimal(value, places: int) -> Decimal | None:
     try:
         number = Decimal(str(value).strip().replace(",", ""))
@@ -370,13 +387,18 @@ def check(quotation: Quotation, proposal: dict) -> dict:
             warnings.append(f"Operation {n} on {code} had no usable minutes per piece: left out.")
             continue
         setup_total += setup
+        description = str(op.get("description", "")).strip()
+        reason = str(op.get("reason", "")).strip()
+        if len(description) > DESCRIPTION_LENGTH:
+            # The costing keeps 100 characters; the whole text stays in the reason.
+            reason = f"{description}. {reason}" if reason else description
         operations.append(
             {
                 "machine": {"id": machine.id, "code": machine.code, "name": machine.name},
-                "description": str(op.get("description", ""))[:100],
+                "description": _short(description),
                 "setup_hours": str(setup),
                 "minutes": str(minutes),
-                "reason": str(op.get("reason", ""))[:500],
+                "reason": reason[:1000],
             }
         )
     labour = []
@@ -393,7 +415,7 @@ def check(quotation: Quotation, proposal: dict) -> dict:
         labour.append(
             {
                 "role": {"id": role.id, "code": role.code, "name": role.name},
-                "description": str(row.get("description", ""))[:100],
+                "description": _short(str(row.get("description", "")).strip()),
                 "hours": str(hours),
                 "per_order": bool(row.get("per_order")),
             }

@@ -123,6 +123,18 @@ function Form({ data }: { data: InspectionDetail }) {
     },
     onSuccess: done,
   });
+  // Retest round 9: when some packages are ticked to reject, the confirm box says so
+  // ("accept 19 packages and reject 1") instead of asking to accept the item into stock.
+  const acceptQuestion = () => {
+    const doc = { grn: data.grn.number, item: data.item.code, supplier: data.supplier.name };
+    const out = byPackage ? data.packages.filter((p) => p.damaged || rejected.includes(p.package_no)).length : 0;
+    if (out === 0) return t("confirm.qcAccept", doc);
+    return t("confirm.qcAcceptPart", {
+      ...doc,
+      accept: t("qc.packages", { count: data.packages.length - out }),
+      reject: t("qc.packages", { count: out }),
+    });
+  };
   const setResult = (i: number, change: Partial<(typeof results)[number]>) => setResults((now) => now.map((r, j) => (j === i ? { ...r, ...change } : r)));
 
   return (
@@ -223,7 +235,7 @@ function Form({ data }: { data: InspectionDetail }) {
           {t("qc.reason")}
           <input value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
         </label>
-        <button type="button" disabled={decide.isPending} onClick={() => void sure(t("confirm.qcAccept", { grn: data.grn.number, item: data.item.code, supplier: data.supplier.name }), t("qc.accept"), () => decide.mutate("accepted"))}>
+        <button type="button" disabled={decide.isPending} onClick={() => void sure(acceptQuestion(), t("qc.accept"), () => decide.mutate("accepted"))}>
           {t("qc.accept")}
         </button>
         <button type="button" className="secondary" disabled={decide.isPending} onClick={() => void sure(t("confirm.qcDeviation", { grn: data.grn.number, item: data.item.code, supplier: data.supplier.name }), t("qc.askDeviation"), () => decide.mutate("deviation"))}>

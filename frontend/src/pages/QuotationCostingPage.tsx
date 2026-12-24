@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 
@@ -741,7 +741,6 @@ function MaterialItems(props: {
   const { t } = useTranslation();
   const { page, line, items, setItems } = props;
   const n = String(line.line_no);
-  const fileInput = useRef<HTMLInputElement>(null);
   const [loaded, setLoaded] = useState("");
   const load = useMutation({
     mutationFn: (file: File) => readMaterialList(page.quotation_id, line.line_no, file),
@@ -759,7 +758,6 @@ function MaterialItems(props: {
           <label className="button secondary small">
             {t("quoteCosting.loadExcel")}
             <input
-              ref={fileInput}
               type="file"
               hidden
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

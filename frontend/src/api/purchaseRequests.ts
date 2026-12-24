@@ -56,7 +56,7 @@ export interface RequestDetail extends RequestSummary {
   reason: string;
   end_reason: string;
   approved_at: string | null;
-  lines: { line_no: number; item: Ref; unit: string; quantity: string; notes: string; last_price: string | null; last_price_supplier?: string; last_price_currency?: string }[];
+  lines: { line_no: number; item: Ref; unit: string; quantity: string; notes: string; last_price: string | null; last_price_supplier?: string; last_price_supplier_id?: number | null; last_price_currency?: string }[];
   approvals: { level: number; action: string; user: string; reason: string; acted_at: string }[];
   can_edit: boolean;
   /** Stores and purchasing see the supplier; the planner does not (retest round 4). */

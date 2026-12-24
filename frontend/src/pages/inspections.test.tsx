@@ -185,3 +185,26 @@ test("the plan line counts packages in words, and an item without packages has n
   expect(await screen.findByText(/Plan: PP resin · check a sample of the delivery/)).toBeInTheDocument();
   expect(screen.queryByText(/sample 1 packages/)).not.toBeInTheDocument();
 });
+
+// Retest round 9 (23 Dec 2026): with one bag ticked to reject, the confirm box said only
+// "Accept … into stock?"; it now says how many are accepted and how many rejected.
+test("the accept confirm box counts the packages accepted and rejected", async () => {
+  mockApi({ "GET /api/v1/inspections/7/": { body: inspection }, "PUT /api/v1/inspections/7/": { body: inspection } });
+  renderAt("/inspections/7", <InspectionPage />, "/inspections/:id", { ask: true });
+  fireEvent.click(await screen.findByRole("checkbox", { name: /GRN26110101-1-002/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+  expect(
+    await screen.findByRole("alertdialog", {
+      name: "Accept 1 package of PP-H-WHITE on GRN26110101 from SDD Polymer into stock and reject 1 package? The rejected ones go to the rejected store.",
+    }),
+  ).toBeInTheDocument();
+});
+
+test("with nothing ticked to reject, the accept confirm box is unchanged", async () => {
+  mockApi({ "GET /api/v1/inspections/7/": { body: inspection } });
+  renderAt("/inspections/7", <InspectionPage />, "/inspections/:id", { ask: true });
+  fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+  expect(
+    await screen.findByRole("alertdialog", { name: "Accept PP-H-WHITE on GRN26110101 from SDD Polymer into stock?" }),
+  ).toBeInTheDocument();
+});

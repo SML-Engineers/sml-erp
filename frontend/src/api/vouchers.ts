@@ -62,6 +62,8 @@ export interface VoucherSummary {
   total_amount: string;
   created_by: string;
   attachments: number;
+  /** Scans on the matched supplier invoices the voucher pays (the voucher has none of its own). */
+  invoice_files?: number;
   /** Who it waits for and who last acted (clear statuses, owner 16 Nov 2026). */
   people?: StatusPeople | null;
   /** Row actions this user may take (spec 4.4); the server checks each one again. */

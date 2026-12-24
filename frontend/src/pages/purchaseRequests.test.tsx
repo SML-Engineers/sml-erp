@@ -132,3 +132,23 @@ test("the list says whose draft a request is, who it waits for and who decided",
   for (const text of ["Draft of Kamal", "Waiting for Ruwan (Director)", "Approved by Ruwan", "Rejected by Ruwan"])
     expect(within(table).getByText(text)).toBeInTheDocument();
 });
+
+// Retest round 9 (23 Dec 2026): "Make a purchase order" did not pick the supplier, although
+// the request shows who the item was last bought from.
+test("making the order starts with the supplier last bought from", async () => {
+  const approved: RequestDetail = {
+    ...request,
+    status: "approved",
+    supplier: null,
+    can_approve: false,
+    can_order: true,
+    lines: [{ ...request.lines[0], last_price_supplier: "SDD Polymer (Pvt) Ltd", last_price_supplier_id: 5 }],
+  };
+  mockApi({
+    "GET /api/v1/purchase-requests/7/": { body: approved },
+    "GET /api/v1/payees/": { body: [{ id: 5, code: "S0001", name: "SDD Polymer (Pvt) Ltd" }, { id: 6, code: "S0002", name: "Other" }] },
+  });
+  renderAt("/purchase-requests/7", <PurchaseRequestPage />, "/purchase-requests/:id");
+  const form = await screen.findByRole("region", { name: "Make a purchase order" });
+  await waitFor(() => expect(within(form).getByLabelText("Supplier")).toHaveValue("5"));
+});

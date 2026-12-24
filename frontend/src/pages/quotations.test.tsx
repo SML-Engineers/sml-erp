@@ -1082,3 +1082,12 @@ test("a moulding quotation with every list filled shows no such notes", async ()
   expect(within(form).queryByText(/only WS machines/)).not.toBeInTheDocument();
   expect(within(form).queryByText(/machine has an hourly rate/)).not.toBeInTheDocument();
 });
+
+// Retest round 9 (23 Dec 2026): "Valid until 2027-01-06 · 30 days" read as valid for 30 days;
+// the 30 days are the payment terms.
+test("an approved quotation names its payment terms beside the valid-until date", async () => {
+  const approved: QuotationDetail = { ...saved, status: "approved", can_edit: false, can_submit: false };
+  mockApi({ "GET /api/v1/quotations/12/": { body: approved } });
+  renderAt("/quotations/12", <QuotationPage />, "/quotations/:id");
+  expect(await screen.findByText(/Valid until 2026-11-07 · payment terms 60 days · FOB/)).toBeInTheDocument();
+});

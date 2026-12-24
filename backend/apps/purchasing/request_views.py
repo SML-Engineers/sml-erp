@@ -148,10 +148,17 @@ def _summary(r: PurchaseRequest, people=None) -> dict:
 def _last_price(item, supplier) -> dict:
     last = service.last_line(item, supplier)
     if last is None:
-        return {"last_price": None, "last_price_supplier": "", "last_price_currency": ""}
+        return {
+            "last_price": None,
+            "last_price_supplier": "",
+            "last_price_supplier_id": None,
+            "last_price_currency": "",
+        }
     return {
         "last_price": str(last.unit_price),
         "last_price_supplier": last.order.supplier.name,
+        # Retest round 9: "Make a purchase order" starts with this supplier chosen.
+        "last_price_supplier_id": last.order.supplier_id if last.order.supplier.is_active else None,
         "last_price_currency": last.order.currency.code if last.order.currency_id else "",
     }
 

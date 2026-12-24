@@ -208,7 +208,7 @@ export default function DirectorPage() {
                     <button type="button" className="link-button mono" onClick={() => setOpen(v.id)}>
                       {v.number}
                     </button>
-                    {v.attachments > 0 && <FilesIcon />}
+                    {v.attachments + (v.invoice_files ?? 0) > 0 && <FilesIcon />}
                     <VoucherActions voucher={v} />
                   </td>
                   <td data-label={t("vouchers.date")}>{v.voucher_date}</td>

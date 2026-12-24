@@ -115,7 +115,7 @@ export default function VouchersPage({ me }: { me: CurrentUser }) {
                   <Link to={`/vouchers/${v.id}`} className="mono">
                     {v.number}
                   </Link>
-                  {v.attachments > 0 && <FilesIcon />}
+                  {v.attachments + (v.invoice_files ?? 0) > 0 && <FilesIcon />}
                 </>
               ),
             },

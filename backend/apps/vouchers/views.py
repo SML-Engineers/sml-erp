@@ -18,6 +18,7 @@ from apps.core.models import Division
 from apps.core.permissions import AreaAccess, ReadForAllAreaWrite
 from apps.masters.models import CompanyAccount, Supplier
 from apps.masters.services import is_in_use
+from apps.purchasing.models import SupplierInvoiceAttachment
 
 from . import dashboard, printing, reports, services
 from .models import Voucher, VoucherAttachment, VoucherCancellation, VoucherType
@@ -130,6 +131,11 @@ def _summary(v: Voucher, user=None, waiting=None, people=None) -> dict:
         "total_amount": f"{v.total_amount:.2f}",
         "created_by": v.created_by.full_name,
         "attachments": v.attachments.count(),
+        # Retest round 9: a voucher that pays a matched supplier invoice carries no scan of
+        # its own (the scan is on the invoice), so the lists also show the invoice's files.
+        "invoice_files": SupplierInvoiceAttachment.objects.filter(invoice__voucher_lines__voucher=v)
+        .distinct()
+        .count(),
     }
     if people is not None:
         row["people"] = people.get(v.pk)

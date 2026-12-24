@@ -186,7 +186,13 @@ function MakeOrder({ request }: { request: RequestDetail }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const suppliers = useQuery({ queryKey: ["payees", "", false], queryFn: () => listPayees("", false) });
-  const [supplier, setSupplier] = useState(request.supplier ? String(request.supplier.id) : "");
+  // Retest round 9: with no supplier on the request, start with the one every line was last
+  // bought from (the page already shows it beside the last price). Still changeable.
+  const lastSuppliers = new Set(request.lines.map((line) => line.last_price_supplier_id ?? null));
+  const lastSupplier = lastSuppliers.size === 1 ? [...lastSuppliers][0] : null;
+  const [supplier, setSupplier] = useState(
+    request.supplier ? String(request.supplier.id) : lastSupplier ? String(lastSupplier) : "",
+  );
   const [prices, setPrices] = useState<Record<string, string>>({});
   const order = useMutation({
     mutationFn: () =>

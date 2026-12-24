@@ -558,7 +558,8 @@ function ReadOnly({ quotation }: { quotation: QuotationDetail }) {
         {quotation.enquiry_ref && ` · ${t("quotations.enquiryRef")} ${quotation.enquiry_ref}`}
       </p>
       <p className="muted">
-        {t("quotations.validUntil")} {quotation.valid_until} · {quotation.payment_terms}
+        {t("quotations.validUntil")} {quotation.valid_until}
+        {quotation.payment_terms && ` · ${t("quotations.paymentTermsShort", { terms: quotation.payment_terms })}`}
         {quotation.incoterm && ` · ${quotation.incoterm}`}
         {quotation.delivery_lead_time && ` · ${quotation.delivery_lead_time}`}
       </p>

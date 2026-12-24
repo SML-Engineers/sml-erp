@@ -129,3 +129,45 @@ def test_a_revision_keeps_the_pictures(draft, executive, director):
     ]
     services.add_image(executive, revised, picture("second.png", PNG))  # a draft again
     assert revised.images.count() == 2
+
+
+# --- Uploaded files with the email (owner, 25 Dec 2026) -----------------------------------
+# Only the PDF and the files the sender ticks go to the customer: none of "Drawings and
+# files" by default, because some are internal.
+
+PDF = b"%PDF-1.4\n" + b"d" * 200
+
+
+def email(user, q, **extra):
+    return as_user(user).post(
+        f"/api/v1/quotations/{q.pk}/email/",
+        {"to": ["ruwani@aluflex.lk"], "subject": "Quotation", "body": "Attached.", **extra},
+        format="json",
+    )
+
+
+def test_uploaded_files_go_only_when_ticked(draft, executive, director, mailbox):
+    drawing, _ = services.add_file(executive, draft, SimpleUploadedFile("die.pdf", PDF))
+    services.add_file(executive, draft, SimpleUploadedFile("internal.pdf", PDF + b"x"))
+    workflow.submit(executive, draft)
+    q = workflow.approve(director, draft)
+    listed = as_user(executive).get(f"/api/v1/quotations/{q.pk}/email/").json()["files"]
+    assert [f["name"] for f in listed] == ["die.pdf", "internal.pdf"]
+
+    assert email(executive, q).status_code == 200
+    assert [a[0] for a in mail.outbox[0].attachments] == [f"Quotation-{q.number}.pdf"]
+
+    assert email(executive, q, files=[drawing.pk]).status_code == 200
+    assert [(a[0], a[1]) for a in mail.outbox[1].attachments] == [
+        (f"Quotation-{q.number}.pdf", mail.outbox[1].attachments[0][1]),
+        ("die.pdf", PDF),
+    ]
+
+
+def test_only_the_quotations_own_files_can_be_attached(draft, executive, director, mailbox):
+    workflow.submit(executive, draft)
+    q = workflow.approve(director, draft)
+    response = email(executive, q, files=[999999])
+    assert response.status_code == 400
+    assert "own files" in response.json()["detail"]
+    assert not mail.outbox

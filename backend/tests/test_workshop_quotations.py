@@ -1,3 +1,4 @@
+# ruff: noqa: F811 - the fixtures of test_quotation_costing are imported and used by name
 """Workshop quotations from drawings (owner, 24 Dec 2026).
 
 Machine sizes, labour roles with dated hourly rates (kept by the Accountant), raw material
@@ -19,7 +20,6 @@ from openpyxl import Workbook, load_workbook
 
 from apps.core.models import Division
 from apps.masters import costing_rates
-from apps.masters import services as masters
 from apps.masters.models import LabourRate, LabourRole, Machine, Section
 from apps.masters.services import MastersError
 from apps.sales import costing, costing_excel, drawing_analysis, services, workflow

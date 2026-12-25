@@ -1994,8 +1994,16 @@
       "warnings": "Check these",
       "use": "Use these in the costing",
       "used": "The proposal is in the form below. Check every figure, then save the costing.",
-      "by": "Asked by {{name}}, {{when}}"
-    }
+      "by": "Asked by {{name}}, {{when}}",
+      "materials": "Proposed material",
+      "materialLine": "{{qty}} {{unit}} {{item}} – {{price}}",
+      "pricePer": "LKR {{cost}} per {{unit}} from Costing rates",
+      "noPrice": "no price in the ERP: enter it",
+      "labourGapsTitle": "Labour with no labour role (not included)",
+      "labourGaps": "From the drawing, this work needs labour that has no labour role with a rate, so it is not included. Ask the Accountant to add the role, or add a subcontract cost:",
+      "unpriced": "From the drawing, these items have no price in the ERP. Enter the unit cost before saving:"
+    },
+    "enterPrice": "Enter the price"
   },
   "advances": {
     "title": "Customer advances",

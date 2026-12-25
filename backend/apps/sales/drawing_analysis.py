@@ -35,7 +35,7 @@ from apps.core.audit import audit_context
 from apps.core.models import User
 from apps.masters import costing_rates
 from apps.masters import services as masters
-from apps.masters.models import LabourRole, Machine
+from apps.masters.models import LabourRole, Machine, Material
 
 from . import costing
 from .models import DrawingAnalysis, Quotation, QuotationCosting, QuotationFile
@@ -50,6 +50,8 @@ MAX_INSTRUCTIONS = 2000
 # An analysis still "working" after this long is taken as lost (the worker stopped).
 DESCRIPTION_LENGTH = 100  # the costing's operation and labour descriptions
 STALE_MINUTES = 15
+STOCK_KINDS = (Material.Kind.METAL, Material.Kind.OTHER)
+QTY = Decimal("0.001")
 MAX_PER_LINE_PER_DAY = 10
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
@@ -90,11 +92,56 @@ class ProposedLabour(BaseModel):
     per_order: bool = Field(description="True if the hours are for the whole order, not per piece.")
 
 
+class ProposedMaterial(BaseModel):
+    kind: str = Field(
+        description="'stock' for raw material cut from bar, plate or tube; 'part' for a "
+        "bought-in part such as a bolt or bearing."
+    )
+    material_code: str = Field(
+        description="For stock: code of one of the listed materials that matches the "
+        "drawing, exactly as given; empty if none matches. Empty for a part."
+    )
+    description: str = Field(description="What it is, e.g. 'MS round bar' or 'Bolt M10 x 30'.")
+    grade: str = Field(description="Grade or standard if known, e.g. 'EN8', else empty.")
+    stock_form: str = Field(
+        description="For stock: round_bar, hex_bar, flat_bar, plate or tube. Empty for a part."
+    )
+    size_a_mm: str = Field(
+        description="For stock: bar diameter, size across flats, width, or tube outside "
+        "diameter, in mm, the standard stock size the part is cut from."
+    )
+    size_b_mm: str = Field(
+        description="For stock: thickness (flat bar, plate) or tube inside diameter in mm; "
+        "empty otherwise."
+    )
+    length_mm: str = Field(
+        description="For stock: length of stock used for one piece, in mm, without the "
+        "cutting allowance. For several pieces cut from one length, give the share per piece."
+    )
+    cutting_allowance_mm: str = Field(
+        description="For stock: saw cut and facing allowance per piece in mm, e.g. '3'."
+    )
+    weight_kg: str = Field(
+        description="For stock: your estimate of the weight of stock per piece in kg, "
+        "including the allowance (used only when the material is not listed)."
+    )
+    quantity: str = Field(description="For a part: how many per piece made, e.g. '4'.")
+    unit: str = Field(description="For a part: the unit, e.g. 'nos'.")
+    per_order: bool = Field(
+        description="True if the quantity is for the whole order, not per piece."
+    )
+
+
 class Proposal(BaseModel):
     summary: str = Field(description="Two or three sentences on how the part would be made.")
     part: PartSummary
     operations: list[ProposedOperation]
     labour: list[ProposedLabour]
+    materials: list[ProposedMaterial]
+    labour_without_role: list[str] = Field(
+        description="Work that needs labour (e.g. welding) but has no listed labour role, "
+        "each with a rough time, e.g. 'Weld pin to head: about 3 min per piece'."
+    )
     assumptions: list[str] = Field(description="Everything assumed that the drawing does not say.")
     questions: list[str] = Field(description="Questions to ask the customer before quoting.")
     warnings: list[str] = Field(
@@ -115,10 +162,15 @@ operation, leave it out and say so in the warnings (it may need a subcontractor)
 - Estimate realistic times for a small jobbing shop with manual and CNC machines, for the \
 quantity given: setup once per order for each operation, minutes per piece for cutting time \
 plus loading, measuring and unloading.
-- Raw material is costed separately; do not include material, prices or rates in your times. \
-Never quote a price.
+- Do not include material, prices or rates in your times. Never quote a price.
+- List the material: the raw stock each part is cut from (a standard stock size a little \
+larger than the finished size, the length per piece and a cutting allowance), and any \
+bought-in parts. Use a listed material's code when one matches; otherwise leave the code \
+empty and estimate the weight. Do not list material the customer supplies or stock already entered \
+in material_entered.
 - Fitting, deburring, assembly, welding or marking out that is not machine time goes under \
-labour with the right role.
+labour with the right role. Work that needs a role that is not listed goes in \
+labour_without_role, not in the labour list.
 - Read dimensions, tolerances, surface finish, threads, material and notes from the drawing. \
 When the drawing is unclear or something is missing, state your assumption and add a \
 question for the customer.
@@ -259,6 +311,16 @@ def context(quotation: Quotation, line_no: int) -> dict:
         for r in LabourRole.objects.filter(is_active=True)
         if costing_rates.labour_rate_on(r, on) is not None
     ]
+    materials = [
+        {
+            "code": m.code,
+            "name": m.name,
+            "form": m.get_form_display(),
+            "grade": m.grade,
+        }
+        for m in Material.objects.filter(is_active=True, kind__in=STOCK_KINDS).order_by("code")
+        if costing_rates.material_rate_on(m, on) is not None
+    ]
     material = {}
     saved = QuotationCosting.objects.filter(line=line).first()
     if saved is not None:
@@ -285,6 +347,7 @@ def context(quotation: Quotation, line_no: int) -> dict:
         "material_entered": material,
         "machines": machines,
         "labour_roles": roles,
+        "materials": materials,
     }
 
 
@@ -420,16 +483,109 @@ def check(quotation: Quotation, proposal: dict) -> dict:
                 "per_order": bool(row.get("per_order")),
             }
         )
+    materials = _materials(quotation, proposal.get("materials") or [], warnings)
     return {
         "summary": str(proposal.get("summary", "")),
         "part": proposal.get("part") or {},
         "operations": operations,
         "setup_hours": str(setup_total),
         "labour": labour,
+        "materials": materials,
+        "labour_without_role": [str(x) for x in proposal.get("labour_without_role") or []],
         "assumptions": [str(x) for x in proposal.get("assumptions") or []],
         "questions": [str(x) for x in proposal.get("questions") or []],
         "warnings": [str(x) for x in warnings],
     }
+
+
+def _materials(quotation: Quotation, proposed: list, warnings: list) -> list[dict]:
+    """Material items for the costing. The weight of stock is worked out here from its size,
+    the material's density and the cutting allowance; the unit cost is only ever a price per kg
+    the ERP holds for that material on the quotation's date. Claude never sets a price: an item
+    without one comes with an empty unit cost and a note, and cannot be saved until it is
+    filled in."""
+    on = quotation.quote_date
+    known = {m.code: m for m in Material.objects.filter(is_active=True)}
+    items = []
+    for n, row in enumerate(proposed[: costing.MAX_MATERIAL_ITEMS], start=1):
+        description = _short(str(row.get("description", "")).strip()) or f"Material {n}"
+        grade = str(row.get("grade", "")).strip()
+        per_order = bool(row.get("per_order"))
+        if str(row.get("kind", "")).strip().lower() != "stock":
+            quantity = _decimal(row.get("quantity"), 3)
+            if not quantity:
+                warnings.append(f'Material {n} ("{description}") had no usable quantity: left out.')
+                continue
+            items.append(
+                {
+                    "description": description,
+                    "specification": grade[:200],
+                    "quantity": str(quantity),
+                    "unit": str(row.get("unit", "")).strip()[:20] or "nos",
+                    "unit_cost": "",
+                    "per_order": per_order,
+                    "note": "No price in the ERP for bought-in parts: enter the unit cost.",
+                }
+            )
+            continue
+        material = known.get(str(row.get("material_code", "")).strip().upper())
+        rate = costing_rates.material_rate_on(material, on) if material else None
+        form = material.form if material else str(row.get("stock_form", "")).strip().lower()
+        a = _decimal(row.get("size_a_mm"), 2)
+        b = _decimal(row.get("size_b_mm"), 2)
+        length = _decimal(row.get("length_mm"), 2)
+        allowance = _decimal(row.get("cutting_allowance_mm"), 2) or Decimal("0.00")
+        needed = costing.FORMS_BY_SIZE.get(form, ())
+        weight, worked_out = None, False
+        sizes_ok = a and length and (len(needed) < 2 or b)
+        if material and material.density and needed and sizes_ok:
+            if form != Material.Form.TUBE or b < a:
+                weight = costing.stock_weight(form, material.density, a, b, length, allowance)
+                worked_out = True
+        if not weight:
+            weight = _decimal(row.get("weight_kg"), 4)
+        if not weight:
+            warnings.append(
+                f'Material {n} ("{description}") had no usable size or weight: left out.'
+            )
+            continue
+        quantity = max(weight.quantize(QTY), QTY)
+        size = " x ".join(f"{x.normalize():f}" for x in (a, b) if x)
+        spec = ", ".join(
+            x
+            for x in (
+                dict(Material.Form.choices).get(form, ""),
+                f"{size} mm" if size else "",
+                f"{(length + allowance).normalize():f} mm long per piece"
+                + (f" (with {allowance.normalize():f} mm cutting allowance)" if allowance else "")
+                if length
+                else "",
+                grade or (material.grade if material else ""),
+            )
+            if x
+        )
+        if rate is not None:
+            note = f"Price per kg of {material.code} from Costing rates."
+        elif material is not None:
+            note = f"{material.code} has no price per kg on this date: enter the unit cost."
+        else:
+            note = "No matching material in Costing rates: enter the unit cost."
+        if not worked_out:
+            note += " Weight estimated by Claude: check it."
+        items.append(
+            {
+                "description": (f"{material.code} {material.name}" if material else description)[
+                    :200
+                ],
+                "specification": spec[:200],
+                "quantity": str(quantity),
+                "unit": "kg",
+                "unit_cost": str(rate) if rate is not None else "",
+                "per_order": per_order,
+                "note": note,
+            }
+        )
+    return items
 
 
 def run(analysis_id: int) -> None:

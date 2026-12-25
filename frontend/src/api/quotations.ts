@@ -403,6 +403,10 @@ export interface DrawingProposal {
   /** Total of the operations' setup hours. */
   setup_hours: string;
   labour: { role: { id: number; code: string; name: string }; description: string; hours: string; per_order: boolean }[];
+  /** Raw stock (weighed by the ERP) and bought-in parts; the unit cost is only a price the ERP holds, else "". Absent in older readings. */
+  materials?: (CostingMaterialItem & { note: string })[];
+  /** Work that needs labour but has no labour role with a rate. Absent in older readings. */
+  labour_without_role?: string[];
   assumptions: string[];
   questions: string[];
   warnings: string[];

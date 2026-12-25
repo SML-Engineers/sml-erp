@@ -481,6 +481,7 @@ def _line_sheet(workbook, quotation: Quotation, line, saved: QuotationCosting, a
             ("Summary", [result.get("summary", "")]),
             ("Assumed", result.get("assumptions", [])),
             ("Ask the customer", result.get("questions", [])),
+            ("Labour with no role", result.get("labour_without_role", [])),
             ("Warnings", result.get("warnings", [])),
         ):
             for n, text in enumerate(e for e in entries if e):

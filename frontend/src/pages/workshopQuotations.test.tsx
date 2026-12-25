@@ -56,6 +56,11 @@ const done: DrawingAnalysis = {
     ],
     setup_hours: "2.00",
     labour: [{ role: { id: 8, code: "FIT", name: "Fitter" }, description: "Deburr", hours: "0.200", per_order: false }],
+    materials: [
+      { description: "EN8 EN8 steel bar", specification: "Round bar, 55 mm, 33 mm long per piece", quantity: "0.615", unit: "kg", unit_cost: "450.00", per_order: false, note: "Price per kg of EN8 from Costing rates." },
+      { description: "MS pin bar dia 4", specification: "Round bar", quantity: "0.004", unit: "kg", unit_cost: "", per_order: false, note: "No matching material in Costing rates: enter the unit cost." },
+    ],
+    labour_without_role: ["Weld the pin to the head: about 3 min per piece"],
     assumptions: ["Tolerances not shown are ±0.1 mm."],
     questions: ["Is heat treatment needed?"],
     warnings: [],
@@ -96,6 +101,14 @@ test("Claude's proposal from the drawing goes into the form, to be checked and s
   expect(within(form).getByLabelText("Minutes per piece, operation 2")).toHaveValue("6.250");
   expect(within(form).getByLabelText("Hours of labour 1")).toHaveValue("0.200");
   expect(within(form).getByLabelText("Setup hours (whole order)")).toHaveValue("2.00");
+  // Material: the ERP's own price where it has one; otherwise empty and said so.
+  expect(within(form).getByLabelText("Unit cost of item 1")).toHaveValue("450.00");
+  expect(within(form).getByLabelText("Unit cost of item 2")).toHaveValue("");
+  expect(within(form).getByText(/MS pin bar dia 4: No matching material/)).toBeInTheDocument();
+  // Work with no labour role is named next to Labour.
+  const labour = within(form).getByRole("group", { name: "Labour of line 1" });
+  expect(within(labour).getByText("Weld the pin to the head: about 3 min per piece")).toBeInTheDocument();
+  fireEvent.change(within(form).getByLabelText("Unit cost of item 2"), { target: { value: "500" } });
   // The person can still change a figure before saving.
   fireEvent.change(within(form).getByLabelText("Minutes per piece, operation 1"), { target: { value: "16" } });
   fireEvent.click(within(form).getByRole("button", { name: "Save costing" }));
@@ -108,6 +121,10 @@ test("Claude's proposal from the drawing goes into the form, to be checked and s
     ],
     labour: [{ role: 8, hours: "0.200", description: "Deburr", per_order: false }],
     setup_hours: "2.00",
+    material_items: [
+      { description: "EN8 EN8 steel bar", quantity: "0.615", unit: "kg", unit_cost: "450.00" },
+      { description: "MS pin bar dia 4", quantity: "0.004", unit: "kg", unit_cost: "500" },
+    ],
   });
 });
 

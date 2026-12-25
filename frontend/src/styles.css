@@ -2046,3 +2046,15 @@ input.key-input {
 .bar-chart g:focus .bar-chart-bar {
   opacity: 0.8;
 }
+
+/* A form box with a short explanation under it, e.g. what the chosen delivery term means. */
+.field-with-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field-hint {
+  font-size: 0.8125rem;
+  font-weight: 400;
+}

@@ -198,3 +198,39 @@ class DepositListView(_Banking):
 class DepositDetailView(_Banking):
     def get(self, request, pk):
         return Response(_deposit(get_object_or_404(services.deposits(request.user), pk=pk)))
+
+
+class MissingChequesView(_Banking):
+    """Numbers skipped or spoiled in each cheque book; ?export=xlsx|pdf."""
+
+    def get(self, request):
+        from apps.core import exports
+        from apps.core.exports import Column
+
+        rows = [
+            {
+                "account": f"{r['book'].account.code} {r['book'].account.name}",
+                "number": str(r["number"]).zfill(r["book"].digits),
+                "status": "Not issued (missing)" if r["status"] == "missing" else "Spoiled",
+                "reason": r["reason"],
+            }
+            for r in services.missing_cheques(request.user)
+        ]
+        fmt = (request.query_params.get("export") or "").lower()
+        if fmt in exports.FORMATS:
+            return exports.response(
+                fmt,
+                title="Missing and spoiled cheques",
+                subtitle="Numbers below the last cheque used in each book",
+                columns=[
+                    Column("account", "Bank account", width=2.0),
+                    Column("number", "Cheque no.", width=1.0),
+                    Column("status", "Status", width=1.4),
+                    Column("reason", "Reason", width=2.4),
+                ],
+                rows=rows,
+                filename="missing-cheques",
+                user=request.user,
+                totals=False,
+            )
+        return Response(rows)

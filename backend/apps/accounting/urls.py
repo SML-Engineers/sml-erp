@@ -11,6 +11,7 @@ from . import recurring_views as rj
 from . import report_builder_views as rbv
 from . import report_views as reports_api
 from . import revaluation_views as rev
+from . import statement_views as stv
 from . import tax_report_views as tr
 from . import tax_views as t
 from . import views as v
@@ -160,6 +161,28 @@ urlpatterns = [
     ),
     path("reports/profit-and-loss/", j.ProfitAndLossView.as_view(), name="profit-and-loss"),
     path("reports/cash-flow/", reports_api.CashFlowView.as_view(), name="cash-flow"),
+    path(
+        "reports/profit-and-loss/columns/",
+        stv.ProfitAndLossColumnsView.as_view(),
+        name="profit-and-loss-columns",
+    ),
+    path("reports/equity-changes/", stv.EquityChangesView.as_view(), name="equity-changes"),
+    path("report-packs/", stv.PackListView.as_view(), name="report-packs"),
+    path("report-packs/<int:pk>/", stv.PackDetailView.as_view(), name="report-pack"),
+    path(
+        "reports/closed-month-exceptions/",
+        stv.ClosedMonthExceptionsView.as_view(),
+        name="closed-month-exceptions",
+    ),
+    path("reports/voided-deleted/", stv.VoidedDeletedView.as_view(), name="voided-deleted"),
+    path("reports/vat-exceptions/", stv.VatExceptionsView.as_view(), name="vat-exceptions"),
+    path("reports/exchange-gains/", stv.ExchangeGainsView.as_view(), name="exchange-gains"),
+    path("reports/ledger-summary/", stv.LedgerSummaryView.as_view(), name="ledger-summary"),
+    path(
+        "reports/adjusted-trial-balance/",
+        stv.AdjustedTrialBalanceView.as_view(),
+        name="adjusted-trial-balance",
+    ),
     path(
         "reports/dashboard/",
         reports_api.FinancialDashboardView.as_view(),

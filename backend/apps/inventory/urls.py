@@ -127,5 +127,6 @@ urlpatterns = [
         name="stock-count-cancel",
     ),
     path("stock/", sv.StockOnHandView.as_view(), name="stock-on-hand"),
+    path("stock/status/", sv.InventoryStatusView.as_view(), name="inventory-status"),
     path("stock/movements/", sv.MovementListView.as_view(), name="stock-movements"),
 ]

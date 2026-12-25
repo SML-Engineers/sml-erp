@@ -104,3 +104,28 @@ test("someone who may not see costs sees quantities but no values", async () => 
   expect(within(table).queryByRole("columnheader", { name: /^Value/ })).not.toBeInTheDocument();
   expect(screen.queryByText(/Total value/)).not.toBeInTheDocument();
 });
+
+test("inventory status shows on hand and on order, grouped by the last supplier on request", async () => {
+  const status = {
+    code: "PP-H-WHITE",
+    name: "PP homopolymer",
+    unit: "kg",
+    on_hand: "100",
+    on_order: "50",
+    available: "150",
+    supplier: "SDD Polymer",
+    last_price: "LKR 430.00",
+    value: "42000.00",
+  };
+  const calls = mockApi({
+    "GET /api/v1/stock/": { body: { sees_values: true, total_value: "42000.00", rows: [] } },
+    "GET /api/v1/stock/status/": { body: { rows: [status], sees_values: true, suppliers: [] } },
+    "GET /api/v1/stock/status/?by=supplier": { body: { rows: [status], sees_values: true, suppliers: [] } },
+  });
+  renderAt("/stock", <StockPage />);
+  const table = await screen.findByRole("table", { name: "Inventory status" });
+  expect(within(table).getByText("150")).toBeInTheDocument();
+  expect(within(table).getByText("42,000.00")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Group by last supplier" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/stock/status/?by=supplier", expect.anything()));
+});

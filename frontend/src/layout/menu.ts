@@ -69,6 +69,7 @@ export const MENU: MenuSection[] = [
       { label: "receipts.title", path: "/receipts", area: "payments" },
       { label: "voucherReports.title", path: "/vouchers/reports", area: "vouchers" },
       { label: "ap.title", path: "/payables", area: "vouchers", alsoArea: "accounting", money: true },
+      { label: "apr.title", path: "/payable-reports", area: "vouchers", alsoArea: "accounting", money: true },
     ],
   },
   {
@@ -81,6 +82,7 @@ export const MENU: MenuSection[] = [
       { label: "ti.title", path: "/tax-invoices", area: "sales", alsoArea: "accounting" },
       { label: "cn.title", path: "/credit-notes", area: "sales", alsoArea: "accounting" },
       { label: "ar.title", path: "/receivables", area: "sales", alsoArea: "accounting" },
+      { label: "rr.title", path: "/receivable-reports", area: "sales", alsoArea: "accounting" },
       { label: "holds.title", path: "/credit-holds", area: "sales", alsoArea: "accounting" },
       { label: "salesReports.title", path: "/sales/reports", area: "sales" },
       { label: "customers.title", path: "/customers", area: "sales" },
@@ -130,6 +132,8 @@ export const MENU: MenuSection[] = [
       { label: "par.title", path: "/parallel-run", area: "financial_reports" },
       { label: "tax.title", path: "/tax-reports", area: "accounting", alsoArea: "financial_reports" },
       { label: "fr.title", path: "/reports/financial", area: "financial_reports" },
+      { label: "acr.title", path: "/reports/accountant", area: "financial_reports" },
+      { label: "packs.title", path: "/report-packs", area: "financial_reports" },
       { label: "periods.title", path: "/accounting-periods", area: "accounting" },
     ],
   },
@@ -159,6 +163,7 @@ export const MENU: MenuSection[] = [
       { label: "emp.title", path: "/employees", area: "hr_payroll", anyLevel: ["enter", "approve"] },
       { label: "pc.title", path: "/pay-components", area: "hr_payroll", anyLevel: ["enter", "approve"] },
       { label: "att.title", path: "/attendance", area: "hr_payroll", anyLevel: ["enter", "approve"] },
+      { label: "prr.title", path: "/payroll-reports", area: "hr_payroll", anyLevel: ["enter", "approve"] },
       // Section supervisors check their people's overtime (they hold HR and payroll: View).
       { label: "ot.title", path: "/overtime", area: "hr_payroll" },
       { label: "wr.title", path: "/work-rules", area: "hr_payroll", anyLevel: ["enter", "approve"] },

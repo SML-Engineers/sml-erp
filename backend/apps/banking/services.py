@@ -318,3 +318,34 @@ def return_cheque(user: User, receipt: CustomerReceipt, *, returned_on, reason: 
         receipt.return_entry = entry
         receipt.save(update_fields=["status", "returned_on", "return_reason", "return_entry"])
         return receipt
+
+
+def missing_cheques(user: User) -> list[dict]:
+    """QuickBooks' missing cheques: in each cheque book, the numbers below the highest one
+    used that were never issued or spoiled, and the spoiled ones with their reason."""
+    from apps.masters.models import ChequeBook
+
+    if not can_view(user):
+        return []
+    out = []
+    for book in ChequeBook.objects.select_related("account").order_by(
+        "account__code", "first_number"
+    ):
+        leaves = {
+            leaf.number: leaf
+            for leaf in ChequeLeaf.objects.filter(
+                book=book, number__gte=book.first_number, number__lte=book.last_number
+            )
+        }
+        if not leaves:
+            continue
+        top = max(leaves)
+        for number in range(book.first_number, top + 1):
+            leaf = leaves.get(number)
+            if leaf is None:
+                out.append({"book": book, "number": number, "status": "missing", "reason": ""})
+            elif leaf.status == ChequeLeaf.Status.SPOILED:
+                out.append(
+                    {"book": book, "number": number, "status": "spoiled", "reason": leaf.reason}
+                )
+    return out

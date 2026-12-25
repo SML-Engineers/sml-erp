@@ -203,3 +203,19 @@ def test_the_reconciliation_page_through_the_api(month, accountant, bank):
     )
     assert done.status_code == 201, done.content
     assert JournalEntry.objects.filter(source_type="bank_line").count() == 1
+
+
+def test_the_reconciliation_report_and_entries_posted_after_it(month, accountant, bank):
+    """Reconciliation report, previous reconciliation and discrepancy (owner, 25 Dec 2026)."""
+    entries, lines = month
+    reconcile.accept_suggestions(accountant, bank, END)
+    reconcile.post_line(accountant, lines["SERVICE CHARGE"], account=expense(), division=ws())
+    reconcile.finish(accountant, bank, END, "done")
+    api = as_user(accountant)
+    params = {"account": bank.pk, "period_end": END.isoformat()}
+    assert api.get("/api/v1/reconciliation/", params).json()["changed_after"] == []
+    for fmt in ("xlsx", "pdf"):
+        assert api.get("/api/v1/reconciliation/", params | {"export": fmt}).status_code == 200
+    book(accountant, day(20), D("300.00"), text="back-dated receipt")
+    later = api.get("/api/v1/reconciliation/", params).json()["changed_after"]
+    assert [x["narration"] for x in later] == ["back-dated receipt"]

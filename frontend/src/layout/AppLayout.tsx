@@ -7,6 +7,7 @@ import { signOut, type CurrentUser } from "../api/auth";
 import GlobalSearch from "../components/GlobalSearch";
 import LanguageSwitch from "../components/LanguageSwitch";
 import NotificationBell from "../components/NotificationBell";
+import ThemeSwitch from "../components/ThemeSwitch";
 import TopBarNotice from "../components/TopBarNotice";
 import { forgetDevice } from "../lib/offline";
 import { pageAllowed, visibleMenu } from "./menu";
@@ -53,6 +54,7 @@ export default function AppLayout({ user }: { user: CurrentUser }) {
         <div className="sidebar-user">
           <strong>{t("layout.welcome", { name: user.full_name })}</strong>
           <LanguageSwitch />
+          <ThemeSwitch />
           <p className="muted small">{t("layout.timeNote")}</p>
         </div>
         {sections.map((section) => (

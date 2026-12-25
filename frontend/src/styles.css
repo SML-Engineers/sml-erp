@@ -1,16 +1,80 @@
 :root {
+  /* Colours. Every colour on screen comes from these, so dark mode (below) can change them
+     in one place. New pages: use var(--color-...) here, never a fixed colour. */
   --color-bg: #f4f5f7;
   --color-surface: #ffffff;
+  --color-surface-alt: #f4f5f7;
+  --color-selected: #f1f0f8;
   --color-text: #1d2433;
+  --color-heading: #000;
   --color-muted: #5f6b7a;
   --color-primary: #2e2a6b;
+  --color-primary-fill: #2e2a6b;
+  --color-on-primary: #fff;
+  --color-primary-tint: rgba(46, 42, 107, 0.06);
+  --color-primary-tint-strong: rgba(46, 42, 107, 0.12);
   --color-accent: #f4606c;
   --color-border: #e6e8ec;
+  --color-input-border: #c9ced6;
+  --color-danger-text: #b42318;
+  --color-danger-bg: #fef3f2;
+  --color-danger-fill: #b42318;
+  --color-warning-text: #b54708;
+  --color-warning-bg: #fffaeb;
+  --color-warning-border: #fedf89;
+  --color-amber: #b26b00;
+  --color-success-text: #067647;
+  --color-success-bg: #ecfdf3;
+  --color-info-bg: #eef4ff;
+  --color-chart-line: #1f6feb;
+  --shadow-color-soft: rgba(29, 36, 51, 0.08);
+  --shadow-color: rgba(29, 36, 51, 0.12);
+  --shadow-color-strong: rgb(0 0 0 / 25%);
+  --overlay-light: rgba(29, 36, 51, 0.35);
+  --overlay: rgba(29, 36, 51, 0.45);
+  color-scheme: light;
   --sidebar-width: 240px;
   --topbar-height: 60px;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--color-text);
   background: var(--color-bg);
+}
+
+/* Dark mode: chosen by each person in the top bar ("Theme"), kept on their device.
+   data-theme is set on <html> by lib/theme.ts. Printed documents (PDFs) are not affected. */
+:root[data-theme="dark"] {
+  --color-bg: #12141a;
+  --color-surface: #1c1f27;
+  --color-surface-alt: #242833;
+  --color-selected: #2c2a4a;
+  --color-text: #e4e7ec;
+  --color-heading: #f5f6f8;
+  --color-muted: #9aa4b2;
+  --color-primary: #b3aefa;
+  --color-primary-fill: #5b54c9;
+  --color-on-primary: #fff;
+  --color-primary-tint: rgba(179, 174, 250, 0.1);
+  --color-primary-tint-strong: rgba(179, 174, 250, 0.2);
+  --color-accent: #f4606c;
+  --color-border: #333845;
+  --color-input-border: #4a5160;
+  --color-danger-text: #fda29b;
+  --color-danger-bg: #3d1a18;
+  --color-danger-fill: #b42318;
+  --color-warning-text: #fdb022;
+  --color-warning-bg: #3a2a10;
+  --color-warning-border: #7a5410;
+  --color-amber: #f5b13d;
+  --color-success-text: #6ce9a6;
+  --color-success-bg: #0f2e1f;
+  --color-info-bg: #1b2540;
+  --color-chart-line: #58a6ff;
+  --shadow-color-soft: rgb(0 0 0 / 30%);
+  --shadow-color: rgb(0 0 0 / 40%);
+  --shadow-color-strong: rgb(0 0 0 / 55%);
+  --overlay-light: rgb(0 0 0 / 50%);
+  --overlay: rgb(0 0 0 / 60%);
+  color-scheme: dark;
 }
 
 * {
@@ -51,7 +115,7 @@ body {
   padding: 32px 28px;
   background: var(--color-surface);
   border-radius: 8px;
-  box-shadow: 0 1px 3px rgba(29, 36, 51, 0.08);
+  box-shadow: 0 1px 3px var(--shadow-color-soft);
 }
 
 .auth-card h1 {
@@ -77,8 +141,10 @@ input {
   font: inherit;
   font-weight: 400;
   padding: 10px 12px;
-  border: 1px solid #c9ced6;
+  border: 1px solid var(--color-input-border);
   border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-text);
 }
 
 input:focus {
@@ -92,8 +158,8 @@ button {
   padding: 10px 16px;
   border: none;
   border-radius: 6px;
-  background: var(--color-primary);
-  color: #fff;
+  background: var(--color-primary-fill);
+  color: var(--color-on-primary);
   cursor: pointer;
 }
 
@@ -110,7 +176,7 @@ button.secondary {
 
 .form-error {
   margin: 0;
-  color: #b42318;
+  color: var(--color-danger-text);
   font-size: 0.875rem;
 }
 
@@ -214,8 +280,10 @@ label.check {
 select {
   font: inherit;
   padding: 9px 10px;
-  border: 1px solid #c9ced6;
+  border: 1px solid var(--color-input-border);
   border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-text);
 }
 
 .table-wrap {
@@ -234,12 +302,12 @@ th,
 td {
   text-align: left;
   padding: 8px 10px;
-  border-bottom: 1px solid #e6e8ec;
+  border-bottom: 1px solid var(--color-border);
   vertical-align: top;
 }
 
 thead th {
-  background: #f8f9fb;
+  background: var(--color-surface-alt);
   font-weight: 600;
 }
 
@@ -267,17 +335,17 @@ table.grid td {
 }
 
 .cell.granted .cell-button {
-  color: #067647;
+  color: var(--color-success-text);
   font-weight: 700;
 }
 
 .cell.removed .cell-button {
-  color: #b42318;
+  color: var(--color-danger-text);
   font-weight: 700;
 }
 
 .cell.pending .cell-button {
-  color: #b54708;
+  color: var(--color-warning-text);
 }
 
 .action-list {
@@ -298,21 +366,21 @@ table.grid td {
   max-width: 480px;
   margin-top: 16px;
   padding: 16px;
-  border: 1px solid #e6e8ec;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
 }
 
 .notice {
-  background: #eef4ff;
+  background: var(--color-info-bg);
   border-radius: 6px;
   padding: 10px 12px;
 }
 
 /* A notice the approver must not miss, e.g. an expired quotation on a repeat order. */
 .notice.notice-warn {
-  background: #fffaeb;
-  border: 1px solid #fedf89;
-  color: #93370d;
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning-text);
 }
 
 .row-actions {
@@ -327,15 +395,16 @@ button.small {
 }
 
 button.danger {
-  background: #b42318;
+  background: var(--color-danger-fill);
+  color: #fff;
 }
 
 tr.flagged {
-  background: #fffaeb;
+  background: var(--color-warning-bg);
 }
 
 .warning-text {
-  color: #b54708;
+  color: var(--color-warning-text);
   font-size: 0.85rem;
 }
 
@@ -424,7 +493,7 @@ tr.flagged {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #000;
+  color: var(--color-heading);
 }
 
 .menu-section ul {
@@ -442,11 +511,11 @@ tr.flagged {
 }
 
 .menu-section a:hover {
-  background: #f4f5f7;
+  background: var(--color-surface-alt);
 }
 
 .menu-section a.active {
-  background: #f1f0f8;
+  background: var(--color-selected);
   border-left-color: var(--color-accent);
   color: var(--color-primary);
   font-weight: 600;
@@ -486,8 +555,8 @@ tr.flagged {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--color-primary);
-  color: #fff;
+  background: var(--color-primary-fill);
+  color: var(--color-on-primary);
   font-weight: 700;
 }
 
@@ -503,7 +572,7 @@ tr.flagged {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  box-shadow: 0 6px 20px rgba(29, 36, 51, 0.12);
+  box-shadow: 0 6px 20px var(--shadow-color);
 }
 
 .user-dropdown a,
@@ -519,7 +588,7 @@ tr.flagged {
 
 .user-dropdown a:hover,
 .link-button:hover {
-  background: #f4f5f7;
+  background: var(--color-surface-alt);
 }
 
 /* One search box for everything (owner, 25 Dec 2026): in the top bar of every page. */
@@ -619,7 +688,7 @@ tr.flagged {
     display: block;
     position: fixed;
     inset: var(--topbar-height) 0 0 0;
-    background: rgba(29, 36, 51, 0.35);
+    background: var(--overlay-light);
     border-radius: 0;
     z-index: 15;
   }
@@ -715,8 +784,8 @@ tfoot td {
   min-width: 32px;
   height: 30px;
   border-radius: 6px;
-  background: var(--color-primary);
-  color: #fff;
+  background: var(--color-primary-fill);
+  color: var(--color-on-primary);
   font-weight: 600;
 }
 
@@ -736,15 +805,17 @@ textarea {
   font: inherit;
   font-weight: 400;
   padding: 10px 12px;
-  border: 1px solid #c9ced6;
+  border: 1px solid var(--color-input-border);
   border-radius: 6px;
   resize: vertical;
+  background: var(--color-surface);
+  color: var(--color-text);
 }
 
 input:disabled,
 select:disabled,
 textarea:disabled {
-  background: #f4f5f7;
+  background: var(--color-surface-alt);
   color: var(--color-muted);
 }
 
@@ -790,8 +861,8 @@ a.button-link {
   border-radius: 6px;
   font-weight: 600;
   text-decoration: none;
-  background: var(--color-primary);
-  color: #fff;
+  background: var(--color-primary-fill);
+  color: var(--color-on-primary);
 }
 
 a.button-link.secondary {
@@ -853,11 +924,11 @@ a.button-link.secondary {
 }
 
 .tree-item:hover {
-  background: #f4f5f7;
+  background: var(--color-surface-alt);
 }
 
 .tree-item.selected {
-  background: #f1f0f8;
+  background: var(--color-selected);
   color: var(--color-primary);
   box-shadow: inset 3px 0 0 var(--color-accent);
 }
@@ -866,7 +937,7 @@ a.button-link.secondary {
   margin-left: 6px;
   padding: 1px 6px;
   border-radius: 10px;
-  background: #f2f4f7;
+  background: var(--color-surface-alt);
   color: var(--color-muted);
   font-size: 0.75rem;
   font-weight: 500;
@@ -955,7 +1026,7 @@ legend {
   min-width: 28px;
   padding: 2px 6px;
   border-radius: 4px;
-  background: #f1f0f8;
+  background: var(--color-selected);
   color: var(--color-primary);
   font-weight: 600;
   text-align: center;
@@ -963,7 +1034,7 @@ legend {
 }
 
 .chip.off {
-  background: #f2f4f7;
+  background: var(--color-surface-alt);
   color: var(--color-muted);
   font-weight: 400;
 }
@@ -981,7 +1052,7 @@ legend {
 }
 
 .roster-grid td.on {
-  background: #f1f0f8;
+  background: var(--color-selected);
   color: var(--color-primary);
   font-weight: 600;
 }
@@ -991,16 +1062,16 @@ legend {
 }
 
 .warning-list {
-  background: #fffaeb;
+  background: var(--color-warning-bg);
   border-radius: 6px;
   padding: 10px 12px 10px 28px;
-  color: #b54708;
+  color: var(--color-warning-text);
   font-size: 0.875rem;
 }
 
 .pending-change {
   border: 1px solid var(--color-border);
-  border-left: 3px solid #b54708;
+  border-left: 3px solid var(--color-warning-text);
   border-radius: 6px;
   padding: 10px 14px;
   margin-bottom: 12px;
@@ -1011,8 +1082,8 @@ legend {
 }
 
 .tag.warning {
-  background: #fffaeb;
-  color: #b54708;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }
 
 .account-form {
@@ -1042,7 +1113,7 @@ legend {
   min-width: 18px;
   padding: 0 5px;
   border-radius: 9px;
-  background: var(--color-danger, #c0392b);
+  background: var(--color-danger-fill);
   color: #fff;
   font-size: 0.7rem;
   font-weight: 600;
@@ -1061,7 +1132,7 @@ legend {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  box-shadow: 0 6px 20px rgba(29, 36, 51, 0.12);
+  box-shadow: 0 6px 20px var(--shadow-color);
   z-index: 30;
 }
 
@@ -1211,7 +1282,7 @@ legend {
 }
 
 .row-error td {
-  background: #fdecee;
+  background: var(--color-danger-bg);
 }
 
 .sticky-actions {
@@ -1231,7 +1302,7 @@ legend {
   padding: 16px;
   background: var(--color-surface);
   border-left: 1px solid var(--color-border);
-  box-shadow: -6px 0 20px rgba(29, 36, 51, 0.12);
+  box-shadow: -6px 0 20px var(--shadow-color);
   z-index: 40;
 }
 
@@ -1269,7 +1340,7 @@ legend {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  box-shadow: 0 6px 20px rgba(29, 36, 51, 0.12);
+  box-shadow: 0 6px 20px var(--shadow-color);
 }
 
 .row-menu-list button,
@@ -1289,7 +1360,7 @@ legend {
 }
 
 .row-menu-list .danger-text {
-  color: #b42318;
+  color: var(--color-danger-text);
 }
 
 .modal-backdrop {
@@ -1299,7 +1370,7 @@ legend {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(29, 36, 51, 0.45);
+  background: var(--overlay);
 }
 
 .modal {
@@ -1419,7 +1490,7 @@ a.button-link.small {
 }
 
 .bar.unpaid {
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
 }
 
 /* --- Testing feedback, round 2 --- */
@@ -1531,7 +1602,7 @@ table.coding-table .check {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 6px;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 12%);
+  box-shadow: 0 6px 18px var(--shadow-color);
 }
 
 .search-select-list li {
@@ -1627,7 +1698,7 @@ ul.chips {
 }
 
 .shop-floor .run-card {
-  border: 1px solid var(--color-border, #ccc);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 12px;
@@ -1641,18 +1712,18 @@ ul.chips {
 
 /* P3-17: red, amber and green order status. Colour is never the only sign: the word is shown. */
 .tag.rag-red {
-  background: #fef3f2;
-  color: #b42318;
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .tag.rag-amber {
-  background: #fffaeb;
-  color: #b54708;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }
 
 .tag.rag-green {
-  background: #ecfdf3;
-  color: #027a48;
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
 }
 
 /* P3-19: a small OEE bar next to the percentage (the number is always shown). */
@@ -1701,7 +1772,7 @@ ul.plain-list {
 
 ul.plain-list li {
   padding: 6px 0;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--color-border);
 }
 
 /* --- Machine time (P3-24): machine tiles, running / idle / maintenance --- */
@@ -1710,11 +1781,11 @@ ul.plain-list li {
 }
 
 .machine-tile.running {
-  border-left-color: #1f8a4c;
+  border-left-color: var(--color-success-text);
 }
 
 .machine-tile.maintenance {
-  border-left-color: #b26b00;
+  border-left-color: var(--color-amber);
 }
 
 .machine-status {
@@ -1722,7 +1793,7 @@ ul.plain-list li {
 }
 
 .machine-status.running {
-  color: #1f8a4c;
+  color: var(--color-success-text);
 }
 
 .machine-status.idle {
@@ -1730,7 +1801,7 @@ ul.plain-list li {
 }
 
 .machine-status.maintenance {
-  color: #b26b00;
+  color: var(--color-amber);
 }
 
 .machine-job {
@@ -1754,9 +1825,9 @@ ul.plain-list li {
   margin-top: 12px;
   padding: 12px;
   border: 1px solid var(--color-border);
-  border-left: 4px solid #b26b00;
+  border-left: 4px solid var(--color-amber);
   border-radius: 6px;
-  background: #fffaf0;
+  background: var(--color-warning-bg);
 }
 
 /* One choice of a short list, with its explanation under it (Security and logging). */
@@ -1783,9 +1854,11 @@ ul.plain-list li {
 .designer-page {
   position: relative;
   width: 100%;
-  background: var(--color-surface);
+  /* The page being designed is paper: white in light and dark mode alike. */
+  background: #fff;
+  color: #1d2433;
   border: 1px solid var(--color-border);
-  box-shadow: 0 1px 4px rgba(29, 36, 51, 0.12);
+  box-shadow: 0 1px 4px var(--shadow-color);
   touch-action: none;
 }
 
@@ -1793,7 +1866,7 @@ ul.plain-list li {
   position: absolute;
   box-sizing: border-box;
   border: 1px dashed var(--color-muted);
-  background: rgba(46, 42, 107, 0.06);
+  background: var(--color-primary-tint);
   font-size: 11px;
   line-height: 1.2;
   padding: 2px 4px;
@@ -1804,7 +1877,7 @@ ul.plain-list li {
 }
 
 .designer-block.is-table {
-  background: rgba(46, 42, 107, 0.12);
+  background: var(--color-primary-tint-strong);
 }
 
 .designer-block.is-hidden {
@@ -1825,7 +1898,7 @@ ul.plain-list li {
   bottom: 0;
   width: 14px;
   height: 14px;
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
   cursor: nwse-resize;
 }
 
@@ -1844,7 +1917,7 @@ ul.plain-list li {
    a computer; just under the bar on a phone, where the bar has no room. */
 .top-notice {
   text-align: center;
-  color: #b42318;
+  color: var(--color-danger-text);
   font-weight: 600;
   line-height: 1.3;
 }
@@ -1885,7 +1958,7 @@ ul.plain-list li {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgb(0 0 0 / 40%);
+  background: var(--overlay);
 }
 
 .confirm-dialog {
@@ -1893,7 +1966,7 @@ ul.plain-list li {
   padding: 20px;
   border-radius: 8px;
   background: var(--color-surface);
-  box-shadow: 0 8px 32px rgb(0 0 0 / 25%);
+  box-shadow: 0 8px 32px var(--shadow-color-strong);
 }
 
 .confirm-dialog h2 {
@@ -2001,7 +2074,7 @@ table.packages-table td {
 
 /* Retest round 7: the scale reading is the box to fill on a GRN package row. */
 .required-mark {
-  color: var(--danger, #b42318);
+  color: var(--color-danger-text);
 }
 input.key-input {
   border-width: 2px;
@@ -2031,4 +2104,35 @@ input.key-input {
   font-weight: 600;
   border-radius: 8px;
   box-shadow: 0 4px 12px rgb(16 24 40 / 20%);
+}
+
+/* Small report charts (owner, 25 Dec 2026). */
+.bar-chart {
+  margin: 0 0 1rem;
+  max-width: 720px;
+}
+.bar-chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.bar-chart-bar {
+  fill: var(--color-primary);
+}
+.bar-chart-bar.active {
+  opacity: 0.8;
+}
+.bar-chart-zero {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+.bar-chart-label {
+  font-size: 11px;
+  fill: var(--color-muted);
+}
+.bar-chart g:focus {
+  outline: none;
+}
+.bar-chart g:focus .bar-chart-bar {
+  opacity: 0.8;
 }

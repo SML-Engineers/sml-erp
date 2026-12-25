@@ -57,3 +57,19 @@ test("the cashier puts customers' cheques on a deposit slip", async () => {
   const [, init] = calls.mock.calls.find(([url, i]) => url === "/api/v1/deposits/" && i?.method === "POST")!;
   expect(JSON.parse(String(init!.body))).toMatchObject({ account: 2, receipts: [4] });
 });
+
+test("missing and spoiled cheque numbers are listed and download", async () => {
+  mockApi({
+    "GET /api/v1/cheques/missing/": {
+      body: [
+        { account: "COM-CUR Commercial Bank current", number: "000102", status: "Not issued (missing)", reason: "" },
+        { account: "COM-CUR Commercial Bank current", number: "000104", status: "Spoiled", reason: "Torn" },
+      ],
+    },
+  });
+  renderAt("/cheques?tab=missing", <ChequesPage />, "/cheques");
+  const table = await screen.findByRole("table", { name: "Missing cheques" });
+  expect(within(table).getByText("000102")).toBeInTheDocument();
+  expect(within(table).getByText("Torn")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Excel" }).getAttribute("href")).toContain("/cheques/missing/?export=xlsx");
+});

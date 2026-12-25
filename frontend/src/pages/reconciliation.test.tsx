@@ -116,3 +116,26 @@ test.each([
   expect(await screen.findByText(why)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Finish and lock the month" })).toBeDisabled();
 });
+
+test("the reconciliation report downloads, earlier ones reopen, and later changes are flagged", async () => {
+  const done = { period_end: "2026-09-30", bank_balance: "15000.00", done_by: "Accountant", done_at: "2026-10-04T11:00:00+05:30" };
+  const later = { entry: { id: 50, number: "JE-50" }, date: "2026-09-29", narration: "Bank charge", posted_at: "2026-10-12T09:30:00+05:30", amount: "-250.00" };
+  const calls = mockApi({
+    "GET /api/v1/payments/accounts/": {
+      body: [{ id: 2, code: "COM-CUR", name: "Commercial Bank current", kind: "current", currency: "LKR", has_ledger: true, next_cheque: null }],
+    },
+    [`GET /api/v1/reconciliation/?account=2&period_end=${lastMonthEnd()}`]: { body: { ...rec, done: [done] } },
+    "GET /api/v1/reconciliation/?account=2&period_end=2026-09-30": { body: { ...rec, period_end: "2026-09-30", done: [done], changed_after: [later] } },
+    "GET /api/v1/bank-rules/": { body: [] },
+    "GET /api/v1/chart-of-accounts/": { body: [] },
+  });
+  renderAt("/reconciliation", <ReconciliationPage />);
+  await screen.findByRole("option", { name: "COM-CUR Commercial Bank current" });
+  fireEvent.change(screen.getByLabelText("Bank account"), { target: { value: "2" } });
+  const previous = await screen.findByRole("table", { name: "Earlier reconciliations" });
+  expect(within(previous).getByRole("link", { name: "PDF" }).getAttribute("href")).toContain("/reconciliation/?account=2&period_end=2026-09-30&export=pdf");
+  fireEvent.click(within(previous).getByRole("button", { name: "2026-09-30" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/reconciliation/?account=2&period_end=2026-09-30", expect.anything()));
+  const flagged = await screen.findByRole("region", { name: "Changed after the month was reconciled" });
+  expect(within(flagged).getByText(/JE-50/)).toBeInTheDocument();
+});

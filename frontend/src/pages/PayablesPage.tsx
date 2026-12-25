@@ -3,8 +3,10 @@ import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 
 import { getPayables, PAYABLE_BUCKETS, payablesKey, type PayableItem, type PayableRow } from "../api/payables";
+import BarChart from "../components/BarChart";
 import DataTable from "../components/DataTable";
 import ExportLinks from "../components/ExportLinks";
+import { sumDecimal } from "../lib/decimal";
 
 /** Payables aging (P2-10): what we owe each supplier by days past due, from matched supplier
  * invoices and invoices on vouchers, less what has been paid. A supplier opens its items. */
@@ -38,6 +40,12 @@ export default function PayablesPage() {
           </button>
         )}
       </div>
+      {data.data && data.data.rows.length > 0 && (
+        <BarChart
+          label={t("common.agingChart")}
+          bars={PAYABLE_BUCKETS.map((b) => ({ label: t(`ar.buckets.${b}`), value: sumDecimal(data.data!.rows.map((r) => r[b])) }))}
+        />
+      )}
       {data.data && (
         <DataTable<PayableRow>
           label={t("ap.title")}

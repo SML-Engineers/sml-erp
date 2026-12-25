@@ -1875,7 +1875,19 @@
     "attachFiles": "Also attach uploaded files",
     "attachFilesHelp": "None is attached unless ticked: drawings and other files may be internal.",
     "fileOfLine": "{{name}} (line {{n}})",
-    "supplierQuote": "Supplier's quotation – internal, never sent to the customer"
+    "supplierQuote": "Supplier's quotation – internal, never sent to the customer",
+    "setN": "Line {{n}}: a set",
+    "setHelp": "The customer sees this one line and its price. Give the number of sets, and list the parts of one set below.",
+    "partN": "Line {{n}}: part of the set on line {{set}}",
+    "qtyPerSet": "Quantity per set",
+    "qtyPerSetOf": "Quantity per set, line {{n}}",
+    "addPart": "Add a part to this set",
+    "removePart": "Remove this part",
+    "removeSet": "Remove this set and its parts",
+    "addSet": "Add a set of parts",
+    "addSetHelp": "A set is sold as one line (e.g. 1 set = 3 pcs) and each of its parts keeps its own drawing and costing.",
+    "inSet": "Part of line {{n}}:",
+    "perSet": "{{qty}} {{unit}} per set"
   },
   "quoteCosting": {
     "open": "Costing",
@@ -2115,7 +2127,11 @@
     "uploadSupplierFile": "Attach the supplier's quotation",
     "uploadSupplierFileOf": "Attach the supplier's quotation for item {{r}}",
     "itemTotalSummary": "{{item}}: LKR {{cost}} for the order",
-    "fromSupplier": "from {{name}} {{ref}}"
+    "fromSupplier": "from {{name}} {{ref}}",
+    "partOfSet": "Part of the set on line {{n}}: {{per}} {{unit}} per set, {{total}} {{unit}} for the order",
+    "setFromParts": "This set is costed from its parts (lines {{lines}}). The figures below are for one set.",
+    "setPartsUncosted": "Cost every part before using a price: lines {{lines}} have no costing yet.",
+    "perSet": "Per set (LKR)"
   },
   "advances": {
     "title": "Customer advances",
@@ -2283,7 +2299,8 @@
     "makeAgain_proforma_other": "{{numbers}} already exist for quotation {{quotation}}. Make another sales order?",
     "makeAgainYes": "Yes, make another sales order",
     "production": "In production",
-    "productionMade": "{{status}}, {{made}} of {{quantity}} made"
+    "productionMade": "{{status}}, {{made}} of {{quantity}} made",
+    "setPart": "{{part}} ({{per}} {{unit}} per set): {{delivered}} of {{ordered}} delivered, {{left}} to come"
   },
   "dn": {
     "title": "Delivery notes",
@@ -2340,7 +2357,16 @@
     "signedBy": "Signed by {{person}}",
     "invoiced": "{{status}}, invoiced",
     "drawingRev": "{{no}} rev {{rev}}",
-    "storesIssue": "The stores issue the note when the goods leave: tell the stores person it is ready."
+    "storesIssue": "The stores issue the note when the goods leave: tell the stores person it is ready.",
+    "setHelp": "A set: type whole sets here, or the pieces of each part going now below.",
+    "setPart": "Part: {{part}} ({{per}} {{unit}} per set)",
+    "piecesOf": "Pieces now, line {{n}}, {{part}}",
+    "stockPartOf": "Part from stock, line {{n}}, {{part}}",
+    "setInvoices": "This note invoices {{sets}} {{unit}}: a set is invoiced once all its parts are delivered.",
+    "wholeSetDone": "Full set invoiced before the last parts, by {{name}}: {{reason}}",
+    "wholeSetReason": "What the customer agreed",
+    "wholeSet": "Invoice the full set now",
+    "wholeSetHelp": "Only when the customer agrees to the full invoice now. The parts still to come stay on the order and are delivered later, and are not invoiced again."
   },
   "ti": {
     "title": "Tax invoices",
@@ -5718,7 +5744,9 @@
     "otherItem": "Another item…",
     "shortReason": "Reason for completing it short ({{count}} still in work)",
     "completedShort": "Completed short: {{reason}}",
-    "deviationLot": "accepted under deviation"
+    "deviationLot": "accepted under deviation",
+    "setPart": "{{set}} – part: {{part}}",
+    "makesPart": "makes {{part}} ({{per}} {{unit}} per set)"
   },
   "costs": {
     "title": "Costs so far",

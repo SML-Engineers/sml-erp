@@ -251,3 +251,65 @@ test("Sales cannot issue a delivery note: the stores do when the goods leave (re
   ).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /^Issue/ })).not.toBeInTheDocument();
 });
+
+// Sets (owner, 25 Dec 2026): part of a set may go first; the full set is invoiced early only
+// when the customer agrees.
+const ringSet = {
+  ...moulds,
+  id: 21,
+  line_no: 1,
+  description: "Spacer ring set",
+  unit: "set",
+  ordered: "2.000",
+  quantity: "0.000",
+  invoice_quantity: "0.000",
+  note_line: 55,
+  whole_set: null,
+  can_invoice_whole_set: true,
+  set_parts: [
+    {
+      id: 101,
+      description: "Ring ID 100",
+      drawing_no: "SR-100",
+      drawing_rev: "",
+      unit: "pcs",
+      qty_per_set: "1.000",
+      ordered: "2.000",
+      delivered_before: "0.000",
+      to_deliver: "0.000",
+      quantity: "2.000",
+      item: "",
+      cost: "0.00",
+    },
+  ],
+};
+
+test("a set's parts are typed one by one on a new note", async () => {
+  const calls = mockApi({
+    "GET /api/v1/delivery-notes/orders/?order=3": { body: { ...order, lines: [{ ...ringSet, quantity: null, set_parts: [{ ...ringSet.set_parts[0], quantity: null, to_deliver: "2.000" }] }] } },
+    "POST /api/v1/delivery-notes/": { status: 201, body: draft },
+    "GET /api/v1/delivery-notes/8/": { body: draft },
+  });
+  renderAt("/delivery-notes/new?order=3", <DeliveryNotePage />, "/delivery-notes/:id");
+  fireEvent.change(await screen.findByLabelText("Pieces now, line 1, Ring ID 100"), { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Make the draft delivery note" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/delivery-notes/", expect.objectContaining({ method: "POST" })));
+  const [, init] = calls.mock.calls.find(([url, i]) => url === "/api/v1/delivery-notes/" && i?.method === "POST")!;
+  expect(JSON.parse(String(init!.body)).lines[0].parts).toEqual([{ part: 101, quantity: "2", item: "" }]);
+});
+
+test("the full set is invoiced now when the customer agreed", async () => {
+  const issued: DNDetail = { ...draft, status: "issued", status_label: "Issued", can_edit: false, can_issue: false, lines: [ringSet] };
+  const calls = mockApi({
+    "GET /api/v1/delivery-notes/8/": { body: issued },
+    "POST /api/v1/delivery-notes/8/lines/55/whole-set/": { body: issued },
+  });
+  renderAt("/delivery-notes/8", <DeliveryNotePage />, "/delivery-notes/:id");
+  const button = await screen.findByRole("button", { name: "Invoice the full set now" });
+  expect(button).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("What the customer agreed"), { target: { value: "Agreed by phone" } });
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(calls).toHaveBeenCalledWith("/api/v1/delivery-notes/8/lines/55/whole-set/", expect.objectContaining({ method: "POST", body: JSON.stringify({ reason: "Agreed by phone" }) })),
+  );
+});

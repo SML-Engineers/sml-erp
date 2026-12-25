@@ -1,7 +1,7 @@
 import { API_BASE, apiGet, apiSend } from "./client";
 import type { OrderCosts } from "./orderCosts";
 import type { CloseReport, OrderProfit } from "./orderProfits";
-import type { OpenSalesLine, SalesLine } from "./productionOrders";
+import type { OpenSalesLine, SalesLine, SetPart } from "./productionOrders";
 
 /** Machining job orders and their material (P3-11). */
 
@@ -178,6 +178,8 @@ export interface JobExcessRow {
 
 export interface JobOrder extends JobRow {
   sales_line: SalesLine | null;
+  /** The part of a set this job makes (owner, 25 Dec 2026). */
+  set_part?: SetPart | null;
   item_name: string;
   drawing_no: string;
   drawing_revision: string;

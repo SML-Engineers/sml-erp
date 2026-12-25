@@ -42,7 +42,7 @@ from .models import (
     QuotationFile,
     QuotationImage,
 )
-from .services import BreakInput, LineInput, SalesError, can_enter
+from .services import LineInput, SalesError, can_enter
 
 DOC = "quotation"
 CENT = Decimal("0.01")
@@ -109,6 +109,28 @@ def review(quotation: Quotation) -> dict:
     uncosted = False
     lines = quotation.lines.prefetch_related("breaks").select_related("costing")
     for line in lines:
+        if line.is_part:
+            continue  # counted in its set
+        if line.is_set:
+            rows = costing.set_results(line, quotation.exchange_rate)
+            first = rows[0]
+            for n in first["uncosted_parts"]:
+                warnings.append(
+                    f"Line {n} (part of the set on line {line.line_no}) has no costing."
+                )
+                uncosted = True
+            if first["cost"] <= 0:
+                continue
+            cost_total += first["cost"] * line.quantity
+            tooling_total += first["tooling"] * line.quantity
+            revenue += first["quoted_price_lkr"] * line.quantity
+            for row in rows:
+                if row["below_cost"]:
+                    warnings.append(
+                        f"Line {line.line_no}: the price for {row['quantity'].normalize():f} "
+                        "sets is below cost."
+                    )
+            continue
         line_costing = getattr(line, "costing", None)
         # An empty costing (saved before T5, 21 Nov 2026) counts as no costing.
         if line_costing is not None and costing.is_empty(
@@ -346,21 +368,7 @@ def revise(user: User, quotation: Quotation, *, fresh_validity: bool = True) -> 
 
 
 def _line_inputs(old_lines) -> list[LineInput]:
-    return [
-        LineInput(
-            description=line.description,
-            quantity=line.quantity,
-            unit_price=line.unit_price,
-            drawing_no=line.drawing_no,
-            drawing_rev=line.drawing_rev,
-            unit=line.unit,
-            min_order_qty=line.min_order_qty,
-            tax_code=line.tax_code,
-            breaks=[BreakInput(b.quantity, b.unit_price) for b in line.breaks.all()],
-            is_tooling=line.is_tooling,
-        )
-        for line in old_lines
-    ]
+    return [services.line_input(line, keep_id=False) for line in old_lines]
 
 
 def _copy_into(user: User, old: Quotation, new: Quotation | None, **header) -> Quotation:

@@ -323,9 +323,94 @@ def figures(costing: QuotationCosting, quantity: Decimal, unit_price, exchange_r
     }
 
 
-def results(costing: QuotationCosting, line: QuotationLine, exchange_rate) -> list[dict]:
-    """The figures for the line's quantity, then for each quantity break, at the prices
-    after the quotation's discount."""
+SET_SUMS = (
+    "material",
+    "material_items",
+    "machining",
+    "labour",
+    "rejects",
+    "setup",
+    "packing",
+    "subcontract",
+    "direct_cost",
+    "overhead",
+    "cost",
+    "margin",
+    "tooling",
+    "suggested_price_lkr",
+)
+
+
+def _parts(line: QuotationLine) -> list[tuple[QuotationLine, QuotationCosting | None]]:
+    found = []
+    for part in line.set_parts.order_by("line_no"):
+        try:
+            found.append((part, part.costing))
+        except QuotationCosting.DoesNotExist:
+            found.append((part, None))
+    return found
+
+
+def set_figures(line: QuotationLine, quantity: Decimal, unit_price, exchange_rate) -> dict:
+    """The build-up of one set for an order of `quantity` sets (owner, 25 Dec 2026): each
+    part costed for its own pieces (quantity × its quantity per set, so its setup is shared
+    over them) and added up, times its quantity per set. Parts not costed yet are listed."""
+    sums = dict.fromkeys(SET_SUMS, Decimal("0.00"))
+    uncosted = []
+    for part, costing in _parts(line):
+        if costing is None:
+            uncosted.append(part.line_no)
+            continue
+        each = figures(costing, quantity * part.qty_per_set, 0, exchange_rate)
+        for key in SET_SUMS:
+            sums[key] += _cent(each[key] * part.qty_per_set)
+    cost, tooling = sums["cost"], sums["tooling"]
+    quoted_lkr = _cent(Decimal(unit_price) * exchange_rate)
+    selling = quoted_lkr - tooling
+    achieved = None
+    if cost > 0:
+        achieved = (
+            ((selling - cost) / selling * HUNDRED).quantize(CENT, ROUND_HALF_UP)
+            if selling > 0
+            else Decimal("-100.00")
+        )
+    return sums | {
+        "quantity": quantity,
+        "hours_per_1000": None,
+        "suggested_price": _cent(sums["suggested_price_lkr"] / exchange_rate),
+        "quoted_price": Decimal(unit_price),
+        "quoted_price_lkr": quoted_lkr,
+        "quoted_margin_pct": achieved,
+        "below_cost": cost > 0 and quoted_lkr < cost + tooling,
+        "uncosted_parts": uncosted,
+    }
+
+
+def set_results(line: QuotationLine, exchange_rate) -> list[dict]:
+    """As `results`, for a set line: its own quantity, then each quantity break."""
+    after = _after_discount(line)
+    rows = [set_figures(line, line.quantity, after(line.unit_price), exchange_rate)]
+    rows += [
+        set_figures(line, b.quantity, after(b.unit_price), exchange_rate) for b in line.breaks.all()
+    ]
+    return rows
+
+
+def part_results(costing: QuotationCosting, part: QuotationLine, exchange_rate) -> list[dict]:
+    """A part of a set has no price of its own: its cost per piece at the set's quantity and
+    at each of the set's quantity breaks."""
+    owner = part.set_line
+    quantities = [owner.quantity] + [b.quantity for b in owner.breaks.all()]
+    rows = []
+    for sets in quantities:
+        row = figures(costing, sets * part.qty_per_set, 0, exchange_rate)
+        row |= {"quoted_price": None, "quoted_price_lkr": None, "quoted_margin_pct": None}
+        row["below_cost"] = False
+        rows.append(row)
+    return rows
+
+
+def _after_discount(line: QuotationLine):
     quotation = line.quotation
     keep = 1 - quotation.discount_pct / 100
 
@@ -336,6 +421,15 @@ def results(costing: QuotationCosting, line: QuotationLine, exchange_rate) -> li
             price = pricing.without_sscl(line.tax_code, price, quotation.quote_date)
         return price
 
+    return after
+
+
+def results(costing: QuotationCosting, line: QuotationLine, exchange_rate) -> list[dict]:
+    """The figures for the line's quantity, then for each quantity break, at the prices
+    after the quotation's discount. For a part of a set, see `part_results`."""
+    if line.is_part:
+        return part_results(costing, line, exchange_rate)
+    after = _after_discount(line)
     rows = [figures(costing, line.quantity, after(line.unit_price), exchange_rate)]
     rows += [
         figures(costing, b.quantity, after(b.unit_price), exchange_rate) for b in line.breaks.all()
@@ -720,6 +814,10 @@ def save(user: User, quotation: Quotation, line_no: int, data: CostingInput) -> 
         line = quotation.lines.filter(line_no=line_no).first()
         if line is None:
             raise SalesError(f"The quotation has no line {line_no}.")
+        if line.is_set:
+            raise SalesError(
+                f"Line {line_no} is a set: cost each of its parts; the set adds them up."
+            )
         rates = costing_rates.costing_rate_on(quotation.division, quotation.quote_date)
         if rates is None:
             raise SalesError(
@@ -854,13 +952,22 @@ def _use_price(
     line = next((x for x in lines if x.line_no == line_no), None)
     if line is None:
         raise SalesError(f"The quotation has no line {line_no}.")
-    saved = QuotationCosting.objects.filter(line=line).first()
-    if saved is None:
-        raise SalesError("Save the costing of this line first.")
+    if line.is_part:
+        raise SalesError(f"Line {line_no} is a part of a set: the set has the price.")
     quantity = _number(quantity, "quantity", 3, positive=True)
     if quantity != line.quantity and quantity not in {b.quantity for b in line.breaks.all()}:
         raise SalesError(f"Line {line_no} has no price for {quantity.normalize():f} pieces.")
-    suggested = figures(saved, quantity, 0, quotation.exchange_rate)["suggested_price"]
+    if line.is_set:
+        found = set_figures(line, quantity, 0, quotation.exchange_rate)
+        if found["uncosted_parts"]:
+            missing = ", ".join(str(n) for n in found["uncosted_parts"])
+            raise SalesError(f"Save the costing of every part of the set first (line {missing}).")
+        suggested = found["suggested_price"]
+    else:
+        saved = QuotationCosting.objects.filter(line=line).first()
+        if saved is None:
+            raise SalesError("Save the costing of this line first.")
+        suggested = figures(saved, quantity, 0, quotation.exchange_rate)["suggested_price"]
     if quotation.sscl_in_price:
         # The customer's price has SSCL in it (owner, 25 Dec 2026): 1,069.68 → 1,092.41.
         suggested = pricing.with_sscl(line.tax_code, suggested, quotation.quote_date)
@@ -879,21 +986,7 @@ def _use_price(
             )
             for b in x.breaks.all()
         ]
-        inputs.append(
-            services.LineInput(
-                id=x.pk,
-                description=x.description,
-                quantity=x.quantity,
-                unit_price=own,
-                drawing_no=x.drawing_no,
-                drawing_rev=x.drawing_rev,
-                unit=x.unit,
-                min_order_qty=x.min_order_qty,
-                tax_code=x.tax_code,
-                breaks=breaks,
-                is_tooling=x.is_tooling,
-            )
-        )
+        inputs.append(services.line_input(x, unit_price=own, breaks=breaks))
     return services.save(user, quotation, lines=inputs)
 
 
@@ -1093,8 +1186,21 @@ def page(user: User, quotation: Quotation) -> dict:
         "costing__machine",
         "costing__updated_by",
     )
+    by_id = {}
     for line in lines:
+        by_id[line.pk] = line
         costing = getattr(line, "costing", None)
+        if line.is_part:
+            line.set_line = by_id.get(line.set_line_id) or line.set_line
+        rows = None
+        if line.is_set:
+            rows = set_results(line, quotation.exchange_rate)
+        elif costing is not None:
+            rows = (
+                part_results(costing, line, quotation.exchange_rate)
+                if line.is_part
+                else results(costing, line, quotation.exchange_rate)
+            )
         body["lines"].append(
             {
                 "line_no": line.line_no,
@@ -1104,15 +1210,19 @@ def page(user: User, quotation: Quotation) -> dict:
                 "unit": line.unit,
                 "unit_price": str(line.unit_price),
                 "is_tooling": line.is_tooling,
+                # Sets (owner, 25 Dec 2026): a set is costed through its parts.
+                "is_set": line.is_set,
+                "set_line_no": line.set_line.line_no if line.is_part else None,
+                "qty_per_set": _text(line.qty_per_set),
                 "costing": None if costing is None else _costing_body(costing),
                 "results": None
-                if costing is None
+                if rows is None
                 else [
                     {
-                        key: _text(value) if key != "below_cost" else value
+                        key: value if key in ("below_cost", "uncosted_parts") else _text(value)
                         for key, value in row.items()
                     }
-                    for row in results(costing, line, quotation.exchange_rate)
+                    for row in rows
                 ],
             }
         )

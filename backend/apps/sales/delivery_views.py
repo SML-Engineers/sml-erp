@@ -55,14 +55,20 @@ def _summary(n: DeliveryNote, invoiced: set[int] | None = None) -> dict:
     }
 
 
-def _order_lines(order: SalesOrder, note: DeliveryNote | None) -> list[dict]:
+def _order_lines(order: SalesOrder, note: DeliveryNote | None, user=None) -> list[dict]:
     """Each line of the order: ordered, delivered by other notes, still to deliver, and the
     quantity on this note."""
     done = deliveries.delivered(order, besides=note)
     here = {} if note is None else {x.order_line_id: x for x in note.lines.select_related("item")}
+    progress = deliveries.set_progress(order, besides=note)
     rows = []
-    for line in order.lines.prefetch_related("schedule"):
+    for line in order.lines.prefetch_related("schedule").select_related("quotation_line"):
         before = done.get(line.pk, 0)
+        on_note = (
+            {x.part_id: x for x in here[line.pk].set_parts.select_related("item")}
+            if line.pk in here
+            else {}
+        )
         rows.append(
             {
                 "id": line.pk,
@@ -80,13 +86,60 @@ def _order_lines(order: SalesOrder, note: DeliveryNote | None) -> list[dict]:
                 if line.pk in here and here[line.pk].item_id
                 else ("" if line.pk in here else (getattr(finished.part_for(line), "code", ""))),
                 "cost": str(here[line.pk].cost) if line.pk in here else "0.00",
+                # Sets invoiced for this line; a full set invoice agreed with the customer.
+                "invoice_quantity": f"{here[line.pk].invoice_quantity:.3f}"
+                if line.pk in here
+                else None,
+                "whole_set": _whole_set(here.get(line.pk)),
+                "note_line": here[line.pk].pk if line.pk in here else None,
+                "can_invoice_whole_set": bool(
+                    user is not None
+                    and line.pk in here
+                    and deliveries.can_invoice_whole_set(user, here[line.pk])
+                ),
                 "schedule": [
                     {"due_date": d.due_date, "quantity": str(d.quantity)}
                     for d in line.schedule.all()
                 ],
+                # A set (owner, 25 Dec 2026): each part, which may go before the others.
+                "set_parts": [
+                    {
+                        "id": x["part"].pk,
+                        "description": x["part"].description,
+                        "drawing_no": x["part"].drawing_no,
+                        "drawing_rev": x["part"].drawing_rev,
+                        "unit": x["part"].unit,
+                        "qty_per_set": str(x["part"].qty_per_set),
+                        "ordered": f"{x['ordered']:.3f}",
+                        "delivered_before": f"{x['delivered']:.3f}",
+                        "to_deliver": f"{x['left']:.3f}",
+                        "quantity": f"{on_note[x['part'].pk].quantity:.3f}"
+                        if x["part"].pk in on_note
+                        else None,
+                        "item": (
+                            getattr(on_note[x["part"].pk].item, "code", "")
+                            if x["part"].pk in on_note
+                            else getattr(finished.part_for(line, x["part"]), "code", "")
+                        ),
+                        "cost": str(on_note[x["part"].pk].cost)
+                        if x["part"].pk in on_note
+                        else "0.00",
+                    }
+                    for x in progress.get(line.pk, [])
+                ],
             }
         )
     return rows
+
+
+def _whole_set(row) -> dict | None:
+    if row is None or row.whole_set_by_id is None:
+        return None
+    return {
+        "by": row.whole_set_by.full_name,
+        "at": row.whole_set_at,
+        "reason": row.whole_set_reason,
+    }
 
 
 def _detail(n: DeliveryNote, user) -> dict:
@@ -104,13 +157,19 @@ def _detail(n: DeliveryNote, user) -> dict:
             {"id": i.pk, "number": i.number, "status": i.status}
             for i in TaxInvoice.objects.filter(lines__delivery_line__note=n).distinct()
         ],
-        "lines": _order_lines(n.order, n),
+        "lines": _order_lines(n.order, n, user),
         "can_edit": deliveries.can_edit(user, n),
         "can_issue": deliveries.can_issue(user, n),
         "can_receive": deliveries.can_receive(user, n),
         "can_cancel": deliveries.can_cancel(user, n),
     }
     return body
+
+
+class PartIn(serializers.Serializer):
+    part = serializers.IntegerField()
+    quantity = serializers.CharField(max_length=30, allow_blank=True)
+    item = serializers.CharField(max_length=30, allow_blank=True, required=False)
 
 
 class LineIn(serializers.Serializer):
@@ -120,6 +179,8 @@ class LineIn(serializers.Serializer):
     # P3-16: the finished part leaving stock: its code, "" for none; left out, the part of
     # the line's job or production order.
     item = serializers.CharField(max_length=30, allow_blank=True, required=False)
+    # A set (owner, 25 Dec 2026): the pieces of each of its parts.
+    parts = PartIn(many=True, required=False)
 
 
 class NoteIn(serializers.Serializer):
@@ -137,11 +198,25 @@ def _lines(order: SalesOrder, rows) -> list[deliveries.LineInput]:
     result = []
     for row in rows:
         quantity = str(row["quantity"]).strip()
-        if quantity in ("", "0"):
+        parts = [p for p in row.get("parts") or [] if str(p["quantity"]).strip() not in ("", "0")]
+        if quantity in ("", "0") and not parts:
             continue  # nothing of this line on the note
         line = by_id.get(row["order_line"])
         if line is None:
             raise SalesError("A line is not on this sales order.")
+        if parts:
+            known = {p.pk: p for p in deliveries.set_parts(line)}
+            given = []
+            for x in parts:
+                part_item = deliveries.DEFAULT
+                if "item" in x:
+                    code = (x["item"] or "").strip().upper()
+                    part_item = Item.objects.filter(code=code).first() if code else None
+                    if code and part_item is None:
+                        raise SalesError(f"Line {line.line_no}: there is no item {code}.")
+                given.append(deliveries.PartInput(known.get(x["part"]), x["quantity"], part_item))
+            result.append(deliveries.LineInput(line, "", None, parts=given))
+            continue
         item = deliveries.DEFAULT
         if "item" in row:
             code = (row["item"] or "").strip().upper()
@@ -290,6 +365,19 @@ class DeliveryCancelView(_Deliveries):
         try:
             deliveries.cancel(
                 request.user, _get(request.user, pk), str(request.data.get("reason", ""))
+            )
+        except SalesError as error:
+            return _error(error)
+        return Response(_detail(_get(request.user, pk), request.user))
+
+
+class DeliveryWholeSetView(_Deliveries):
+    """Invoice the full set now: the customer agreed before its last parts are delivered."""
+
+    def post(self, request, pk, line):
+        try:
+            deliveries.invoice_whole_set(
+                request.user, _get(request.user, pk), line, str(request.data.get("reason", ""))
             )
         except SalesError as error:
             return _error(error)

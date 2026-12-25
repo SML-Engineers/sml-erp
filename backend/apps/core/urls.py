@@ -230,9 +230,39 @@ urlpatterns = [
         name="print-templates",
     ),
     path(
+        "print-images/",
+        print_template_views.PrintImageListView.as_view(),
+        name="print-images",
+    ),
+    path(
+        "print-images/<int:pk>/",
+        print_template_views.PrintImageView.as_view(),
+        name="print-image",
+    ),
+    path(
         "print-templates/<str:document>/",
         print_template_views.PrintTemplateView.as_view(),
         name="print-template",
+    ),
+    path(
+        "print-templates/<str:document>/designs/",
+        print_template_views.PrintDesignListView.as_view(),
+        name="print-designs",
+    ),
+    path(
+        "print-templates/<str:document>/designs/<int:pk>/",
+        print_template_views.PrintDesignView.as_view(),
+        name="print-design",
+    ),
+    path(
+        "print-templates/<str:document>/choices/",
+        print_template_views.PrintChoicesView.as_view(),
+        name="print-choices",
+    ),
+    path(
+        "print-templates/<str:document>/contents/",
+        print_template_views.PrintTemplateContentsView.as_view(),
+        name="print-template-contents",
     ),
     path(
         "print-templates/<str:document>/preview/",

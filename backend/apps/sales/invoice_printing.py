@@ -13,17 +13,11 @@ Dates are MM/DD/YYYY, amounts 115,750.00 (owner's decision). A draft carries a l
 mark and no number: it is not a tax invoice until issued."""
 
 from decimal import Decimal
-from io import BytesIO
-
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.units import mm
-from reportlab.platypus import KeepTogether, SimpleDocTemplate, Spacer
 
 from apps.core.models import Company
-from apps.vouchers.printing import Table, _logo
 
 from . import pricing
-from .document_pdf import GRID, MARGIN, MARK_COLOUR, SHADE, WIDTH, Styles, money, qty
+from .document_pdf import money
 from .models import TaxInvoice
 
 
@@ -141,13 +135,11 @@ def exchange_text(invoice: TaxInvoice) -> str:
 
 
 def render(invoice: TaxInvoice, *, compress: bool = True) -> bytes:
-    """The printed invoice: in the layout saved in the template designer, if there is one."""
+    """The printed invoice:
+    in the layout of the template designer (its standard layout until one is saved)."""
     from apps.core import print_templates
 
-    layout = print_templates.layout_for("tax_invoice")
-    if layout is not None:
-        return render_with_layout(invoice, layout, compress=compress)
-    return _standard(invoice, compress=compress)
+    return render_with_layout(invoice, print_templates.layout_for("tax_invoice"), compress=compress)
 
 
 def render_with_layout(invoice: TaxInvoice, layout: dict, *, compress: bool = True) -> bytes:
@@ -167,162 +159,3 @@ def render_with_layout(invoice: TaxInvoice, layout: dict, *, compress: bool = Tr
         author=supplier["name"],
         compress=compress,
     )
-
-
-def _standard(invoice: TaxInvoice, *, compress: bool = True) -> bytes:
-    s = Styles()
-    p = s.p
-    draft = invoice.status == TaxInvoice.Status.DRAFT
-    unit = currency_unit(invoice)
-    company = Company.objects.filter(pk=1).first()
-    supplier, buyer = parties(invoice)
-
-    logo = _logo(company, 18 * mm) if company else None
-    top = [p(supplier["name"].upper(), s.company)]
-    if supplier["email"]:
-        top.append(p(supplier["email"], s.centre))
-    story = [
-        Table(
-            [[logo or "", top]],
-            colWidths=[26 * mm, WIDTH - 26 * mm],
-            style=[("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0)],
-        ),
-        Spacer(1, 3 * mm),
-        p("TAX INVOICE", s.title.clone("centre_title", alignment=1)),
-        Spacer(1, 3 * mm),
-    ]
-    box = [("BOX", (0, 0), (-1, -1), 0.6, GRID), ("INNERGRID", (0, 0), (-1, -1), 0.4, GRID)]
-    box += [("VALIGN", (0, 0), (-1, -1), "TOP")]
-    half = [WIDTH / 2, WIDTH / 2]
-    story += [
-        Table(
-            [
-                [
-                    p(f"Date of invoice: {_day(invoice.invoice_date)}", s.bold),
-                    p(f"Tax Invoice No: {invoice.number or 'DRAFT'}", s.bold),
-                ]
-            ],
-            colWidths=half,
-            style=box,
-        ),
-        Table(
-            [
-                [
-                    [
-                        p("Supplier", s.small),
-                        p(f"TIN: {supplier['tin']}", s.bold),
-                        p(supplier["name"], s.bold),
-                        p(supplier["address"]),
-                        p(f"Telephone: {supplier['phone']}" if supplier["phone"] else ""),
-                    ],
-                    [
-                        p("Purchaser", s.small),
-                        p(f"TIN: {buyer['tin']}" if buyer["tin"] else "TIN: –", s.bold),
-                        p(buyer["name"], s.bold),
-                        p(buyer["address"]),
-                    ],
-                ]
-            ],
-            colWidths=half,
-            style=box,
-        ),
-        Table(
-            [
-                [
-                    p(f"Date of supply: {_day(invoice.supply_date)}"),
-                    p(f"Place of supply: {invoice.place_of_supply}"),
-                ],
-                [p(f"Terms: {invoice.terms}"), p(f"Due date: {_day(invoice.due_date)}")],
-            ],
-            colWidths=half,
-            style=box,
-        ),
-        Spacer(1, 4 * mm),
-    ]
-
-    # PO No wide enough for "LTM/PO/3310" on one line (owner's retest, 15 Dec 2026).
-    widths = [0.13, 0.33, 0.17, 0.13, 0.09, 0.15]
-    rows = [
-        [
-            p("Product Code", s.head),
-            p("Description", s.head),
-            p("PO No", s.head),
-            p(f"Rate ({unit})", s.head),
-            p("Qty", s.head),
-            p(f"Amount ({unit})", s.head),
-        ]
-    ]
-    for line, rate, amount, _ in printed_lines(invoice):
-        unit = "" if line.unit == "pcs" else f" {line.unit}"
-        rows.append(
-            [
-                p(line.product_code),
-                p(line.description),
-                p(line.po_no),
-                p(money(rate), s.right),
-                p(qty(line.quantity) + unit, s.right),
-                p(money(amount), s.right),
-            ]
-        )
-
-    def total_row(label, value, strong=False, code="", rate=""):
-        style = s.right_bold if strong else s.right
-        text = p(label, s.bold if strong else s.body)
-        return [p(code), text, "", p(rate, s.right), "", p(value, style)]
-
-    for label, value, strong, code, rate in total_rows(invoice):
-        rows.append(total_row(label, value, strong=strong, code=code, rate=rate))
-    first_total = len(invoice.lines.all()) + 1
-    story.append(
-        Table(
-            rows,
-            colWidths=[WIDTH * w for w in widths],
-            repeatRows=1,
-            style=[
-                ("BOX", (0, 0), (-1, -1), 0.8, GRID),
-                ("LINEBELOW", (0, 0), (-1, 0), 0.8, GRID),
-                ("LINEBEFORE", (1, 0), (-1, first_total - 1), 0.4, GRID),
-                ("LINEABOVE", (0, first_total), (-1, first_total), 0.8, GRID),
-                ("BACKGROUND", (0, 0), (-1, 0), SHADE),
-                ("BACKGROUND", (0, len(rows) - 1), (-1, len(rows) - 1), SHADE),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ],
-        )
-    )
-    words = invoice.amount_in_words
-    story += [Spacer(1, 3 * mm), p(f"Amount in words: {words}", s.bold)]
-    if exchange_text(invoice):
-        story.append(p(exchange_text(invoice), s.small))
-    if invoice.notes:
-        story += [Spacer(1, 2 * mm), p("Additional information", s.small), p(invoice.notes)]
-    story += [Spacer(1, 14 * mm)]
-    signature = [
-        [p(".............................") for _ in range(3)],
-        [p("Customer"), p("Prepared By"), p("Checked By")],
-    ]
-    story.append(KeepTogether([Table(signature, colWidths=[WIDTH / 3] * 3)]))
-
-    def on_page(canvas, document):
-        if not draft:
-            return
-        canvas.saveState()
-        canvas.setFont("Helvetica-Bold", 46)
-        canvas.setFillColor(MARK_COLOUR)
-        canvas.translate(A4[0] / 2, A4[1] / 2)
-        canvas.rotate(40)
-        canvas.drawCentredString(0, 0, DRAFT_MARK)
-        canvas.restoreState()
-
-    buffer = BytesIO()
-    SimpleDocTemplate(
-        buffer,
-        pagesize=A4,
-        leftMargin=MARGIN,
-        rightMargin=MARGIN,
-        topMargin=MARGIN,
-        bottomMargin=MARGIN,
-        title=f"Tax invoice {invoice.number or 'draft'}",
-        author=supplier["name"],
-        pageCompression=1 if compress else 0,
-    ).build(story, onFirstPage=on_page, onLaterPages=on_page)
-    return buffer.getvalue()

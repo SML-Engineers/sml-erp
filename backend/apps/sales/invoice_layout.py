@@ -11,6 +11,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph
 
+from apps.core import print_layout
 from apps.core.models import Company
 from apps.core.print_layout import ALIGN
 from apps.vouchers.printing import Table, _logo
@@ -20,6 +21,10 @@ from .invoice_printing import _day, currency_unit, exchange_text, parties, print
 from .models import TaxInvoice
 
 # key, label shown in the designer, may it be hidden?
+# The company details its letterhead shows unless the template ticks others (owner, 25 Dec
+# 2026). The supplier's TIN, name and address the law asks for are in "parties", always.
+STANDARD_DETAILS: set[str] = set()  # the email is printed as issued, in letterhead()
+
 BLOCKS = [
     ("letterhead", "Letterhead (logo, name, email)", True),
     ("title", "Title: TAX INVOICE", False),
@@ -37,13 +42,14 @@ STANDARD = {
         {"key": "letterhead", "x": 0, "y": 0, "w": 182, "h": 20, "size": 9, "align": "center"},
         {"key": "title", "x": 0, "y": 22, "w": 182, "h": 9, "size": 15, "align": "center"},
         {"key": "number", "x": 0, "y": 33, "w": 182, "h": 8, "size": 9, "align": "left"},
-        {"key": "parties", "x": 0, "y": 41, "w": 182, "h": 40, "size": 9, "align": "left"},
-        {"key": "supply", "x": 0, "y": 81, "w": 182, "h": 14, "size": 9, "align": "left"},
-        {"key": "lines", "x": 0, "y": 99, "w": 182, "h": 100, "size": 9, "align": "left"},
-        {"key": "words", "x": 0, "y": 202, "w": 182, "h": 12, "size": 9, "align": "left"},
-        {"key": "notes", "x": 0, "y": 215, "w": 182, "h": 14, "size": 9, "align": "left"},
-        {"key": "signatures", "x": 0, "y": 236, "w": 182, "h": 12, "size": 9, "align": "left"},
-    ]
+        {"key": "parties", "x": 0, "y": 41, "w": 182, "h": 30, "size": 9, "align": "left"},
+        {"key": "supply", "x": 0, "y": 71, "w": 182, "h": 14, "size": 9, "align": "left"},
+        {"key": "lines", "x": 0, "y": 88, "w": 182, "h": 100, "size": 9, "align": "left"},
+        {"key": "words", "x": 0, "y": 191, "w": 182, "h": 12, "size": 9, "align": "left"},
+        {"key": "notes", "x": 0, "y": 204, "w": 182, "h": 14, "size": 9, "align": "left"},
+        {"key": "signatures", "x": 0, "y": 224, "w": 182, "h": 16, "size": 9, "align": "left"},
+    ],
+    "table_height": "fixed",
 }
 
 
@@ -81,8 +87,14 @@ def contents(invoice: TaxInvoice, widths: dict[str, float]) -> dict:
 
     def letterhead(size, align):
         lines = [_p(supplier["name"].upper(), _style(size + 6, "center", bold=True))]
-        if supplier["email"]:
+        # The email as the invoice was issued with; other details ticked in the template are
+        # the company's own.
+        if supplier["email"] and print_layout.shows("email", True):
             lines.append(_p(supplier["email"], _style(size, "center")))
+        if company:
+            lines += print_layout.company_lines(
+                company, _p, _style(size, "center"), STANDARD_DETAILS, skip=("email",)
+            )
         logo = _logo(company, 18 * mm) if company else None
         width = widths["letterhead"] * mm
         return [

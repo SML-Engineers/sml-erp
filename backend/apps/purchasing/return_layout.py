@@ -13,6 +13,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph
 
+from apps.core import print_layout
 from apps.core.models import Company
 from apps.core.print_layout import ALIGN
 from apps.sales.document_pdf import GRID, SHADE, qty
@@ -21,6 +22,9 @@ from apps.vouchers.printing import Table, _logo
 from .models import SupplierReturn
 
 # key, label shown in the designer, may it be hidden?
+# The company details its letterhead shows unless the template ticks others (owner, 25 Dec 2026).
+STANDARD_DETAILS = {"address", "phone", "email", "vat_no"}
+
 BLOCKS = [
     ("letterhead", "Letterhead (logo, name, address)", True),
     ("title", "Title: GOODS RETURN NOTE", False),
@@ -34,13 +38,14 @@ BLOCKS = [
 STANDARD = {
     "blocks": [
         {"key": "letterhead", "x": 0, "y": 0, "w": 182, "h": 24, "size": 9, "align": "center"},
-        {"key": "title", "x": 0, "y": 26, "w": 182, "h": 10, "size": 18, "align": "left"},
+        {"key": "title", "x": 0, "y": 26, "w": 182, "h": 10, "size": 18, "align": "right"},
         {"key": "supplier", "x": 0, "y": 38, "w": 90, "h": 30, "size": 9, "align": "left"},
         {"key": "facts", "x": 92, "y": 38, "w": 90, "h": 40, "size": 9, "align": "left"},
         {"key": "reason", "x": 0, "y": 81, "w": 182, "h": 10, "size": 9, "align": "left"},
         {"key": "lines", "x": 0, "y": 94, "w": 182, "h": 100, "size": 9, "align": "left"},
         {"key": "signatures", "x": 0, "y": 212, "w": 182, "h": 20, "size": 9, "align": "left"},
-    ]
+    ],
+    "table_height": "fixed",
 }
 
 
@@ -69,20 +74,7 @@ def contents(ret: SupplierReturn, widths: dict[str, float]) -> dict:
         lines = []
         if company:
             lines.append(_p(company.name.upper(), _style(size + 6, "center", bold=True)))
-            if company.address:
-                lines.append(_p(company.address, style))
-            contact = ", ".join(
-                x
-                for x in (
-                    f"Tel: {company.phone}" if company.phone else "",
-                    f"Email: {company.email}" if company.email else "",
-                )
-                if x
-            )
-            if contact:
-                lines.append(_p(contact, style))
-            if company.vat_no:
-                lines.append(_p(f"VAT No: {company.vat_no}", style))
+            lines += print_layout.company_lines(company, _p, style, STANDARD_DETAILS)
         logo = _logo(company, 20 * mm) if company else None
         width = widths["letterhead"] * mm
         return [

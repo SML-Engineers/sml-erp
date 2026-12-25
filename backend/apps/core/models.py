@@ -1017,11 +1017,73 @@ class RoleRequest(models.Model):
         return f"{self.role} for {self.user} ({self.status})"
 
 
+class PrintDesign(models.Model):
+    """A named template of a printed document (owner, 25 Dec 2026: several templates per
+    document, as in QuickBooks), e.g. "Tax invoice – export". Each document has one default
+    template, printed unless the person printing picks another; emails send the default.
+    A template is copied to start a new one and "deleted" by archiving it, so the history of
+    its versions is kept and it can be brought back. Its layout is in its versions
+    (PrintTemplate)."""
+
+    document = models.CharField(max_length=30)
+    name = models.CharField(max_length=60)
+    is_default = models.BooleanField(default=False)
+    archived = models.BooleanField(default=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+", null=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["document", "name"],
+                condition=models.Q(archived=False),
+                name="print_design_name",
+            ),
+            models.UniqueConstraint(
+                fields=["document"],
+                condition=models.Q(is_default=True),
+                name="print_design_one_default",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(is_default=True, archived=True),
+                name="print_design_default_not_archived",
+            ),
+        ]
+        ordering = ["document", "-is_default", "name"]
+
+    def __str__(self) -> str:
+        return f"{self.document}: {self.name}"
+
+
+class PrintImage(models.Model):
+    """A picture for printed documents (owner, 25 Dec 2026): another logo for a template, or a
+    picture placed on the page (e.g. an ISO mark). Uploaded by the Admin or the Director; kept
+    once used (a template's history may point at it), so it is archived, never deleted."""
+
+    name = models.CharField(max_length=60)
+    file = models.FileField(upload_to="print-images/")
+    width = models.PositiveIntegerField()
+    height = models.PositiveIntegerField()
+    archived = models.BooleanField(default=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name", "pk"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class PrintTemplate(models.Model):
     """One saved layout of a printed document (owner, 13 Nov 2026: the template designer).
-    Every save is a new version and old versions are kept for the history (a database guard
-    refuses changes and deletions); the newest version is the one printed. With no version,
-    the standard layout is printed."""
+    Every save is a new version of one named template (PrintDesign) and old versions are kept
+    for the history (a database guard refuses changes and deletions); the template's newest
+    version is the one printed. With no version, the standard layout is printed."""
 
     class Document(models.TextChoices):
         DELIVERY_NOTE = "delivery_note", "Delivery note"
@@ -1034,6 +1096,7 @@ class PrintTemplate(models.Model):
         VOUCHER = "voucher", "Payment voucher"
 
     document = models.CharField(max_length=30, choices=Document.choices)
+    design = models.ForeignKey(PrintDesign, on_delete=models.PROTECT, related_name="versions")
     version = models.PositiveIntegerField()
     layout = models.JSONField()
     note = models.CharField(max_length=200, blank=True)
@@ -1044,9 +1107,9 @@ class PrintTemplate(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["document", "version"], name="print_template_version")
+            models.UniqueConstraint(fields=["design", "version"], name="print_design_version")
         ]
-        ordering = ["document", "-version"]
+        ordering = ["document", "design", "-version"]
 
     def __str__(self) -> str:
         return f"{self.get_document_display()} v{self.version}"

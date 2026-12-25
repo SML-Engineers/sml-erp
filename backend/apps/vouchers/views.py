@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 
 from apps.accounting import taxes
 from apps.accounting.models import TaxCode, TaxComponent
-from apps.core import approvals, exports
+from apps.core import approvals, exports, print_templates
 from apps.core.models import Division
 from apps.core.permissions import AreaAccess, ReadForAllAreaWrite
 from apps.masters.models import CompanyAccount, Supplier
@@ -775,7 +775,9 @@ class PrintView(_Vouchers):
             record = services.record_print(request.user, voucher, paper)
         except VoucherError as error:
             return _error(error)
-        response = HttpResponse(printing.render(voucher, record), content_type="application/pdf")
+        with print_templates.choosing(request.query_params.get("template")):
+            pdf = printing.render(voucher, record)
+        response = HttpResponse(pdf, content_type="application/pdf")
         suffix = "-copy" if record.is_copy else ""
         response["Content-Disposition"] = f'inline; filename="{voucher.number}{suffix}.pdf"'
         return response

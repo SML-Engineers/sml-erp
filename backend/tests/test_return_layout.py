@@ -91,7 +91,7 @@ def test_the_note_prints_from_the_saved_layout(admin, ret):
     ):
         assert words in text, words
     assert b"Your PO" not in text
-    assert print_templates.layout_for("purchase_order") is None
+    assert print_templates.current("purchase_order") is None
 
 
 def test_the_preview_and_who_may_use_it(admin, ret, people):

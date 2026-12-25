@@ -90,7 +90,7 @@ def test_the_quotation_prints_from_the_saved_layout(admin, approved):
         assert expected in pdf, expected
     for gone in (b"Managing Director", b"EXCELLENCE THROUGH EXPERTISE", b"NOT APPROVED"):
         assert gone not in pdf, gone
-    assert print_templates.layout_for("tax_invoice") is None
+    assert print_templates.current("tax_invoice") is None
 
 
 def test_a_draft_from_a_layout_keeps_its_mark(admin, draft):
@@ -116,8 +116,16 @@ def test_no_quotation_yet_says_so(admin):
     }
 
 
-def test_without_a_saved_layout_the_quotation_prints_as_before(approved, monkeypatch):
+def test_without_a_saved_layout_the_quotation_prints_the_standard_layout(approved, monkeypatch):
+    """Every print goes through the designer's layout, so the designer shows what prints
+    (owner, 25 Dec 2026)."""
     used = []
-    monkeypatch.setattr(printing, "render_with_layout", lambda *a, **k: used.append(1))
+    real = printing.render_with_layout
+    monkeypatch.setattr(
+        printing,
+        "render_with_layout",
+        lambda q, layout, **k: used.append(layout) or real(q, layout, **k),
+    )
     pdf = text(approved)
-    assert not used and b"Managing Director" in pdf and b"EXCELLENCE THROUGH EXPERTISE" in pdf
+    assert used == [standard()]
+    assert b"Managing Director" in pdf and b"EXCELLENCE THROUGH EXPERTISE" in pdf

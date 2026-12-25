@@ -11,7 +11,6 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from io import BytesIO
 from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
@@ -19,7 +18,7 @@ from reportlab.lib.enums import TA_CENTER, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer
+from reportlab.platypus import KeepTogether, Paragraph, Spacer
 
 from apps.accounting import taxes
 from apps.accounting.models import TaxCodeLine
@@ -349,42 +348,6 @@ def terms_and_close(doc: Document, s: Styles) -> list:
         )
     )
     return story
-
-
-def build(doc: Document, *, compress: bool = True) -> bytes:
-    """The PDF. Tests read it uncompressed to check what text it holds."""
-    s = Styles()
-    story = letterhead(s) + heading(doc, s) + lines_table(doc, s) + terms_and_close(doc, s)
-    for page in doc.extra_pages:
-        story.append(PageBreak())
-        story += letterhead(s)
-        story += page(s)
-
-    def on_page(canvas, document):
-        if not doc.mark:
-            return
-        canvas.saveState()
-        canvas.setFont("Helvetica-Bold", 46)
-        canvas.setFillColor(MARK_COLOUR)
-        canvas.translate(A4[0] / 2, A4[1] / 2)
-        canvas.rotate(40)
-        canvas.drawCentredString(0, 0, doc.mark)
-        canvas.restoreState()
-
-    company = Company.objects.filter(pk=1).first()
-    buffer = BytesIO()
-    SimpleDocTemplate(
-        buffer,
-        pagesize=A4,
-        leftMargin=MARGIN,
-        rightMargin=MARGIN,
-        topMargin=MARGIN,
-        bottomMargin=MARGIN,
-        title=doc.pdf_title or f"{doc.title.title()} {doc.reference}",
-        author=company.name if company else "",
-        pageCompression=1 if compress else 0,
-    ).build(story, onFirstPage=on_page, onLaterPages=on_page)
-    return buffer.getvalue()
 
 
 def drawing_rev(line) -> str:

@@ -7,6 +7,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core import print_templates
 from apps.core.permissions import AreaAccess
 from apps.inventory import finished
 from apps.inventory.models import Item
@@ -387,7 +388,9 @@ class DeliveryWholeSetView(_Deliveries):
 class DeliveryPdfView(_Deliveries):
     def get(self, request, pk):
         note = _get(request.user, pk)
-        response = HttpResponse(delivery_printing.render(note), content_type="application/pdf")
+        with print_templates.choosing(request.query_params.get("template")):
+            pdf = delivery_printing.render(note)
+        response = HttpResponse(pdf, content_type="application/pdf")
         disposition = "attachment" if request.query_params.get("download") else "inline"
         response["Content-Disposition"] = f'{disposition}; filename="DN-{note.number}.pdf"'
         return response

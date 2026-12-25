@@ -16,6 +16,7 @@ import {
   type VoucherAction,
   type VoucherStatus,
 } from "../api/vouchers";
+import { usePrintTemplate } from "./PrintLink";
 
 interface Row {
   id: number;
@@ -226,6 +227,7 @@ export function FileViewer({ id, number, onClose }: { id: number; number: string
 function PrintDialog({ voucher, onClose }: { voucher: Row; onClose: () => void }) {
   const { t } = useTranslation();
   const [paper, setPaper] = useState<Paper>("A4");
+  const print = usePrintTemplate("voucher");
   return (
     <Modal label={t("voucherActions.printTitle", { number: voucher.number })} onClose={onClose}>
       <h2>{t("voucherActions.printTitle", { number: voucher.number })}</h2>
@@ -238,11 +240,12 @@ function PrintDialog({ voucher, onClose }: { voucher: Row; onClose: () => void }
         ))}
       </fieldset>
       <p className="muted">{t("voucherActions.printHelp")}</p>
+      {paper === "A4" && print.picker}
       <div className="row-actions">
         <button
           type="button"
           onClick={() => {
-            window.open(voucherPrintUrl(voucher.id, paper), "_blank", "noopener");
+            window.open(paper === "A4" ? print.url(voucherPrintUrl(voucher.id, paper)) : voucherPrintUrl(voucher.id, paper), "_blank", "noopener");
             onClose();
           }}
         >

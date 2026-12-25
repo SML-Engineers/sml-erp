@@ -6,7 +6,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core import approvals, deleted_drafts
+from apps.core import approvals, deleted_drafts, print_templates
 from apps.core.access import effective_access
 from apps.core.permissions import AreaAccess
 from apps.inventory import receipts as grns
@@ -261,6 +261,8 @@ class PdfView(_Returns):
         from . import return_printing
 
         ret = _get(request.user, pk)
-        response = HttpResponse(return_printing.render(ret), content_type="application/pdf")
+        with print_templates.choosing(request.query_params.get("template")):
+            pdf = return_printing.render(ret)
+        response = HttpResponse(pdf, content_type="application/pdf")
         response["Content-Disposition"] = f'inline; filename="return-{ret.number}.pdf"'
         return response

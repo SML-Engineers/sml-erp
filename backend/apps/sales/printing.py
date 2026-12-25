@@ -24,7 +24,6 @@ from . import workflow
 from .document_pdf import (
     Document,
     Line,
-    build,
     customer_lines,
     lead_time_words,
     money,
@@ -147,14 +146,12 @@ def document(quotation: Quotation) -> Document:
 
 
 def render(quotation: Quotation, *, compress: bool = True) -> bytes:
-    """The PDF: in the layout saved in the template designer, if there is one. Tests read it
+    """The PDF:
+    in the layout of the template designer (its standard layout until one is saved). Tests read it
     uncompressed to check what text it holds."""
     from apps.core import print_templates
 
-    layout = print_templates.layout_for("quotation")
-    if layout is not None:
-        return render_with_layout(quotation, layout, compress=compress)
-    return build(document(quotation), compress=compress)
+    return render_with_layout(quotation, print_templates.layout_for("quotation"), compress=compress)
 
 
 def render_with_layout(quotation: Quotation, layout: dict, *, compress: bool = True) -> bytes:

@@ -103,7 +103,7 @@ def test_the_proforma_prints_from_the_saved_layout_with_its_packing_list(
         assert expected in pdf, expected
     assert b"NOT ISSUED" not in pdf
     assert pdf.count(b"/Type /Page") - pdf.count(b"/Type /Pages") == 2  # packing on page 2
-    assert print_templates.layout_for("quotation") is None
+    assert print_templates.current("quotation") is None
 
 
 def test_hidden_parts_are_left_out(admin, draft, executive, bank):

@@ -32,3 +32,42 @@ test("the employee list says what it leaves out", async () => {
   expect(await screen.findByRole("table", { name: "Employee list" })).toBeInTheDocument();
   expect(screen.getByText(/bank details are not in this list/)).toBeInTheDocument();
 });
+
+test("pay items show a column per month found", async () => {
+  mockApi({
+    ...divisions,
+    "GET /api/v1/payroll-reports/pay-items/": {
+      body: {
+        from: "2026-01-01",
+        to: "2026-12-01",
+        months: ["2026-10"],
+        rows: [
+          { code: "BASIC", name: "Basic salary", kind: "earning", months: { "2026-10": "60000.00" }, total: "60000.00" },
+          { code: "NET", name: "Net pay", kind: "total", months: { "2026-10": "67675.00" }, total: "67675.00" },
+        ],
+      },
+    },
+  });
+  renderAt("/payroll-reports?tab=items", <PayrollReportsPage />, "/payroll-reports");
+  const table = await screen.findByRole("table", { name: "Pay items by month" });
+  expect(within(table).getByRole("columnheader", { name: "2026-10" })).toBeInTheDocument();
+  expect(within(table).getByText("Basic salary")).toBeInTheDocument();
+  expect(within(table).getByText("Earning")).toBeInTheDocument();
+});
+
+test("leave balances show each kind of leave for everyone", async () => {
+  mockApi({
+    ...divisions,
+    "GET /api/v1/payroll-reports/leave-balances/?year=2025": {
+      body: {
+        year: 2025,
+        kinds: [{ code: "ANNUAL", name: "Annual" }],
+        rows: [{ number: "E001", name: "Kamal Perera", division: "WS", section: "", leave: { ANNUAL: { granted: "14.0", taken: "6.0", pending: "0.0", available: "8.0" } } }],
+      },
+    },
+  });
+  renderAt("/payroll-reports?tab=leave&year=2025", <PayrollReportsPage />, "/payroll-reports");
+  const table = await screen.findByRole("table", { name: "Leave balances" });
+  expect(within(table).getByRole("columnheader", { name: "Annual: left" })).toBeInTheDocument();
+  expect(within(table).getByText("8.0")).toBeInTheDocument();
+});

@@ -26,6 +26,7 @@ from .document_pdf import (
     customer_lines,
     drawing_rev,
     heading,
+    lead_time_words,
     money,
     qty,
     taxes_by_component,
@@ -158,7 +159,7 @@ def document(proforma: ProformaInvoice) -> Document:
         ("Delivery Term", proforma.incoterm),
     ]
     if proforma.delivery_lead_time:
-        terms.append(("Delivery Time", proforma.delivery_lead_time))
+        terms.append(("Delivery Time", lead_time_words(proforma.delivery_lead_time)))
     if proforma.port_of_loading:
         terms.append(("Port of Loading", proforma.port_of_loading))
     if proforma.port_of_destination:

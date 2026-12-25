@@ -490,3 +490,71 @@ class DisposalDecideView(_Decisions):
         except AssetError as error:
             return _error(error)
         return Response({"status": AssetDisposal.objects.get(pk=pk).status})
+
+
+class BalancesView(_Assets):
+    """Fixed asset balances for a period, per asset and per class (from SAP's AR01).
+    Accounting: View; the user's divisions. ?from=&to= (default: this calendar year to
+    today); ?export=xlsx|pdf exports."""
+
+    def get(self, request):
+        from apps.core import exports
+        from apps.core.exports import STRONG, Column
+
+        from . import balances
+
+        today = date.today()
+        start = _day(request.query_params.get("from")) or today.replace(month=1, day=1)
+        end = _day(request.query_params.get("to")) or today
+        if start > end:
+            return _error("The start date is after the end date.")
+        data = balances.asset_balances(request.user, start, end)
+        fmt = (request.query_params.get("export") or "").lower()
+        if fmt in exports.FORMATS:
+            money = [
+                Column("cost_start", "Cost at start", "money"),
+                Column("additions", "Additions", "money"),
+                Column("disposals", "Disposals", "money"),
+                Column("cost_end", "Cost at end", "money"),
+                Column("dep_start", "Depreciation at start", "money"),
+                Column("charge", "Charge for period", "money"),
+                Column("dep_disposed", "On disposals", "money"),
+                Column("dep_end", "Depreciation at end", "money"),
+                Column("book_end", "Book value at end", "money"),
+            ]
+            columns = [
+                Column("class", "Class", "text", 18),
+                Column("code", "Asset", "text", 12),
+                Column("name", "Name", "text", 28),
+                Column("division", "Division", "text", 8),
+                *money,
+            ]
+            rows = list(data["rows"])
+            rows += [
+                {"class": f"Total {c['class']}", **{k: c[k] for k in balances.KEYS}}
+                | {STRONG: True}
+                for c in data["classes"]
+            ]
+            return exports.response(
+                fmt,
+                title="Fixed asset balances",
+                subtitle=f"{start:%d/%m/%Y} to {end:%d/%m/%Y}",
+                columns=columns,
+                rows=rows,
+                filename="fixed-asset-balances",
+                user=request.user,
+                totals={"class": "Total", **data["totals"]},
+            )
+
+        def plain(row: dict) -> dict:
+            return {k: (_m(v) if k in balances.KEYS else v) for k, v in row.items()}
+
+        return Response(
+            {
+                "from": start,
+                "to": end,
+                "rows": [plain(r) for r in data["rows"]],
+                "classes": [plain(c) for c in data["classes"]],
+                "totals": plain(data["totals"]),
+            }
+        )

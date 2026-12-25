@@ -20,6 +20,7 @@ import VoucherReportsPage from "./pages/VoucherReportsPage";
 import AdvancePage from "./pages/AdvancePage";
 import CreditHoldsPage from "./pages/CreditHoldsPage";
 import PayrollReportsPage from "./pages/PayrollReportsPage";
+import PlanningReportsPage from "./pages/PlanningReportsPage";
 import PayableReportsPage from "./pages/PayableReportsPage";
 import PayablesPage from "./pages/PayablesPage";
 import SupplierStatementPage from "./pages/SupplierStatementPage";
@@ -244,6 +245,7 @@ export default function App() {
         <Route path="production-orders" element={<ProductionOrdersPage />} />
         <Route path="job-orders" element={<JobOrdersPage />} />
         <Route path="production-plan" element={<ProductionPlanPage />} />
+        <Route path="planning-reports" element={<PlanningReportsPage />} />
         <Route path="mould-maintenance" element={<MouldMaintenancePage />} />
         <Route path="shift-report" element={<ShiftReportPage />} />
         <Route path="machine-time" element={<MachineTimePage />} />

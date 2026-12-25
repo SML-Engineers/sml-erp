@@ -36,6 +36,9 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { codeAndName } from "../lib/words";
 
+// Owner, 25 Dec 2026: what "Use this price" may round off to.
+const ROUND_STEPS = ["1", "5", "10", "50", "100"];
+
 /** The sizes asked for each form of stock; other forms are weighed. */
 const SIZES: Record<string, string[]> = {
   round_bar: ["diameter"],
@@ -691,8 +694,12 @@ function Results({ page, line, results }: { page: CostingPage; line: CostingLine
   // "Use this price" (owner, 19 Nov 2026): the suggested price goes on the quotation line, or
   // on that quantity break, and the quotation is saved again.
   const queryClient = useQueryClient();
+  // Owner, 25 Dec 2026: round the price off when wanted (never by itself).
+  const [roundTo, setRoundTo] = useState("");
+  const [roundMode, setRoundMode] = useState<"nearest" | "up">("nearest");
   const applyPrice = useMutation({
-    mutationFn: (quantity: string) => applyCostingPrice(page.quotation_id, line.line_no, quantity),
+    mutationFn: (quantity: string) =>
+      applyCostingPrice(page.quotation_id, line.line_no, quantity, { round_to: roundTo, round_mode: roundMode }),
     onSuccess: (latest) => {
       queryClient.setQueryData([...quotationsKey, "costing", String(page.quotation_id)], latest);
       void queryClient.invalidateQueries({ queryKey: [...quotationsKey, "one", String(page.quotation_id)] });
@@ -746,6 +753,31 @@ function Results({ page, line, results }: { page: CostingPage; line: CostingLine
           </tfoot>
         )}
       </table>
+      {page.can_edit && line.costing && (
+        <div className="toolbar">
+          <label>
+            {t("quoteCosting.roundTo")}
+            <select value={roundTo} onChange={(e) => setRoundTo(e.target.value)}>
+              <option value="">{t("quoteCosting.noRounding")}</option>
+              {ROUND_STEPS.map((step) => (
+                <option key={step} value={step}>
+                  {step}
+                </option>
+              ))}
+            </select>
+          </label>
+          {roundTo && (
+            <label>
+              {t("quoteCosting.roundHow")}
+              <select value={roundMode} onChange={(e) => setRoundMode(e.target.value as "nearest" | "up")}>
+                <option value="nearest">{t("quoteCosting.roundNearest")}</option>
+                <option value="up">{t("quoteCosting.roundUp")}</option>
+              </select>
+            </label>
+          )}
+          <p className="muted">{t(page.sscl_in_price ? "quoteCosting.roundHelpSscl" : "quoteCosting.roundHelp")}</p>
+        </div>
+      )}
       <ErrorLine error={applyPrice.error} />
       {moulding && results[0].hours_per_1000 && (
         <p className="muted">{t("quoteCosting.hoursPer1000", { hours: results[0].hours_per_1000 })}</p>

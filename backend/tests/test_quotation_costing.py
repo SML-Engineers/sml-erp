@@ -573,6 +573,38 @@ def test_with_sscl_inside_the_price_the_customer_s_price_carries_it_and_the_marg
     row = results(q)[0]
     assert row["quoted_price"] == row["suggested_price"] == Decimal("2971.52")
     assert row["quoted_margin_pct"] == Decimal("16.67")  # as without SSCL
+    # Rounded off, it is the customer's price that is round.
+    costing.use_price(executive, q, 1, "10", round_to="50")
+    assert q.lines.get().unit_price == Decimal("3050.00")
+
+
+def test_rounding_off_the_price(executive, costed):
+    """Owner, 25 Dec 2026: the price put on the line can be rounded off when wanted; the
+    margin shown is the one of the rounded price."""
+    r = costing.round_price
+    assert r(Decimal("2971.52"), "1") == Decimal("2972.00")
+    assert r(Decimal("2971.52"), "10") == Decimal("2970.00")
+    assert r(Decimal("2971.52"), "10", "up") == Decimal("2980.00")
+    assert r(Decimal("2975.00"), "50") == Decimal("3000.00")  # a half goes up
+    assert r(Decimal("2971.52"), "100", "up") == Decimal("3000.00")
+    assert r(Decimal("1.20"), "5") == Decimal("5.00")  # never below one step
+    with pytest.raises(SalesError, match="1, 5, 10, 50 or 100"):
+        r(Decimal("10"), "3")
+    with pytest.raises(SalesError, match="nearest or up"):
+        r(Decimal("10"), "5", "down")
+
+    client = as_user(executive)
+    url = f"/api/v1/quotations/{costed.pk}/costing/1/use-price/"
+    answer = client.post(url, {"quantity": "10", "round_to": "10"}, format="json")
+    assert answer.status_code == 200, answer.json()
+    assert costed.lines.get().unit_price == Decimal("2970.00")
+    assert results(costed)[0]["quoted_margin_pct"] == Decimal("16.62")
+    client.post(url, {"quantity": "10", "round_to": "100", "round_mode": "up"}, format="json")
+    assert costed.lines.get().unit_price == Decimal("3000.00")
+    client.post(url, {"quantity": "10"}, format="json")  # no rounding, as before
+    assert costed.lines.get().unit_price == Decimal("2971.52")
+    refused = client.post(url, {"quantity": "10", "round_to": "7"}, format="json")
+    assert refused.status_code == 400
 
 
 def test_use_this_price_is_refused_when_it_cannot_apply(

@@ -2,7 +2,9 @@
 
 Only a quotation approved by the Director is emailed (owner, 31 Oct 2026), by its creator or
 the Sales Manager, from the company's document mailbox, with the PDF attached and the
-quotation's product pictures (up to three; owner, 4 Nov 2026) unless left out. Every email
+quotation's product pictures (up to three; owner, 4 Nov 2026) unless left out, and the files
+under "Drawings and files" that the sender ticks, none by default because some are internal
+(owner, 25 Dec 2026). The internal costing workbook is never attached. Every email
 sent or attempted is recorded as sent (P0-19). The first email that goes out marks an
 approved quotation Sent.
 """
@@ -48,7 +50,13 @@ def draft(user: User, quotation: Quotation) -> dict:
         raise SalesError(_refusal(quotation))
     try:
         message = document_email.draft(user, KIND, _values(quotation), to=recipients(quotation))
-        return message | {"images": [i.file_name for i in quotation.images.all()]}
+        return message | {
+            "images": [i.file_name for i in quotation.images.all()],
+            "files": [
+                {"id": f.pk, "name": f.file_name, "line_no": f.line_no, "size": f.size}
+                for f in quotation.files.all()
+            ],
+        }
     except EmailError as error:
         raise SalesError(str(error)) from None
 
@@ -73,6 +81,20 @@ def pictures(quotation: Quotation) -> list[tuple[str, bytes, str]]:
     return out
 
 
+def chosen_files(quotation: Quotation, file_ids) -> list[tuple[str, bytes, str]]:
+    """The quotation's own uploaded files the sender ticked, as attachments."""
+    wanted = list(dict.fromkeys(file_ids or ()))
+    found = {f.pk: f for f in quotation.files.filter(pk__in=wanted)}
+    if len(found) != len(wanted):
+        raise SalesError("Only this quotation's own files can be attached.")
+    out = []
+    for pk in wanted:
+        record = found[pk]
+        with record.file.open("rb") as handle:
+            out.append((record.file_name, handle.read(), record.content_type))
+    return out
+
+
 def send(
     user: User,
     quotation: Quotation,
@@ -82,12 +104,15 @@ def send(
     body: str,
     cc=(),
     include_images: bool = True,
+    file_ids=(),
 ) -> SentEmail:
-    """Send the quotation with its PDF and, unless left out, its product pictures. Returns
+    """Send the quotation with its PDF, its product pictures unless left out, and the uploaded
+    files ticked (`file_ids`; none unless ticked). Returns
     the record; a failed send is recorded too and leaves the quotation as it was."""
     if not can_email(user, quotation):
         raise SalesError(_refusal(quotation))
     name = (quotation.label if quotation.revision else quotation.number).replace(" ", "-")
+    files = chosen_files(quotation, file_ids)
     try:
         record = document_email.send(
             user,
@@ -99,7 +124,7 @@ def send(
             body=body,
             document_id=quotation.pk,
             attachment=(f"Quotation-{name}.pdf", printing.render(quotation), "application/pdf"),
-            others=pictures(quotation) if include_images else (),
+            others=(pictures(quotation) if include_images else []) + files,
         )
     except EmailError as error:
         raise SalesError(str(error)) from None

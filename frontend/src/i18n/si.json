@@ -1476,6 +1476,7 @@
     "addLabourRole": "ශ්‍රම භූමිකාවක් එක් කරන්න",
     "labourExample": "උදා. ෆිටර්",
     "noLabourRoles": "තවම ශ්‍රම භූමිකා නැත.",
+    "showInactiveRoles": "අක්‍රීය කළ ශ්‍රම භූමිකා පෙන්වන්න",
     "hourlyToday": "අද පැයක අනුපාතය (LKR)",
     "ratesOfRole": "{{code}} {{name}} හි පැයක අනුපාත",
     "perHour": "පැයකට අනුපාතය (LKR)",

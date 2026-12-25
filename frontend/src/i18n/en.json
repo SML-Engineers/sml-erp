@@ -1664,6 +1664,7 @@
     "addLabourRole": "Add labour role",
     "labourExample": "e.g. Fitter",
     "noLabourRoles": "No labour roles yet.",
+    "showInactiveRoles": "Show deactivated labour roles",
     "hourlyToday": "Hourly rate today (LKR)",
     "ratesOfRole": "Hourly rates of {{code}} {{name}}",
     "perHour": "Rate per hour (LKR)",

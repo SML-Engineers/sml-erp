@@ -11,6 +11,7 @@ from . import (
     organisation_views,
     print_template_views,
     relationship_views,
+    search_views,
     views,
 )
 
@@ -238,4 +239,5 @@ urlpatterns = [
         print_template_views.PrintTemplatePreviewView.as_view(),
         name="print-template-preview",
     ),
+    path("search/", search_views.SearchView.as_view(), name="search"),
 ]

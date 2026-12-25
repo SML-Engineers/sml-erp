@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 
 import { signOut, type CurrentUser } from "../api/auth";
+import GlobalSearch from "../components/GlobalSearch";
 import LanguageSwitch from "../components/LanguageSwitch";
 import NotificationBell from "../components/NotificationBell";
 import ThemeSwitch from "../components/ThemeSwitch";
@@ -41,6 +42,7 @@ export default function AppLayout({ user }: { user: CurrentUser }) {
         <Link to="/" className="brand">
           {t("app.name")}
         </Link>
+        <GlobalSearch />
         <TopBarNotice place="bar" />
         <div className="topbar-right">
           <NotificationBell />

@@ -10,6 +10,9 @@ export interface MenuItem {
   level?: Level;
   /** A second area that also opens the page (e.g. delivery notes: Sales or the stores). */
   alsoArea?: string;
+  /** More areas that also open the page (e.g. stock free to promise: Sales, the stores,
+   * purchasing and production planning). */
+  moreAreas?: string[];
   /** Any one of these levels opens the page (e.g. employees: HR's Enter or the Director's Approve). */
   anyLevel?: Level[];
   /** Hidden from an Admin who holds no money role (owner's retest, Round 5). */
@@ -25,7 +28,11 @@ function allowed(access: Access | undefined, item: MenuItem): boolean {
   if (item.money && access?.kept_from_money) return false;
   if (item.anyLevel) return item.anyLevel.some((level) => can(access, item.area!, level));
   const level = item.level ?? "view";
-  return can(access, item.area, level) || (item.alsoArea !== undefined && can(access, item.alsoArea, level));
+  return (
+    can(access, item.area, level) ||
+    (item.alsoArea !== undefined && can(access, item.alsoArea, level)) ||
+    (item.moreAreas ?? []).some((area) => can(access, area, level))
+  );
 }
 
 export interface MenuSection {
@@ -103,6 +110,8 @@ export const MENU: MenuSection[] = [
       { label: "ar.title", path: "/receivables", area: "sales", alsoArea: "accounting" },
       { label: "holds.title", path: "/credit-holds", area: "sales", alsoArea: "accounting" },
       { label: "customers.title", path: "/customers", area: "sales" },
+      // Owner, 25 Dec 2026 (SAP review): what is free to promise a customer, and from when.
+      { label: "atp.title", path: "/stock-to-promise", area: "sales", alsoArea: "stores", moreAreas: ["purchasing", "production_planning"] },
       { label: "costing.title", path: "/costing-rates", area: "sales" },
     ],
   },

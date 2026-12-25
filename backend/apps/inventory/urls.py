@@ -1,5 +1,6 @@
 from django.urls import path
 
+from . import availability_views as av
 from . import inspection_views as q
 from . import opening_views as ov
 from . import receipt_views as r
@@ -8,6 +9,12 @@ from . import stock_views as sv
 from . import views
 
 urlpatterns = [
+    path("stock-availability/", av.AvailabilityListView.as_view(), name="availability-list"),
+    path(
+        "stock-availability/<int:pk>/<str:division>/",
+        av.AvailabilityDetailView.as_view(),
+        name="availability-detail",
+    ),
     path("items/", views.ItemListView.as_view(), name="item-list"),
     path("items/options/", views.ItemOptionsView.as_view(), name="item-options"),
     path("items/export/", views.ItemExportView.as_view(), name="item-export"),

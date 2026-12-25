@@ -2031,7 +2031,8 @@
         "unset": "Not set as CNC or manual, so left out when you choose CNC or manual only: {{names}}.",
         "factory": "Set them in Settings, Factory",
         "were": "Machines chosen: {{machines}}"
-      }
+      },
+      "model": "Model: {{model}}"
     },
     "enterPrice": "Enter the price",
     "itemNo": "Item {{r}}",

@@ -89,7 +89,7 @@ test("Claude's proposal from the drawing goes into the form, to be checked and s
   expect(await within(panel).findByText("Turn from bar, then mill two flats.")).toBeInTheDocument();
   expect(within(panel).getByText(/Not read: UL-1.dwg/)).toBeInTheDocument();
   // Sri Lanka time, not UTC.
-  expect(within(panel).getByText(/Asked by Sales, 2026-12-24 23:13/)).toBeInTheDocument();
+  expect(within(panel).getByText(/Asked by Sales, 2026-12-24 23:13 · Model: Claude Opus 5.6/)).toBeInTheDocument();
   expect(within(panel).getByText("Is heat treatment needed?")).toBeInTheDocument();
   expect(within(panel).getByText(/C-LAT-01: Face and turn – setup 1.5 h, 14 min per piece/)).toBeInTheDocument();
   const [, asked] = calls.mock.calls.find(([url, init]) => url === "/api/v1/quotations/12/costing/1/drawing-analysis/" && init?.method === "POST")!;

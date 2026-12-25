@@ -1054,6 +1054,7 @@ function DrawingPanel({ page, line, onUse }: { page: CostingPage; line: CostingL
             <div>
               <p className="muted">
                 {t("quoteCosting.drawing.by", { name: analysis.requested_by, when: formatDateTime(analysis.requested_at) })}
+        {analysis.model && ` · ${t("quoteCosting.drawing.model", { model: modelName(analysis.model) })}`}
                 {analysis.files.length > 0 && ` · ${t("quoteCosting.drawing.read", { files: analysis.files.join(", ") })}`}
               </p>
               <ChoiceWas choice={analysis.machine_choice} />
@@ -1098,6 +1099,14 @@ function DrawingPanel({ page, line, onUse }: { page: CostingPage; line: CostingL
 }
 
 /** One of Claude's readings as it was recorded: who asked, when, their notes and the answer. */
+/** "claude-opus-5-6" as people say it: "Claude Opus 5.6". */
+function modelName(id: string): string {
+  const parts = id.split("-");
+  const words = parts.filter((p) => !/^\d+$/.test(p)).map((p) => p.charAt(0).toUpperCase() + p.slice(1));
+  const version = parts.filter((p) => /^\d+$/.test(p)).join(".");
+  return [...words, version].filter(Boolean).join(" ");
+}
+
 /** Which machines the job may use (owner, 25 Dec 2026): CNC only, manual only or either, and
  * optionally particular sections. Claude is offered only those machines. */
 function MachinesForTheJob({
@@ -1174,6 +1183,7 @@ function Reading({ analysis }: { analysis: DrawingAnalysis }) {
     <div>
       <p className="muted">
         {t("quoteCosting.drawing.by", { name: analysis.requested_by, when: formatDateTime(analysis.requested_at) })}
+        {analysis.model && ` · ${t("quoteCosting.drawing.model", { model: modelName(analysis.model) })}`}
         {analysis.files.length > 0 && ` · ${t("quoteCosting.drawing.read", { files: analysis.files.join(", ") })}`}
       </p>
       {analysis.instructions && <p className="muted">{t("quoteCosting.drawing.notesWere", { notes: analysis.instructions })}</p>}

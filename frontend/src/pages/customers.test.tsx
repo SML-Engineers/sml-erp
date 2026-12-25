@@ -249,3 +249,17 @@ test("a salesperson does not see the credit terms box", async () => {
   await screen.findByRole("region", { name: "C0001 Unilever Sri Lanka" });
   expect(screen.queryByRole("region", { name: "Credit terms" })).not.toBeInTheDocument();
 });
+
+test("a customer found with the search box at the top opens on this page", async () => {
+  const calls = mockApi(
+    api({
+      "GET /api/v1/customers/?q=C0001": { body: [unilever] },
+      "GET /api/v1/customers/?q=C0001&include_inactive=1": { body: [{ ...unilever, is_active: false }] },
+    }),
+  );
+  renderAt("/customers?q=C0001&open=1&inactive=1", <CustomersPage me={executive} />, "/customers");
+  expect(await screen.findByRole("region", { name: "C0001 Unilever Sri Lanka" })).toBeInTheDocument();
+  expect(screen.getByRole("searchbox")).toHaveValue("C0001");
+  expect(screen.getByLabelText("Show deactivated customers")).toBeChecked();
+  expect(calls).toHaveBeenCalledWith("/api/v1/customers/?q=C0001&include_inactive=1", expect.anything());
+});

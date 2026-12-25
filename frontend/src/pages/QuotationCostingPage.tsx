@@ -13,6 +13,8 @@ import {
   getDrawingAnalysis,
   materialTemplateUrl,
   readMaterialList,
+  quotationFileUrl,
+  uploadQuotationFile,
   quotationsKey,
   removeLineCosting,
   saveLineCosting,
@@ -162,7 +164,9 @@ function CostingForm({ page, line }: { page: CostingPage; line: CostingLine }) {
     c?.operations.map((op) => ({ machine: String(op.machine.id), minutes: op.minutes, description: op.description })) ?? [],
   );
   const [extras, setExtras] = useState<CostingExtra[]>(c?.extras ?? []);
-  const [items, setItems] = useState<CostingMaterialItem[]>(c?.material_items ?? []);
+  const [items, setItems] = useState<CostingMaterialItem[]>(
+    (c?.material_items ?? []).map((i) => ({ ...i, supplier_file: i.supplier_file?.id ?? null })),
+  );
   const [labour, setLabour] = useState(
     c?.labour.map((x) => ({ role: String(x.role.id), hours: x.hours, description: x.description, per_order: x.per_order })) ?? [],
   );
@@ -174,7 +178,7 @@ function CostingForm({ page, line }: { page: CostingPage; line: CostingLine }) {
   /** Claude's proposal from the drawing goes into the form, to be checked and saved. */
   const applyProposal = (proposal: DrawingProposal) => {
     const proposed = proposal.materials ?? [];
-    if (proposed.length > 0) setItems(proposed.map(({ note: _note, ...item }) => item));
+    if (proposed.length > 0) setItems(proposed.map(({ note: _note, reference_cost: _reference, ...item }) => item));
     setFromDrawing({
       unpriced: proposed.filter((x) => !x.unit_cost).map((x) => `${x.description}: ${x.note}`),
       labourGaps: proposal.labour_without_role ?? [],
@@ -622,7 +626,10 @@ function CostingSummary({ line }: { line: CostingLine }) {
         <ul className="changes" aria-label={t("quoteCosting.materialItems")}>
           {c.material_items.map((i, k) => (
             <li key={k}>
-              {t("quoteCosting.itemSummary", { qty: formatQuantity(i.quantity), unit: i.unit, item: [i.description, i.specification].filter(Boolean).join(" "), cost: formatDecimal(i.unit_cost) })}
+              {i.price_basis === "total"
+                ? t("quoteCosting.itemTotalSummary", { item: [i.description, i.specification].filter(Boolean).join(" "), cost: formatDecimal(i.unit_cost) })
+                : t("quoteCosting.itemSummary", { qty: formatQuantity(i.quantity), unit: i.unit, item: [i.description, i.specification].filter(Boolean).join(" "), cost: formatDecimal(i.unit_cost) })}
+              {i.supplier_name && ` · ${t("quoteCosting.fromSupplier", { name: i.supplier_name, ref: [i.supplier_ref, i.supplier_quote_date].filter(Boolean).join(", ") })}`}
               {i.per_order && ` ${t("quoteCosting.perOrderShort")}`}
             </li>
           ))}
@@ -804,38 +811,87 @@ function MaterialItems(props: {
           </div>
         )}
         <ErrorLine error={load.error} />
+        {page.suppliers && page.suppliers.length > 0 && (
+          <datalist id={`suppliers-${n}`}>
+            {page.suppliers.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+        )}
         {items.map((item, row) => {
           const change = (patch: Partial<CostingMaterialItem>) => setItems((now) => now.map((x, r) => (r === row ? { ...x, ...patch } : x)));
           const r = String(row + 1);
+          const total = item.price_basis === "total";
           return (
-            <div key={row} className="inline-form">
-              <label>
-                {t("quoteCosting.itemDescription")}
-                <input aria-label={t("quoteCosting.itemDescriptionOf", { r })} value={item.description} maxLength={200} onChange={(e) => change({ description: e.target.value })} />
-              </label>
-              <label>
-                {t("quoteCosting.itemSpec")}
-                <input value={item.specification} maxLength={200} onChange={(e) => change({ specification: e.target.value })} />
-              </label>
-              <label>
-                {t("quoteCosting.itemQty")}
-                <input inputMode="decimal" className="num" aria-label={t("quoteCosting.itemQtyOf", { r })} value={item.quantity} onChange={(e) => change({ quantity: e.target.value })} />
-              </label>
-              <label>
-                {t("quoteCosting.itemUnit")}
-                <input className="num" value={item.unit} maxLength={20} onChange={(e) => change({ unit: e.target.value })} />
-              </label>
-              <label>
-                {t("quoteCosting.itemCost")}
-                <input inputMode="decimal" className="num" aria-label={t("quoteCosting.itemCostOf", { r })} value={item.unit_cost} placeholder={t("quoteCosting.enterPrice")} onChange={(e) => change({ unit_cost: e.target.value })} />
-              </label>
-              <label>
-                <input type="checkbox" checked={item.per_order} onChange={(e) => change({ per_order: e.target.checked })} /> {t("quoteCosting.forOrder")}
-              </label>
-              <button type="button" className="small secondary" onClick={() => setItems((now) => now.filter((_, i) => i !== row))}>
-                {t("vouchers.removeLine")}
-              </button>
-            </div>
+            <fieldset key={row} className="material-item">
+              <legend>{t("quoteCosting.itemNo", { r })}</legend>
+              <div className="inline-form">
+                <label>
+                  {t("quoteCosting.itemDescription")}
+                  <input aria-label={t("quoteCosting.itemDescriptionOf", { r })} value={item.description} maxLength={200} onChange={(e) => change({ description: e.target.value })} />
+                </label>
+                <label>
+                  {t("quoteCosting.itemSpec")}
+                  <input value={item.specification} maxLength={200} onChange={(e) => change({ specification: e.target.value })} />
+                </label>
+                <label>
+                  {total ? t("quoteCosting.itemQtyInfo") : t("quoteCosting.itemQty")}
+                  <input inputMode="decimal" className="num" aria-label={t("quoteCosting.itemQtyOf", { r })} value={item.quantity} onChange={(e) => change({ quantity: e.target.value })} />
+                </label>
+                <label>
+                  {t("quoteCosting.itemUnit")}
+                  <input className="num" value={item.unit} maxLength={20} onChange={(e) => change({ unit: e.target.value })} />
+                </label>
+                <label>
+                  {t("quoteCosting.priceBasis")}
+                  <select aria-label={t("quoteCosting.priceBasisOf", { r })} value={item.price_basis ?? "unit"} onChange={(e) => change({ price_basis: e.target.value as "unit" | "total" })}>
+                    <option value="unit">{t("quoteCosting.perUnit")}</option>
+                    <option value="total">{t("quoteCosting.totalForOrder")}</option>
+                  </select>
+                </label>
+                <label>
+                  {total ? t("quoteCosting.itemTotal") : t("quoteCosting.itemCost")}
+                  <input
+                    inputMode="decimal"
+                    className="num"
+                    aria-label={total ? t("quoteCosting.itemTotalOf", { r }) : t("quoteCosting.itemCostOf", { r })}
+                    value={item.unit_cost}
+                    placeholder={t("quoteCosting.enterPrice")}
+                    onChange={(e) => change({ unit_cost: e.target.value })}
+                  />
+                </label>
+                {!total && (
+                  <label>
+                    <input type="checkbox" checked={item.per_order} onChange={(e) => change({ per_order: e.target.checked })} /> {t("quoteCosting.forOrder")}
+                  </label>
+                )}
+                <button type="button" className="small secondary" onClick={() => setItems((now) => now.filter((_, i) => i !== row))}>
+                  {t("vouchers.removeLine")}
+                </button>
+              </div>
+              <div className="inline-form">
+                <label>
+                  {t("quoteCosting.supplier")}
+                  <input
+                    aria-label={t("quoteCosting.supplierOf", { r })}
+                    list={`suppliers-${n}`}
+                    value={item.supplier_name ?? ""}
+                    maxLength={200}
+                    placeholder={t("quoteCosting.supplierPlaceholder")}
+                    onChange={(e) => change({ supplier_name: e.target.value })}
+                  />
+                </label>
+                <label>
+                  {t("quoteCosting.supplierRef")}
+                  <input value={item.supplier_ref ?? ""} maxLength={50} onChange={(e) => change({ supplier_ref: e.target.value })} />
+                </label>
+                <label>
+                  {t("quoteCosting.supplierDate")}
+                  <input type="date" value={item.supplier_quote_date ?? ""} onChange={(e) => change({ supplier_quote_date: e.target.value || null })} />
+                </label>
+                <SupplierFile page={page} r={r} value={item.supplier_file ?? null} onChange={(id) => change({ supplier_file: id })} />
+              </div>
+            </fieldset>
           );
         })}
         <button
@@ -846,6 +902,59 @@ function MaterialItems(props: {
           {t("quoteCosting.addItem")}
         </button>
       </div>
+    </>
+  );
+}
+
+/** The supplier's quotation behind an item's price (owner, 25 Dec 2026): picked from the
+ * quotation's supplier quotations, or uploaded here. Internal: never emailed to the customer. */
+function SupplierFile({ page, r, value, onChange }: { page: CostingPage; r: string; value: number | null; onChange: (id: number | null) => void }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const upload = useMutation({
+    mutationFn: (file: File) => uploadQuotationFile(page.quotation_id, file, null, true),
+    onSuccess: (detail) => {
+      const added = detail.files.filter((f) => f.is_supplier_quote).sort((a, b) => b.id - a.id)[0];
+      if (added) onChange(added.id);
+      void queryClient.invalidateQueries({ queryKey: [...quotationsKey, "costing"] });
+    },
+  });
+  const files = page.supplier_files ?? [];
+  return (
+    <>
+      <label>
+        {t("quoteCosting.supplierFile")}
+        <select aria-label={t("quoteCosting.supplierFileOf", { r })} value={value ?? ""} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
+          <option value="">—</option>
+          {files.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {value && (
+        <a href={quotationFileUrl(page.quotation_id, value)} target="_blank" rel="noreferrer">
+          {t("quoteCosting.openFile")}
+        </a>
+      )}
+      {page.can_edit && (
+        <label>
+          {t("quoteCosting.uploadSupplierFile")}
+          <input
+            type="file"
+            aria-label={t("quoteCosting.uploadSupplierFileOf", { r })}
+            disabled={upload.isPending}
+            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) upload.mutate(file);
+              e.target.value = "";
+            }}
+          />
+        </label>
+      )}
+      <ErrorLine error={upload.error} />
     </>
   );
 }

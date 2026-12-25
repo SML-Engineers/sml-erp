@@ -128,6 +128,7 @@ def _detail(q: Quotation, user) -> dict:
                 "content_type": f.content_type,
                 "size": f.size,
                 "uploaded_at": f.uploaded_at,
+                "is_supplier_quote": f.is_supplier_quote,
             }
             for f in q.files.all()
         ],
@@ -420,7 +421,11 @@ class QuotationFileListView(_Sales):
             return _error("The line number must be a whole number.")
         try:
             _record, warnings = services.add_file(
-                request.user, quotation, uploaded, int(line) if line else None
+                request.user,
+                quotation,
+                uploaded,
+                int(line) if line else None,
+                supplier_quote=str(request.data.get("supplier_quote", "")).lower() in ("1", "true"),
             )
         except SalesError as error:
             return _error(error)
@@ -516,6 +521,11 @@ class MaterialItemSerializer(serializers.Serializer):
     unit = serializers.CharField(max_length=20, required=False, allow_blank=True)
     unit_cost = serializers.CharField(max_length=30, allow_blank=True)
     per_order = serializers.BooleanField(required=False, default=False)
+    price_basis = serializers.ChoiceField(choices=["unit", "total"], required=False, default="unit")
+    supplier_name = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    supplier_ref = serializers.CharField(max_length=50, required=False, allow_blank=True)
+    supplier_quote_date = serializers.DateField(required=False, allow_null=True)
+    supplier_file = serializers.IntegerField(required=False, allow_null=True, min_value=1)
 
 
 def _optional_text():
@@ -602,6 +612,11 @@ def _costing_input(data: dict) -> costing.CostingInput:
                 specification=i.get("specification", ""),
                 unit=i.get("unit", ""),
                 per_order=i.get("per_order", False),
+                price_basis=i.get("price_basis", "unit"),
+                supplier_name=i.get("supplier_name", ""),
+                supplier_ref=i.get("supplier_ref", ""),
+                supplier_quote_date=i.get("supplier_quote_date"),
+                supplier_file=i.get("supplier_file"),
             )
             for i in data.get("material_items", [])
         ],

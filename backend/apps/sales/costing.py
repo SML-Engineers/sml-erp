@@ -43,6 +43,7 @@ quotation is a draft. It is never part of anything the customer receives.
 """
 
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
@@ -53,7 +54,7 @@ from apps.core.audit import audit_context
 from apps.core.models import User
 from apps.masters import costing_rates
 from apps.masters import services as masters
-from apps.masters.models import LabourRole, Machine, Material
+from apps.masters.models import LabourRole, Machine, Material, Supplier
 
 from .models import (
     Quotation,
@@ -114,6 +115,12 @@ class MaterialItemInput:
     specification: str = ""
     unit: str = ""
     per_order: bool = False
+    # "unit": quantity × unit price; "total": unit_cost is the total for the order.
+    price_basis: str = "unit"
+    supplier_name: str = ""
+    supplier_ref: str = ""
+    supplier_quote_date: object = None
+    supplier_file: int | None = None
 
 
 @dataclass
@@ -260,13 +267,7 @@ def figures(costing: QuotationCosting, quantity: Decimal, unit_price, exchange_r
         sum((e.amount / quantity if e.per_order else e.amount for e in extras), Decimal(0))
     )
     material_items = _cent(
-        sum(
-            (
-                i.quantity * i.unit_cost / quantity if i.per_order else i.quantity * i.unit_cost
-                for i in costing.material_items.all()
-            ),
-            Decimal(0),
-        )
+        sum((i.per_piece(quantity) for i in costing.material_items.all()), Decimal(0))
     )
     labour = _cent(
         sum(
@@ -505,24 +506,44 @@ def _labour(quotation: Quotation, data: CostingInput) -> list[dict]:
     return rows
 
 
-def _material_items(data: CostingInput) -> list[dict]:
+def _material_items(quotation: Quotation, data: CostingInput) -> list[dict]:
     if len(data.material_items) > MAX_MATERIAL_ITEMS:
         raise SalesError(f"At most {MAX_MATERIAL_ITEMS} material items.")
+    supplier_files = {f.pk: f for f in quotation.files.filter(is_supplier_quote=True)}
     rows = []
     for n, item in enumerate(data.material_items, start=1):
         where = f"Material item {n}: "
         description = (item.description or "").strip()[:200]
         if not description:
             raise SalesError(where + "say what it is, for example MS plate.")
+        basis = item.price_basis or QuotationCostingMaterialItem.PriceBasis.UNIT
+        if basis not in QuotationCostingMaterialItem.PriceBasis.values:
+            raise SalesError(where + "the price is per unit or a total for the order.")
+        total = basis == QuotationCostingMaterialItem.PriceBasis.TOTAL
         try:
             quantity = _number(item.quantity, "quantity", 3, positive=True)
-            unit_cost = _number(item.unit_cost, "unit cost", 2)
+            unit_cost = _number(item.unit_cost, "total" if total else "unit cost", 2)
         except SalesError as error:
             raise SalesError(where + str(error)) from None
         if quantity is None:
-            raise SalesError(where + "enter the quantity.")
+            if not total:
+                raise SalesError(where + "enter the quantity.")
+            quantity = Decimal("1")  # a total for the order: the quantity is information only
         if unit_cost is None:
-            raise SalesError(where + "enter the unit cost.")
+            raise SalesError(
+                where + ("enter the total for the order." if total else "enter the unit cost.")
+            )
+        quote_date = item.supplier_quote_date or None
+        if isinstance(quote_date, str):
+            try:
+                quote_date = date.fromisoformat(quote_date)
+            except ValueError:
+                raise SalesError(where + "the supplier's quotation date is not a date.") from None
+        supplier_file = None
+        if item.supplier_file:
+            supplier_file = supplier_files.get(int(item.supplier_file))
+            if supplier_file is None:
+                raise SalesError(where + "the supplier's quotation is not one of this quotation's.")
         rows.append(
             {
                 "seq": n,
@@ -531,7 +552,12 @@ def _material_items(data: CostingInput) -> list[dict]:
                 "quantity": quantity,
                 "unit": (item.unit or "").strip()[:20],
                 "unit_cost": unit_cost,
-                "per_order": bool(item.per_order),
+                "per_order": True if total else bool(item.per_order),
+                "price_basis": basis,
+                "supplier_name": (item.supplier_name or "").strip()[:200],
+                "supplier_ref": (item.supplier_ref or "").strip()[:50],
+                "supplier_quote_date": quote_date,
+                "supplier_file": supplier_file,
             }
         )
     return rows
@@ -706,7 +732,7 @@ def save(user: User, quotation: Quotation, line_no: int, data: CostingInput) -> 
         values |= _packing_and_tooling(data)
         extras = _extras(data)
         labour = _labour(quotation, data)
-        items = _material_items(data)
+        items = _material_items(quotation, data)
         pct = Decimal("999.99")
         overhead = _number(data.overhead_pct, "overhead %", 2, maximum=pct)
         margin = _number(data.margin_pct, "margin %", 2, maximum=pct)
@@ -904,8 +930,17 @@ def _costing_body(costing: QuotationCosting) -> dict:
                 "unit": i.unit,
                 "unit_cost": str(i.unit_cost),
                 "per_order": i.per_order,
+                "price_basis": i.price_basis,
+                "supplier_name": i.supplier_name,
+                "supplier_ref": i.supplier_ref,
+                "supplier_quote_date": i.supplier_quote_date,
+                "supplier_file": (
+                    {"id": i.supplier_file.id, "name": i.supplier_file.file_name}
+                    if i.supplier_file
+                    else None
+                ),
             }
-            for i in costing.material_items.all()
+            for i in costing.material_items.select_related("supplier_file")
         ],
         "method": costing.method,
         "masterbatch": _ref(costing.masterbatch),
@@ -953,6 +988,16 @@ def page(user: User, quotation: Quotation) -> dict:
         # Workshop quotations from drawings (owner, 24 Dec 2026): Claude is set up on the
         # server (an API key), so the "Suggest from drawing" button can be offered.
         "drawing_analysis": _analysis_configured(),
+        # Supplier prices for each enquiry (owner, 25 Dec 2026): the suppliers' quotations
+        # attached to this quotation, and the supplier list to pick a name from (one not in
+        # the list yet can be typed).
+        "supplier_files": [
+            {"id": f.id, "name": f.file_name}
+            for f in quotation.files.filter(is_supplier_quote=True)
+        ],
+        "suppliers": list(
+            Supplier.objects.filter(is_active=True).order_by("name").values_list("name", flat=True)
+        ),
         "defaults": None,
         "materials": [],
         "machines": [],

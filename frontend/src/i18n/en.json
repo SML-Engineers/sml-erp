@@ -1810,7 +1810,8 @@
     "filesHelp": "PDF, JPG, PNG, DWG or DXF, up to 20 MB. For a DWG or DXF drawing, also attach a PDF printed from it, so Claude can read it on the costing page.",
     "attachFiles": "Also attach uploaded files",
     "attachFilesHelp": "None is attached unless ticked: drawings and other files may be internal.",
-    "fileOfLine": "{{name}} (line {{n}})"
+    "fileOfLine": "{{name}} (line {{n}})",
+    "supplierQuote": "Supplier's quotation – internal, never sent to the customer"
   },
   "quoteCosting": {
     "open": "Costing",
@@ -1940,7 +1941,7 @@
     "downloadExcel": "Download costing and offer (Excel)",
     "materialItems": "Material items (raw material and bought-in parts)",
     "materialItemsOf": "Material items of line {{n}}",
-    "materialItemsHelp": "Quantity is per piece made. Tick \"For the order\" when the cost is for the whole order; it is then shared over the quantity.",
+    "materialItemsHelp": "Quantity is per piece made. Enter the price from the supplier's quotation for this enquiry: per unit, or one total for the order (shared over the quantity). Tick \"For the order\" when a per-unit quantity is for the whole order. The supplier's quotation is internal and never sent to the customer.",
     "itemDescription": "Item",
     "itemDescriptionOf": "Item {{r}}",
     "itemSpec": "Size or grade",
@@ -2003,7 +2004,27 @@
       "labourGaps": "From the drawing, this work needs labour that has no labour role with a rate, so it is not included. Ask the Accountant to add the role, or add a subcontract cost:",
       "unpriced": "From the drawing, these items have no price in the ERP. Enter the unit cost before saving:"
     },
-    "enterPrice": "Enter the price"
+    "enterPrice": "Enter the price",
+    "itemNo": "Item {{r}}",
+    "itemQtyInfo": "Quantity (for information)",
+    "priceBasis": "Price is",
+    "priceBasisOf": "Price basis of item {{r}}",
+    "perUnit": "Per unit",
+    "totalForOrder": "Total for the order",
+    "itemTotal": "Total for the order (LKR)",
+    "itemTotalOf": "Total for the order of item {{r}}",
+    "supplier": "Supplier",
+    "supplierOf": "Supplier of item {{r}}",
+    "supplierPlaceholder": "Pick or type a name",
+    "supplierRef": "Supplier's quotation no.",
+    "supplierDate": "Quotation date",
+    "supplierFile": "Supplier's quotation",
+    "supplierFileOf": "Supplier's quotation of item {{r}}",
+    "openFile": "Open",
+    "uploadSupplierFile": "Attach the supplier's quotation",
+    "uploadSupplierFileOf": "Attach the supplier's quotation for item {{r}}",
+    "itemTotalSummary": "{{item}}: LKR {{cost}} for the order",
+    "fromSupplier": "from {{name}} {{ref}}"
   },
   "advances": {
     "title": "Customer advances",

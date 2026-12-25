@@ -370,10 +370,9 @@ def _copy_into(user: User, old: Quotation, new: Quotation | None, **header) -> Q
     old_lines = list(old.lines.prefetch_related("breaks").select_related("tax_code"))
     new = services.save(user, new, lines=_line_inputs(old_lines), **header)
     new_lines = {line.line_no: line for line in new.lines.all()}
-    for line in old_lines:
-        _copy_costing(line, new_lines[line.line_no])
+    copied_files = {}
     for record in old.files.all():
-        QuotationFile.objects.create(
+        copied_files[record.pk] = QuotationFile.objects.create(
             quotation=new,
             line_no=record.line_no,
             file=record.file.name,
@@ -383,7 +382,10 @@ def _copy_into(user: User, old: Quotation, new: Quotation | None, **header) -> Q
             sha256=record.sha256,
             uploaded_by=record.uploaded_by,
             uploaded_at=record.uploaded_at,
+            is_supplier_quote=record.is_supplier_quote,
         )
+    for line in old_lines:
+        _copy_costing(line, new_lines[line.line_no], copied_files)
     for picture in old.images.all():
         QuotationImage.objects.create(
             quotation=new,
@@ -439,7 +441,7 @@ def duplicate(user: User, quotation: Quotation) -> Quotation:
         return new
 
 
-def _copy_costing(old_line, new_line) -> None:
+def _copy_costing(old_line, new_line, copied_files=None) -> None:
     source = getattr(old_line, "costing", None)
     if source is None:
         return
@@ -489,6 +491,11 @@ def _copy_costing(old_line, new_line) -> None:
             unit=item.unit,
             unit_cost=item.unit_cost,
             per_order=item.per_order,
+            price_basis=item.price_basis,
+            supplier_name=item.supplier_name,
+            supplier_ref=item.supplier_ref,
+            supplier_quote_date=item.supplier_quote_date,
+            supplier_file=(copied_files or {}).get(item.supplier_file_id),
         )
 
 

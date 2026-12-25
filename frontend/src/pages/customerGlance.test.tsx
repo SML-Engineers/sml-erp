@@ -28,6 +28,7 @@ const glance: CustomerGlance = {
     credit_limit: "500000.00",
     headroom_lkr: "455305.02",
     over_limit: false,
+    days_to_pay: { average_days: "41.5", average_late: "11.5", paid_lkr: "120000.00" },
     buckets: [
       { key: "current", label: "Not yet due", amount_lkr: "0.00" },
       { key: "d30", label: "1-30 days", amount_lkr: "54694.98" },
@@ -76,6 +77,7 @@ test("one customer's balance, orders, deliveries and last prices on one page", a
   expect(screen.getByRole("link", { name: /Overdue/ })).toHaveTextContent("1 invoice, 15 days late");
   expect(screen.getByRole("link", { name: /Credit still free/ })).toHaveTextContent("LKR 455,305.02");
   expect(screen.getByRole("link", { name: /Open orders/ })).toHaveTextContent("1 delivery late");
+  expect(screen.getByRole("link", { name: /Days to pay/ })).toHaveTextContent("41.5 days11.5 days past the due date");
   expect(screen.getByRole("link", { name: /Delivered, not yet invoiced/ })).toHaveTextContent("LKR 83,542.46");
 
   const prices = screen.getByRole("table", { name: "Last price charged for each product" });

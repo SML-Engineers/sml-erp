@@ -143,3 +143,13 @@ def test_advances_held_lower_what_is_owed(overdue, accountant, cashier, bank):
     assert body["advances_lkr"] == "10000.00"
     assert body["owed_lkr"] == f"{overdue.total_lkr - D('10000.00'):.2f}"
     assert receivables.exposure(customer).owed == overdue.total_lkr - D("10000.00")
+
+
+def test_days_to_pay_is_the_snapshot_s(overdue, cashier, accountant, bank):
+    from apps.accounting import snapshot
+
+    pay(cashier, accountant, bank, overdue, overdue.total_amount)
+    glance = as_user(accountant).get(url(overdue.customer_id)).json()["owed"]["days_to_pay"]
+    assert glance == snapshot.customer_tab(accountant, overdue.customer_id)["days_to_pay"]
+    # Paid today, 45 days after the invoice and 15 past its due date.
+    assert (glance["average_days"], glance["average_late"]) == ("45.0", "15.0")

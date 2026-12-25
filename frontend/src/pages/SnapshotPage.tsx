@@ -18,6 +18,7 @@ import {
   type SnapshotTab,
   type SuppliersTab,
 } from "../api/snapshot";
+import { glancePath } from "../api/customerGlance";
 import { BarList, ColumnChart, Donut, SplitBar, type Column } from "../components/charts/SnapshotCharts";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 
@@ -478,6 +479,9 @@ function CustomerView({ id, onPick }: { id: string; onPick: (id: string) => void
           {c.code} · {c.name}
           {!c.active && <span className="muted"> ({t("snap.inactive")})</span>}
         </h2>
+        <Link className="button-link secondary" to={glancePath(c.id)}>
+          {t("glance.title")}
+        </Link>
         <button type="button" className="secondary" onClick={() => onPick("")}>
           {t("snap.otherCustomer")}
         </button>

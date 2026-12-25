@@ -6210,7 +6210,7 @@
     "note": "What changed (optional)",
     "preview": "Preview",
     "save": "Save as new version",
-    "undo": "Undo my changes",
+    "undo": "Discard unsaved changes",
     "reset": "Back to standard",
     "resetConfirm": "Go back to the standard layout? This is saved as a new version; older versions stay in the history.",
     "hide": "Leave this off the document",

@@ -615,7 +615,7 @@ tr.flagged {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  box-shadow: 0 6px 20px rgba(29, 36, 51, 0.12);
+  box-shadow: 0 6px 20px var(--shadow-color);
   z-index: 30;
 }
 
@@ -649,7 +649,7 @@ tr.flagged {
 
 .global-search-result.active,
 .global-search-result:hover {
-  background: var(--color-bg);
+  background: var(--color-surface-alt);
 }
 
 .global-search-title {

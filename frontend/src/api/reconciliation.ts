@@ -43,6 +43,8 @@ export interface Reconciliation {
   unpresented: BookItem[];
   lines: RecLine[];
   done: { period_end: string; bank_balance: string; done_by: string; done_at: string }[];
+  /** Bank ledger lines dated in a finished month but posted after it was finished. */
+  changed_after?: { entry: { id: number; number: string }; date: string; narration: string; posted_at: string; amount: string }[];
 }
 
 export interface BankRule {

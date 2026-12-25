@@ -33,7 +33,12 @@ function Chart({ plan }: { plan: CashPlan }) {
   return (
     <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={t("planner.chart")} style={{ width: "100%", maxWidth: 720, height: "auto" }}>
       <line x1={0} x2={width} y1={y(0)} y2={y(0)} stroke="currentColor" strokeOpacity={0.3} strokeDasharray="4 4" />
-      <polyline points={points} fill="none" stroke={negative(plan.lowest.amount) ? "#b42318" : "#1f6feb"} strokeWidth={2} />
+      <polyline
+        points={points}
+        fill="none"
+        style={{ stroke: negative(plan.lowest.amount) ? "var(--color-danger-text)" : "var(--color-chart-line)" }}
+        strokeWidth={2}
+      />
     </svg>
   );
 }

@@ -17,6 +17,7 @@ import { ApiError } from "../api/client";
 import { compareDecimal, formatDecimal } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import { WithArrow } from "../components/DetailArrow";
 
 /** One customer advance: its details, the Accountant's approval, and the receipt. */
 export default function AdvancePage() {
@@ -53,7 +54,7 @@ export default function AdvancePage() {
           <dl className="details">
             <dt>{t("quotations.customer")}</dt>
             <dd>
-              {a.customer.code} {a.customer.name}
+              <WithArrow kind="customer" id={a.customer.id} label={a.customer.name}>{`${a.customer.code} ${a.customer.name}`}</WithArrow>
             </dd>
             {/* Owner, 17 Nov 2026: show what the advance was taken against, sales order first. */}
             {a.sales_order && (

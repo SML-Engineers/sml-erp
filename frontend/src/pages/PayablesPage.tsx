@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router";
 import { getPayables, PAYABLE_BUCKETS, payablesKey, type PayableItem, type PayableRow } from "../api/payables";
 import DataTable from "../components/DataTable";
 import ExportLinks from "../components/ExportLinks";
+import DetailArrow from "../components/DetailArrow";
 
 /** Payables aging (P2-10): what we owe each supplier by days past due, from matched supplier
  * invoices and invoices on vouchers, less what has been paid. A supplier opens its items. */
@@ -50,9 +51,12 @@ export default function PayablesPage() {
               header: t("ap.supplier"),
               value: (r) => `${r.code} ${r.supplier}`,
               cell: (r) => (
-                <button type="button" className="link-button" onClick={() => set("supplier", String(r.supplier_id))}>
-                  {`${r.code} ${r.supplier}`}
-                </button>
+                <span className="with-arrow">
+                  <button type="button" className="link-button" onClick={() => set("supplier", String(r.supplier_id))}>
+                    {`${r.code} ${r.supplier}`}
+                  </button>
+                  <DetailArrow kind="supplier" id={r.supplier_id} label={r.supplier} />
+                </span>
               ),
             },
             ...PAYABLE_BUCKETS.map((b) => ({ id: b, header: t(`ar.buckets.${b}`), value: (r: PayableRow) => r[b], money: true })),

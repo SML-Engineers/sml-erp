@@ -21,6 +21,7 @@ import {
 } from "../api/payees";
 import DataTable from "../components/DataTable";
 import { formatDate } from "../lib/time";
+import DetailArrow from "../components/DetailArrow";
 
 function warningsOf(error: unknown): string[] {
   if (!(error instanceof ApiError) || error.status !== 409) return [];
@@ -102,9 +103,12 @@ export default function PayeesPage({ me }: { me: CurrentUser }) {
               header: t("divisions.name"),
               value: (p) => p.name,
               cell: (p) => (
-                <button type="button" className="link-button" onClick={() => setSelected(p.id)}>
-                  {p.name}
-                </button>
+                <span className="with-arrow">
+                  <button type="button" className="link-button" onClick={() => setSelected(p.id)}>
+                    {p.name}
+                  </button>
+                  <DetailArrow kind="supplier" id={p.id} label={p.name} />
+                </span>
               ),
             },
             { id: "category", header: t("payees.category"), value: (p) => t(`payees.categories.${p.category}`) },

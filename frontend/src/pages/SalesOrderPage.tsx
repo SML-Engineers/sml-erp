@@ -26,6 +26,7 @@ import { formatDate, formatDateTime } from "../lib/time";
 import { listQuotations } from "../api/quotations";
 import { cancelledNote } from "../lib/cancelled";
 import { useSure } from "../components/ConfirmDialog";
+import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -55,7 +56,8 @@ export default function SalesOrderPage() {
       {data && (
         <>
           <p className="muted">
-            {salesOrderStatus(t, data)} · {data.order_date} · {data.division} · {data.customer.code} {data.customer.name}
+            {salesOrderStatus(t, data)} · {data.order_date} · {data.division} ·{" "}
+            <WithArrow kind="customer" id={data.customer.id} label={data.customer.name}>{`${data.customer.code} ${data.customer.name}`}</WithArrow>
             {data.quotation && (
               <>
                 {" · "}

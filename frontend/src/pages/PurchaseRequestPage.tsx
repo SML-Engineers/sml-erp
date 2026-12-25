@@ -16,6 +16,7 @@ import {
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -87,7 +88,7 @@ export default function PurchaseRequestPage() {
               <tr key={line.line_no}>
                 <td>{line.line_no}</td>
                 <td>
-                  <span className="mono">{line.item.code}</span> {line.item.name}
+                  <span className="mono"><WithArrow kind="item" id={line.item.id} label={line.item.name}>{line.item.code}</WithArrow></span> {line.item.name}
                   {line.notes && <div className="muted">{line.notes}</div>}
                 </td>
                 <td className="num">

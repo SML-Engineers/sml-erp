@@ -41,6 +41,7 @@ import { factoryToday, formatDateTime } from "../lib/time";
 import { useConfirm } from "../components/ConfirmDialog";
 import { WithJournal } from "../components/JournalLink";
 import AdvanceNotice from "../components/AdvanceNotice";
+import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -620,7 +621,14 @@ function ReadOnly({ voucher }: { voucher: VoucherDetail }) {
     <section className="panel" aria-label={t("vouchers.details")}>
       <p>
         {voucher.voucher_type.name}
-        {voucher.payee && ` · ${voucher.payee.name}`}
+        {voucher.payee && (
+          <>
+            {" · "}
+            <WithArrow kind="supplier" id={voucher.payee.id}>
+              {voucher.payee.name}
+            </WithArrow>
+          </>
+        )}
         {voucher.transfer_to && ` · ${t("vouchers.transferTo")}: ${voucher.transfer_to.code}`}
       </p>
       {voucher.description && <p>{voucher.description}</p>}

@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import budget_views as bv
 from . import close_views as cv
+from . import details_views as dv
 from . import journal_views as j
 from . import manual_views as mj
 from . import planner_views as pv
@@ -16,6 +17,22 @@ from . import tax_views as t
 from . import views as v
 
 urlpatterns = [
+    # The detail arrows (owner, 25 Dec 2026): customer, supplier, item and account panels.
+    *[
+        path(
+            f"details/{kind}/<int:pk>/",
+            dv.DetailView.as_view(),
+            {"kind": kind},
+            name=f"details-{kind}",
+        )
+        for kind in dv.PANELS
+    ],
+    path(
+        "details/item/code/<str:code>/",
+        dv.DetailView.as_view(),
+        {"kind": "item"},
+        name="details-item-code",
+    ),
     path("migration/", qbv.MigrationView.as_view(), name="migration"),
     path("parallel-run/", qbv.ParallelRunView.as_view(), name="parallel-run"),
     path("migration/open-items/", qbv.OpenItemsView.as_view(), name="migration-open-items"),

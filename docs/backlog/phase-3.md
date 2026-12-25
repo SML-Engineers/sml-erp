@@ -1018,3 +1018,15 @@ boxes; preview, reset and history; the Admin and the Director edit. About 15 PRs
     return note, payment voucher; #251–#320). The payslip keeps its fixed layout: it is A5,
     one file holds a page per employee, and an emailed payslip is locked with the NIC
     number, so the designer's A4 engine would need changing for a document only staff see.
+
+- [x] **Detail arrows** (owner, 25 Dec 2026: "include a way to find more details … when it is
+  clicked it gives more related details", like the link arrows in SAP Business One)
+  - Done: one shared arrow (`components/DetailArrow.tsx`) beside customers, suppliers,
+    items and ledger accounts on the sales, purchasing, stores and accounts pages. It opens a
+    panel over the page, so nothing typed is lost; an arrow in the panel goes a step deeper
+    (customer → the open invoices behind its balance; supplier → the bills behind what we
+    owe) and Back returns. The panels are built on the server for each user
+    (`apps/accounting/details.py`, `GET /api/v1/details/<kind>/<id>/`): what they may not
+    open is left out, a panel they may not see is refused, and figures keep to their
+    divisions and come from the same calculations as the receivables, payables, stock and
+    ledger reports. Document-to-document links are the relationship map's.

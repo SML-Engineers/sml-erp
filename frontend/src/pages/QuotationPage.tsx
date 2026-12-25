@@ -48,6 +48,7 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { addDays, daysBetween, factoryToday, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import FileInput from "../components/FileInput";
+import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -568,7 +569,7 @@ function ReadOnly({ quotation }: { quotation: QuotationDetail }) {
   return (
     <section className="panel" aria-label={t("quotations.details")}>
       <p>
-        {quotation.customer.code} {quotation.customer.name}
+        <WithArrow kind="customer" id={quotation.customer.id} label={quotation.customer.name}>{`${quotation.customer.code} ${quotation.customer.name}`}</WithArrow>
         {quotation.contact && ` · ${quotation.contact.name}`}
         {quotation.enquiry_ref && ` · ${t("quotations.enquiryRef")} ${quotation.enquiry_ref}`}
       </p>

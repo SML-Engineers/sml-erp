@@ -27,6 +27,7 @@ import {
 import DataTable from "../components/DataTable";
 import { formatDecimal } from "../lib/decimal";
 import FileInput from "../components/FileInput";
+import DetailArrow from "../components/DetailArrow";
 
 function warningsOf(error: unknown): string[] {
   if (!(error instanceof ApiError) || error.status !== 409) return [];
@@ -112,9 +113,12 @@ export default function CustomersPage({ me }: { me: CurrentUser }) {
               header: t("customers.field.name"),
               value: (c) => c.name,
               cell: (c) => (
-                <button type="button" className="link-button" onClick={() => setSelected(c.id)}>
-                  {c.name}
-                </button>
+                <span className="with-arrow">
+                  <button type="button" className="link-button" onClick={() => setSelected(c.id)}>
+                    {c.name}
+                  </button>
+                  <DetailArrow kind="customer" id={c.id} label={c.name} />
+                </span>
               ),
             },
             { id: "contact", header: t("customers.mainContact"), value: (c) => c.main_contact?.name ?? "" },

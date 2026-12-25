@@ -33,6 +33,7 @@ import Trail from "../components/Trail";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import { PrintLink } from "../components/PrintLink";
 import RelationshipMapLink from "../components/RelationshipMapLink";
 import { WithArrow } from "../components/DetailArrow";
 
@@ -98,9 +99,9 @@ export default function PurchaseOrderPage() {
             </p>
           )}
           <p>
-            <a className="button-link secondary" href={purchaseOrderPdfUrl(data.id)} target="_blank" rel="noreferrer">
+            <PrintLink document="purchase_order" href={purchaseOrderPdfUrl(data.id)}>
               {t("po.print")}
-            </a>{" "}
+            </PrintLink>{" "}
             {!["approved", "partly_received", "received", "closed"].includes(data.status) && (
               <span className="muted">
                 {/* Testing T29/T30: say the mark the PDF really carries. */}

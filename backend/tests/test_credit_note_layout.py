@@ -85,8 +85,8 @@ def test_the_note_prints_from_the_saved_layout(admin, invoice, executive, direct
         assert expected.encode() in text, expected
     for gone in ("Prepared By", "Approved By", "DRAFT"):
         assert gone.encode() not in text, gone
-    assert print_templates.layout_for("tax_invoice") is None
-    assert print_templates.layout_for("delivery_note") is None
+    assert print_templates.current("tax_invoice") is None
+    assert print_templates.current("delivery_note") is None
 
 
 def test_a_note_not_yet_approved_carries_the_draft_mark(admin, invoice, executive):

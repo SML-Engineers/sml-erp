@@ -1018,6 +1018,22 @@ boxes; preview, reset and history; the Admin and the Director edit. About 15 PRs
     return note, payment voucher; #251–#320). The payslip keeps its fixed layout: it is A5,
     one file holds a page per employee, and an emailed payslip is locked with the NIC
     number, so the designer's A4 engine would need changing for a document only staff see.
+- [x] **TD-10 Several named templates per document, and the designer shows what prints**
+  (owner, 25 Dec 2026, from QuickBooks' Manage Templates and Layout Designer)
+  - Named templates (`core.PrintDesign`, core migrations 0046–0047): each document starts
+    with "Main", its default, holding every version saved before; copy, rename, make
+    default, delete (archived; history kept; can be brought back). Print views take
+    `?template=`; emails send the default. `PrintLink` offers the choice on each document.
+  - Every print goes through the layout (the old standard prints are removed), so the
+    designer and the print agree. The designer draws each block with what it prints for the
+    latest real document (`print_layout.describe`, `/contents/`), warns when a box is too
+    small, and marks where the items table ends. A box too small grows instead of its
+    contents being left off (the invoice's signature lines were cut). "table_height":
+    "fixed" (the standards) keeps the blocks below the table in place; "fit" moves them up.
+- [x] **TD-11 Fonts, bold, colours, logo choice and ticks for single details** (owner, 25 Dec
+  2026). The tax invoice's required details can't be made too small or faint, or unticked.
+- [x] **TD-12 Lines, boxes and pictures, with step-by-step undo and redo, a grid and zoom**
+  (owner, 25 Dec 2026). Nothing may cover the tax invoice's required boxes.
 
 - [x] **Detail arrows** (owner, 25 Dec 2026: "include a way to find more details … when it is
   clicked it gives more related details", like the link arrows in SAP Business One)

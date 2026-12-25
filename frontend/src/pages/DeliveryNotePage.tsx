@@ -27,6 +27,7 @@ import { factoryToday } from "../lib/time";
 import { cancelledNote } from "../lib/cancelled";
 import { useSure } from "../components/ConfirmDialog";
 import FileInput from "../components/FileInput";
+import { PrintLink } from "../components/PrintLink";
 import RelationshipMapLink from "../components/RelationshipMapLink";
 import { WithArrow } from "../components/DetailArrow";
 
@@ -428,9 +429,9 @@ function Actions({ note }: { note: DNDetail }) {
       {/* Retest Round 2: a cancelled note is not given to the customer to sign. */}
       {note.status !== "cancelled" && (
         <p>
-          <a className="button-link secondary" href={deliveryPdfUrl(note.id)} target="_blank" rel="noreferrer">
+          <PrintLink document="delivery_note" href={deliveryPdfUrl(note.id)}>
             {note.status === "draft" ? t("dn.printDraft") : t("dn.print")}
-          </a>
+          </PrintLink>
         </p>
       )}
       {(note.can_edit || note.can_issue) && (

@@ -102,7 +102,7 @@ def test_the_invoice_prints_from_the_saved_layout(admin, accountant, stores, ord
     for gone in ("Prepared By", "Checked By", "DRAFT", "Exchange rate"):
         assert gone.encode() not in text, gone
     # The delivery note keeps its own (standard) print.
-    assert print_templates.layout_for("delivery_note") is None
+    assert print_templates.current("delivery_note") is None
 
 
 def test_a_draft_printed_from_a_layout_says_it_is_not_a_tax_invoice(

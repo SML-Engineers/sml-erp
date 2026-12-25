@@ -48,6 +48,7 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { addDays, daysBetween, factoryToday, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import FileInput from "../components/FileInput";
+import { PrintLink } from "../components/PrintLink";
 import RelationshipMapLink from "../components/RelationshipMapLink";
 import { WithArrow } from "../components/DetailArrow";
 import IncotermMeaning from "../components/IncotermMeaning";
@@ -124,9 +125,9 @@ export default function QuotationPage() {
       )}
       {data && (
         <p>
-          <a className="button-link secondary" href={quotationPdfUrl(data.id)} target="_blank" rel="noreferrer">
+          <PrintLink document="quotation" href={quotationPdfUrl(data.id)}>
             {t("quotations.printPdf")}
-          </a>{" "}
+          </PrintLink>{" "}
           {!data.is_final && (
             <span className="muted">
               {/* T12 (testing, 21 Nov 2026): say the mark the PDF really carries. */}

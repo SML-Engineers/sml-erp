@@ -8,7 +8,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core import approvals
+from apps.core import approvals, print_templates
 from apps.core.permissions import AreaAccess
 
 from . import credit_note_printing, credit_notes, invoices
@@ -289,7 +289,9 @@ class CreditRejectView(_Decide):
 class CreditPdfView(_Credits):
     def get(self, request, pk):
         note = _get(request.user, pk)
-        response = HttpResponse(credit_note_printing.render(note), content_type="application/pdf")
+        with print_templates.choosing(request.query_params.get("template")):
+            pdf = credit_note_printing.render(note)
+        response = HttpResponse(pdf, content_type="application/pdf")
         name = note.number or f"draft-{note.pk}"
         disposition = "attachment" if request.query_params.get("download") else "inline"
         response["Content-Disposition"] = f'{disposition}; filename="Credit-note-{name}.pdf"'

@@ -18,6 +18,7 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import { WithJournal } from "../components/JournalLink";
+import { PrintLink } from "../components/PrintLink";
 import RelationshipMapLink from "../components/RelationshipMapLink";
 import { WithArrow } from "../components/DetailArrow";
 
@@ -69,9 +70,9 @@ export default function SupplierReturnPage() {
           </p>
           <p>{t("rtn.reasonGiven", { reason: data.reason })}</p>
           <p>
-            <a className="button-link secondary" href={`/api/v1/supplier-returns/${data.id}/pdf/`} target="_blank" rel="noreferrer">
+            <PrintLink document="supplier_return" href={`/api/v1/supplier-returns/${data.id}/pdf/`}>
               {t("rtn.print")}
-            </a>
+            </PrintLink>
           </p>
           <div className="table-wrap">
             <table aria-label={t("rtn.lines")}>

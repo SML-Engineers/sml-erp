@@ -34,7 +34,8 @@ STANDARD = {
         {"key": "words", "x": 0, "y": 165, "w": 182, "h": 12, "size": 9, "align": "left"},
         {"key": "payment", "x": 0, "y": 180, "w": 182, "h": 36, "size": 9, "align": "left"},
         {"key": "signatures", "x": 0, "y": 220, "w": 182, "h": 30, "size": 9, "align": "left"},
-    ]
+    ],
+    "table_height": "fixed",
 }
 
 

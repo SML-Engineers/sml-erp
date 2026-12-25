@@ -182,3 +182,47 @@ class MovementListView(_Stock):
                 for m in rows
             ]
         )
+
+
+class InventoryStatusView(_Stock):
+    """Inventory status (owner, 25 Dec 2026): on hand, on order and available per item, with
+    the last supplier; ?by=supplier groups by that supplier; ?export=xlsx|pdf."""
+
+    def get(self, request):
+        from .status_report import inventory_status, supplier_totals
+
+        sees = _sees_values(request.user)
+        by_supplier = request.query_params.get("by") == "supplier"
+        rows = inventory_status(request.user, sees_values=sees, by_supplier=by_supplier)
+        fmt = (request.query_params.get("export") or "").lower()
+        if fmt in exports.FORMATS:
+            columns = [
+                *([exports.Column("supplier", "Last supplier", width=1.6)] if by_supplier else []),
+                exports.Column("code", "Code", width=0.8),
+                exports.Column("name", "Item", width=2),
+                exports.Column("unit", "Unit", width=0.5),
+                exports.Column("on_hand", "On hand", "number", width=0.8),
+                exports.Column("on_order", "On order", "number", width=0.8),
+                exports.Column("available", "On hand + on order", "number", width=0.9),
+                *([] if by_supplier else [exports.Column("supplier", "Last supplier", width=1.6)]),
+                exports.Column("last_price", "Last price", width=1),
+                *([exports.Column("value", "Value (LKR)", "money")] if sees else []),
+            ]
+            return exports.response(
+                fmt,
+                title="Inventory status" + (" by supplier" if by_supplier else ""),
+                subtitle=f"At {timezone.localdate():%d/%m/%Y}; on order = still to come on "
+                "approved purchase orders",
+                columns=columns,
+                rows=rows,
+                filename="inventory-status",
+                user=request.user,
+                totals=sees,
+            )
+        return Response(
+            {
+                "rows": rows,
+                "sees_values": sees,
+                "suppliers": supplier_totals(rows) if by_supplier else [],
+            }
+        )

@@ -9,6 +9,12 @@ from . import views as v
 
 urlpatterns = [
     path("payables/aging/", pv.AgingView.as_view(), name="payables-aging"),
+    path("payables/open-bills/", pv.OpenBillsView.as_view(), name="payables-open-bills"),
+    path(
+        "payables/bills-and-payments/",
+        pv.BillsAndPaymentsView.as_view(),
+        name="payables-bills-and-payments",
+    ),
     path("supplier-statements/", pv.StatementListView.as_view(), name="supplier-statements"),
     path(
         "supplier-statements/import/",

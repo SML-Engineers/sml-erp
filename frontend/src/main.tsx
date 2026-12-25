@@ -10,8 +10,10 @@ import { savedToastMutationCache } from "./lib/savedToast";
 
 import App from "./App";
 import "./i18n";
+import { startTheme } from "./lib/theme";
 import "./styles.css";
 
+startTheme();
 stopStrayFileDrops();
 
 const queryClient = new QueryClient({ mutationCache: savedToastMutationCache() });

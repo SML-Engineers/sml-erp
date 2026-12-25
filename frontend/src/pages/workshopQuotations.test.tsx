@@ -61,8 +61,8 @@ const done: DrawingAnalysis = {
     warnings: [],
   },
   requested_by: "Sales",
-  requested_at: "2026-12-24T09:30:00",
-  finished_at: "2026-12-24T09:31:00",
+  requested_at: "2026-12-24T17:43:00Z",
+  finished_at: "2026-12-24T17:44:00Z",
   model: "claude-opus-5-6",
   input_tokens: 1200,
   output_tokens: 800,
@@ -83,6 +83,8 @@ test("Claude's proposal from the drawing goes into the form, to be checked and s
 
   expect(await within(panel).findByText("Turn from bar, then mill two flats.")).toBeInTheDocument();
   expect(within(panel).getByText(/Not read: UL-1.dwg/)).toBeInTheDocument();
+  // Sri Lanka time, not UTC.
+  expect(within(panel).getByText(/Asked by Sales, 2026-12-24 23:13/)).toBeInTheDocument();
   expect(within(panel).getByText("Is heat treatment needed?")).toBeInTheDocument();
   expect(within(panel).getByText(/C-LAT-01: Face and turn – setup 1.5 h, 14 min per piece/)).toBeInTheDocument();
   const [, asked] = calls.mock.calls.find(([url, init]) => url === "/api/v1/quotations/12/costing/1/drawing-analysis/" && init?.method === "POST")!;
@@ -139,7 +141,9 @@ test("the material list is loaded from Excel and labour is typed, then saved wit
     "/api/v1/quotations/costing/material-template/",
   );
   const file = new File(["xlsx"], "job-45.xlsx");
-  fireEvent.change(within(items).getByLabelText("Load from Excel"), { target: { files: [file] } });
+  const chooser = within(items).getByLabelText("Load from Excel");
+  expect(chooser).toBeVisible();
+  fireEvent.change(chooser, { target: { files: [file] } });
   expect(await within(items).findByText(/2 items loaded from job-45.xlsx/)).toBeInTheDocument();
   expect(within(items).getByLabelText("Unit cost of item 2")).toHaveValue("5000.00");
 

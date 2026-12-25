@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 
@@ -29,6 +29,7 @@ import {
   type ToolingMode,
 } from "../api/quotations";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
+import { formatDateTime } from "../lib/time";
 import { codeAndName } from "../lib/words";
 
 /** The sizes asked for each form of stock; other forms are weighed. */
@@ -754,12 +755,12 @@ function MaterialItems(props: {
       <h3 className="wide">{t("quoteCosting.materialItems")}</h3>
       <div className="wide" role="group" aria-label={t("quoteCosting.materialItemsOf", { n })}>
         <p className="muted">{t("quoteCosting.materialItemsHelp")}</p>
-        <p>
-          <label className="button secondary small">
+        <div className="inline-form">
+          <label>
             {t("quoteCosting.loadExcel")}
             <input
               type="file"
-              hidden
+              disabled={load.isPending}
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -767,11 +768,11 @@ function MaterialItems(props: {
                 e.target.value = "";
               }}
             />
-          </label>{" "}
+          </label>
           <a href={materialTemplateUrl()} download>
             {t("quoteCosting.template")}
           </a>
-        </p>
+        </div>
         <p className="muted">{t("quoteCosting.loadExcelHelp")}</p>
         {loaded && <p role="status">{loaded}</p>}
         <ErrorLine error={load.error} />
@@ -868,7 +869,7 @@ function DrawingPanel({ page, line, onUse }: { page: CostingPage; line: CostingL
           {analysis && (
             <div>
               <p className="muted">
-                {t("quoteCosting.drawing.by", { name: analysis.requested_by, when: analysis.requested_at.slice(0, 16).replace("T", " ") })}
+                {t("quoteCosting.drawing.by", { name: analysis.requested_by, when: formatDateTime(analysis.requested_at) })}
                 {analysis.files.length > 0 && ` · ${t("quoteCosting.drawing.read", { files: analysis.files.join(", ") })}`}
               </p>
               {analysis.skipped.map((s) => (
@@ -912,7 +913,7 @@ function DrawingPanel({ page, line, onUse }: { page: CostingPage; line: CostingL
 
 function Proposal({ result }: { result: DrawingProposal }) {
   const { t } = useTranslation();
-  const list = (title: string, entries: string[], className?: string) =>
+  const list = (title: string, entries: ReactNode[], className?: string) =>
     entries.length > 0 && (
       <>
         <h4>{title}</h4>
@@ -938,14 +939,17 @@ function Proposal({ result }: { result: DrawingProposal }) {
       )}
       {list(
         t("quoteCosting.drawing.operations"),
-        result.operations.map((op) =>
-          t("quoteCosting.drawing.opLine", {
-            machine: op.machine.code,
-            description: op.description,
-            setup: formatQuantity(op.setup_hours),
-            minutes: formatQuantity(op.minutes),
-          }),
-        ),
+        result.operations.map((op) => (
+          <>
+            {t("quoteCosting.drawing.opLine", {
+              machine: op.machine.code,
+              description: op.description,
+              setup: formatQuantity(op.setup_hours),
+              minutes: formatQuantity(op.minutes),
+            })}
+            {op.reason && <span className="muted"> ({op.reason})</span>}
+          </>
+        )),
       )}
       {result.operations.length > 0 && <p className="muted">{t("quoteCosting.drawing.setupTotal", { hours: result.setup_hours })}</p>}
       {list(

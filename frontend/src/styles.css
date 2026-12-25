@@ -6,6 +6,14 @@
   --color-primary: #2e2a6b;
   --color-accent: #f4606c;
   --color-border: #e6e8ec;
+  /* Chart series (company snapshot): validated categorical slots, in this fixed order. */
+  --color-chart-1: #257de0;
+  --color-chart-2: #f47230;
+  --color-chart-3: #00b894;
+  --color-chart-4: #f2a600;
+  --color-chart-5: #ee7fac;
+  --color-chart-6: #6a4ce2;
+  --color-chart-other: #a3aab5;
   --sidebar-width: 240px;
   --topbar-height: 60px;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -1900,4 +1908,331 @@ input.key-input {
   font-weight: 600;
   border-radius: 8px;
   box-shadow: 0 4px 12px rgb(16 24 40 / 20%);
+}
+
+/* --- Company snapshot (owner, 25 Dec 2026) --- */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.snap-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.snap-bar .tabs {
+  margin: 8px 0 16px;
+}
+
+.snap-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.snap-panel {
+  margin: 0;
+  min-width: 0;
+}
+
+.snap-panel.wide {
+  grid-column: 1 / -1;
+}
+
+.snap-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.snap-panel-head h2 {
+  font-size: 1rem;
+  margin: 0 0 8px;
+}
+
+.tabs.small {
+  margin: 0;
+  border: 0;
+}
+
+.tabs.small .tab {
+  padding: 4px 10px;
+  font-size: 0.875rem;
+}
+
+.snap-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.snap-table th,
+.snap-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  font-weight: normal;
+}
+
+.snap-table thead th {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+}
+
+.snap-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.snap-customer-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.snap-picker input {
+  display: block;
+  width: min(100%, 420px);
+  margin-top: 4px;
+}
+
+.snap-picks,
+.snap-list {
+  list-style: none;
+  padding: 0;
+}
+
+.snap-picks li,
+.snap-list li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.chart {
+  margin: 0;
+}
+
+.chart-plot {
+  position: relative;
+}
+
+.chart-plot svg {
+  display: block;
+  overflow: visible;
+}
+
+.chart-grid {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.chart-zero {
+  stroke: var(--color-muted);
+  stroke-width: 1;
+}
+
+.chart-axis {
+  fill: var(--color-muted);
+  font-size: 11px;
+}
+
+.chart-hit {
+  fill: transparent;
+}
+
+.chart-group:focus {
+  outline: none;
+}
+
+.chart-group.active .chart-hit,
+.chart-group:focus-visible .chart-hit {
+  fill: var(--color-border);
+  opacity: 0.5;
+}
+
+.chart-tip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.chart-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: baseline;
+}
+
+.chart-table summary {
+  cursor: pointer;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  margin-top: 6px;
+}
+
+.chart-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.chart-table th,
+.chart-table td {
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  font-weight: normal;
+}
+
+.chart-table .num {
+  text-align: right;
+}
+
+.bar-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.bar-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 0;
+}
+
+.bar-list-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bar-list-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-list-track {
+  display: block;
+  height: 8px;
+  background: var(--color-bg);
+  border-radius: 4px;
+}
+
+.bar-list-track.thin {
+  height: 4px;
+}
+
+.bar-list-bar {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.donut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.donut-ring {
+  width: 160px;
+  height: 160px;
+  flex: none;
+}
+
+.donut-total {
+  fill: var(--color-text);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.donut-parts {
+  flex: 1;
+  min-width: 220px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.donut-parts li {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.donut-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.split-bar-track {
+  display: flex;
+  gap: 2px;
+  height: 18px;
+  margin-bottom: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+
+.split-bar-track span {
+  display: block;
+  height: 100%;
+}
+
+@media (max-width: 900px) {
+  .snap-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .snap-bar [role="tablist"] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
 }

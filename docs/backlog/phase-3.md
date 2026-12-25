@@ -1018,3 +1018,13 @@ boxes; preview, reset and history; the Admin and the Director edit. About 15 PRs
     return note, payment voucher; #251–#320). The payslip keeps its fixed layout: it is A5,
     one file holds a page per employee, and an emailed payslip is locked with the NIC
     number, so the designer's A4 engine would need changing for a document only staff see.
+
+- [x] **Company snapshot** (owner, 25 Dec 2026: "a Company Snapshot like QuickBooks, but a
+  better one", "more tabs for other modules, not only financial accounting")
+  - Done: `/snapshot`, one tab per part of the business, each checking its own rights and
+    the user's divisions on the server (`apps/accounting/snapshot.py`): Money (income and
+    costs by month; each year against the same months of earlier years, not a part year
+    beside full years; costs by group; balances to watch), Customers, One customer,
+    Suppliers, Sales, Purchasing and stock, Production, People. Every figure opens the
+    report or document behind it; every chart has its figures one click away; division
+    switch; phone layout; English and Sinhala.

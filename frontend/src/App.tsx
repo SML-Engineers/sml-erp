@@ -37,6 +37,7 @@ import CreditNotesPage from "./pages/CreditNotesPage";
 import DeliveryNotePage from "./pages/DeliveryNotePage";
 import DeliveryNotesPage from "./pages/DeliveryNotesPage";
 import FinancialReportsPage from "./pages/FinancialReportsPage";
+import SnapshotPage from "./pages/SnapshotPage";
 import GoodsReceiptPage from "./pages/GoodsReceiptPage";
 import GoodsReceiptsPage from "./pages/GoodsReceiptsPage";
 import InspectionPage from "./pages/InspectionPage";
@@ -267,6 +268,7 @@ export default function App() {
         <Route path="journals/recurring" element={<WithMe page={(me) => <RecurringJournalsPage me={me} />} />} />
         <Route path="journals/recurring/:id" element={<RecurringJournalPage />} />
         <Route path="reports/financial" element={<FinancialReportsPage />} />
+        <Route path="snapshot" element={<SnapshotPage />} />
         <Route path="opening-stock" element={<WithMe page={(me) => <OpeningStocksPage me={me} />} />} />
         <Route path="opening-stock/:id" element={<OpeningStockPage />} />
         <Route path="taxes" element={<WithMe page={(me) => <TaxesPage me={me} />} />} />

@@ -11,6 +11,7 @@ from . import recurring_views as rj
 from . import report_builder_views as rbv
 from . import report_views as reports_api
 from . import revaluation_views as rev
+from . import snapshot_views as snap
 from . import tax_report_views as tr
 from . import tax_views as t
 from . import views as v
@@ -155,6 +156,9 @@ urlpatterns = [
     ),
     path("reports/profit-and-loss/", j.ProfitAndLossView.as_view(), name="profit-and-loss"),
     path("reports/cash-flow/", reports_api.CashFlowView.as_view(), name="cash-flow"),
+    path("snapshot/", snap.SnapshotView.as_view(), name="snapshot"),
+    path("snapshot-customers/", snap.SnapshotCustomersView.as_view(), name="snapshot-customers"),
+    path("snapshot/<str:tab>/", snap.SnapshotTabView.as_view(), name="snapshot-tab"),
     path(
         "reports/dashboard/",
         reports_api.FinancialDashboardView.as_view(),

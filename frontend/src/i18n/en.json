@@ -354,7 +354,15 @@
     "sales": "Sales",
     "purchasing": "Purchasing and stores",
     "people": "People and payroll",
-    "production": "Production"
+    "production": "Production",
+    "reports": "Reports",
+    "rg": {
+      "financials": "Financials",
+      "salesPurchasing": "Sales and purchasing",
+      "inventory": "Inventory",
+      "production": "Production",
+      "hr": "Human resources"
+    }
   },
   "layout": {
     "menu": "Menu",

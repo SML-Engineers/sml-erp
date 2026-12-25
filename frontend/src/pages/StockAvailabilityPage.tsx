@@ -13,6 +13,7 @@ import {
 } from "../api/stockAvailability";
 import DataTable from "../components/DataTable";
 import { formatQuantity } from "../lib/decimal";
+import Downloadable from "../components/Downloadable";
 
 /** A quantity, shown as short (accent colour) when it is below zero. */
 function Qty({ value, unit }: { value: string; unit?: string }) {
@@ -71,10 +72,12 @@ export default function StockAvailabilityPage() {
           />
           {t("atp.partsOnly")}
         </label>
-        <span className="export-links">
-          <a href={`/api/v1/stock-availability/?export=xlsx${exportQuery ? `&${exportQuery}` : ""}`}>Excel</a> ·{" "}
-          <a href={`/api/v1/stock-availability/?export=pdf${exportQuery ? `&${exportQuery}` : ""}`}>PDF</a>
-        </span>
+        <Downloadable>
+          <span className="export-links">
+            <a href={`/api/v1/stock-availability/?export=xlsx${exportQuery ? `&${exportQuery}` : ""}`}>Excel</a> ·{" "}
+            <a href={`/api/v1/stock-availability/?export=pdf${exportQuery ? `&${exportQuery}` : ""}`}>PDF</a>
+          </span>
+        </Downloadable>
       </div>
       {item && division && <ItemDetail item={item} division={division} onClose={() => set({ item: "", division: "" })} />}
       {rows.error ? (

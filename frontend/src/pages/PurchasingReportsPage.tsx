@@ -6,6 +6,7 @@ import { getReport, prKey, reportExportUrl, type ReportName, type Row } from "..
 import DataTable, { type Column } from "../components/DataTable";
 import { formatDecimal } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
+import Downloadable from "../components/Downloadable";
 
 const TABS: { id: string; report: ReportName; filters?: Record<string, string>; period?: boolean }[] = [
   { id: "open", report: "open-orders" },
@@ -172,9 +173,11 @@ export default function PurchasingReportsPage() {
             </label>
           </>
         )}
-        <span className="export-links">
-          <a href={reportExportUrl(tab.report, filters, "xlsx")}>Excel</a> · <a href={reportExportUrl(tab.report, filters, "pdf")}>PDF</a>
-        </span>
+        <Downloadable>
+          <span className="export-links">
+            <a href={reportExportUrl(tab.report, filters, "xlsx")}>Excel</a> · <a href={reportExportUrl(tab.report, filters, "pdf")}>PDF</a>
+          </span>
+        </Downloadable>
       </div>
       {!Array.isArray(data.data) && data.data && (
         <p>{t("pr.ledgerBalance", { amount: formatDecimal(data.data.ledger_balance) })}</p>

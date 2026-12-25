@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { ApiError } from "../api/client";
 import { getWipReport, wipReportKey } from "../api/wipReport";
 import { compareDecimal, formatDecimal, formatQuantity } from "../lib/decimal";
+import ExportLinks from "../components/ExportLinks";
 
 function lastMonth(): string {
   const now = new Date();
@@ -29,6 +30,7 @@ export default function WipReportPage() {
           {t("tax.month")}
           <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
         </label>
+        <ExportLinks path="/wip-report/" params={{ month }} label={t("wip.title")} />
       </div>
       {report.error && (
         <p className="form-error" role="alert">

@@ -15,7 +15,7 @@ from apps.production import orders
 from apps.purchasing import requests as purchase_requests
 from apps.sales import orders as sales_orders
 
-from .test_access import as_user, person
+from .test_access import as_user, may_download, person
 from .test_production_orders import (  # noqa: F401
     cap,
     for_stock,
@@ -178,7 +178,7 @@ def test_the_page_for_sales_stores_and_planners_in_their_divisions(
     assert [e["balance"] for e in detail["events"]] == ["2000", "-4000", "2000", "-2000", "-1000"]
     assert detail["events"][1]["document"] == promised.number
     assert detail["promise"] == {"quantity": "500", "possible": False, "date": None}
-    assert as_user(executive).get(URL, {"export": "xlsx"}).status_code == 200
+    assert as_user(may_download(executive)).get(URL, {"export": "xlsx"}).status_code == 200
 
     # A planner of the Workshop only does not see the moulding plant's stock.
     workshop = person("ws-planner@sml.lk", "production_planner", divisions=["WS"])

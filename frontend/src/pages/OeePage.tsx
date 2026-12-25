@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/client";
 import { getOee, oeeKey, type OeeFigures, type OeeMachine } from "../api/oee";
 import { formatQuantity } from "../lib/decimal";
+import ExportLinks from "../components/ExportLinks";
 
 function iso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -169,6 +170,7 @@ export default function OeePage() {
             ))}
           </select>
         </label>
+        <ExportLinks path="/oee/" params={{ start, end, section }} label={t("oee.title")} />
       </div>
       {found.error && (
         <p className="form-error" role="alert">

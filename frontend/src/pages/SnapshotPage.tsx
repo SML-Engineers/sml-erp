@@ -21,6 +21,7 @@ import {
 import { glancePath } from "../api/customerGlance";
 import { BarList, ColumnChart, Donut, SplitBar, type Column } from "../components/charts/SnapshotCharts";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
+import ExportLinks from "../components/ExportLinks";
 
 /**
  * The company snapshot (owner, 25 Dec 2026): like the QuickBooks Company Snapshot, but a tab
@@ -142,6 +143,17 @@ export default function SnapshotPage() {
           </div>
         )}
       </div>
+      {(tab !== "customer" || search.get("customer")) && (
+        <ExportLinks
+          path={`/snapshot/${tab}/`}
+          params={
+            tab === "customer"
+              ? { customer: search.get("customer") ?? "" }
+              : { division, ...(tab === "money" ? { year: search.get("year") ?? "" } : {}) }
+          }
+          label={t(`snap.tabs.${tab}`)}
+        />
+      )}
       <div role="tabpanel" aria-label={t(`snap.tabs.${tab}`)}>
         {tab === "money" && <MoneyView division={division} year={search.get("year") ?? ""} onYear={(year) => set({ year })} />}
         {tab === "customers" && <CustomersView division={division} />}

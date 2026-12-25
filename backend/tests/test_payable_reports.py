@@ -8,7 +8,7 @@ import pytest
 
 from apps.purchasing import payable_reports
 
-from .test_access import as_user, person
+from .test_access import as_user, may_download, person
 from .test_payables import (  # noqa: F401
     TODAY,
     accountant,
@@ -61,7 +61,7 @@ def test_contact_lists(voucher, accountant):
     assert "Lanka Steel (Pvt) Ltd" in [r["name"] for r in got.data["rows"]]
     assert "account_number" not in got.data["rows"][0]
     assert api.get("/api/v1/payees/contacts/", {"export": "pdf"}).status_code == 200
-    sales = as_user(person("sales@sml.lk", "sales_executive", all_divisions=True))
+    sales = as_user(may_download(person("sales@sml.lk", "sales_executive", all_divisions=True)))
     assert sales.get("/api/v1/customers/contacts/", {"export": "xlsx"}).status_code == 200
     hr = as_user(person("hr@sml.lk", "hr_payroll_officer", all_divisions=True))
     assert hr.get("/api/v1/payees/contacts/").status_code == 403

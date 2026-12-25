@@ -16,7 +16,7 @@ from apps.masters import banking
 from apps.payroll import leave, payroll
 from apps.production import capacity, orders
 
-from .test_access import as_user, person
+from .test_access import as_user, may_download, person
 from .test_attendance import upload
 from .test_fixed_assets import (
     M1,
@@ -52,7 +52,7 @@ def test_stock_on_a_past_date(planner, cap, storeman):
         value=D("0"),
         created_by=storeman,
     )
-    api = as_user(storeman)
+    api = as_user(may_download(storeman))
 
     def on_hand(**params):
         rows = api.get("/api/v1/stock/", params).json()["rows"]
@@ -74,7 +74,7 @@ def test_stock_against_what_released_orders_still_need(planner, cap, storeman):
     first = orders.release(planner, for_stock(planner))  # 47.25 kg PP, 10 bags
     second = orders.release(planner, for_stock(planner))
     for_stock(planner)  # a draft needs nothing yet
-    api = as_user(planner)
+    api = as_user(may_download(planner))
     rows = {r["code"]: r for r in api.get("/api/v1/stock-requirements/").json()}
     pp = rows["PP-H"]
     assert (D(pp["on_hand"]), D(pp["needed"]), D(pp["balance"])) == (
@@ -100,7 +100,7 @@ def test_capacity_load_per_machine_and_day(planner, cap, presses, day_roster):
     tomorrow = TODAY + timedelta(days=1)
     entry(planner, released, machine="IMM-250", minutes="240", day=tomorrow)
     entry(planner, released, machine="IMM-90", shift="N", minutes="100", day=tomorrow)
-    api = as_user(planner)
+    api = as_user(may_download(planner))
     got = api.get("/api/v1/production-plan/capacity/", {"start": str(TODAY), "days": "3"})
     assert got.status_code == 200, got.json()
     rows = {r["machine"]: r for r in got.json()["rows"]}
@@ -197,7 +197,7 @@ def test_pay_items_by_month(hr, director, kamal):
     run = payroll.prepare(hr, "WS", "2026-10")
     payroll.submit(hr, run)
     params = {"from": "2026-01", "to": "2026-12"}
-    api = as_user(hr)
+    api = as_user(may_download(hr))
     assert api.get("/api/v1/payroll-reports/pay-items/", params).json()["rows"] == []
     payroll.approve(director, run, "OK")
     got = api.get("/api/v1/payroll-reports/pay-items/", params).json()
@@ -221,7 +221,7 @@ def test_leave_balances_for_everyone(hr):
     staff(hr, "2023-06-01", 2)
     leave.grant_year(hr, 2025)
     leave.record(hr, first, t("ANNUAL"), "2025-03-03", "2025-03-08")  # 6 days
-    api = as_user(hr)
+    api = as_user(may_download(hr))
     got = api.get("/api/v1/payroll-reports/leave-balances/", {"year": "2025"}).json()
     assert [k["code"] for k in got["kinds"]] == ["ANNUAL", "CASUAL"]
     rows = {r["number"]: r["leave"] for r in got["rows"]}

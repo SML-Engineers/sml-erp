@@ -3,14 +3,14 @@
 
 import pytest
 
-from .test_access import as_user, person
+from .test_access import as_user, may_download, person
 from .test_overtime import OCT, director, hr, kamal, october  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 
 
 def test_time_summary_by_pay_type(hr, october):
-    api = as_user(hr)
+    api = as_user(may_download(hr))
     params = {"division": october.division.code, "month": f"{OCT:%Y-%m}"}
     got = api.get("/api/v1/payroll-reports/time-summary/", params)
     assert got.status_code == 200, got.data
@@ -28,7 +28,7 @@ def test_time_summary_by_pay_type(hr, october):
 
 
 def test_the_employee_list_leaves_out_personal_data(hr, kamal):
-    api = as_user(hr)
+    api = as_user(may_download(hr))
     got = api.get("/api/v1/employees/list/")
     assert got.status_code == 200
     (row,) = got.data["rows"]

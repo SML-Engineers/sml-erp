@@ -18,6 +18,7 @@ import {
   type ReportKind,
 } from "../api/productionReports";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
+import ExportLinks from "../components/ExportLinks";
 
 const KINDS: ReportKind[] = ["daily", "rejects", "downtime", "jobs", "material", "moulds"];
 const pct = (value: string | null | undefined) => (value === null || value === undefined ? "–" : `${value}%`);
@@ -105,6 +106,7 @@ function Rejects({ params }: { params: Record<string, string> }) {
   const d = q.data;
   return (
     <>
+      <ExportLinks path="/production-reports/rejects/" params={{ ...params, by }} label={t("prodReports.kinds.rejects")} />
       <label>
         {t("prodReports.groupBy")}
         <select value={by} onChange={(e) => setBy(e.target.value as RejectsBy)}>
@@ -450,6 +452,13 @@ export default function ProductionReportsPage() {
       )}
       <section className="panel" role="tabpanel" aria-label={t(`prodReports.kinds.${kind}`)}>
         <p className="muted">{t(`prodReports.help.${kind}`)}</p>
+        {kind !== "rejects" && (
+          <ExportLinks
+            path={`/production-reports/${kind}/`}
+            params={kind === "jobs" ? { start, end } : kind === "moulds" ? {} : params}
+            label={t(`prodReports.kinds.${kind}`)}
+          />
+        )}
         {kind === "daily" && <Daily params={params} />}
         {kind === "rejects" && <Rejects params={params} />}
         {kind === "downtime" && <Downtime params={params} />}

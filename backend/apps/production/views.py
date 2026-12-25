@@ -11,7 +11,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core import approvals
+from apps.core import approvals, exports
 from apps.core.access import division_scope
 from apps.core.models import Division
 from apps.core.permissions import AreaAccess
@@ -538,9 +538,21 @@ class OrderProfitView(APIView):
         q = request.query_params
         filters = {k: q.get(k, "") for k in ("state", "division", "customer", "section", "due_by")}
         try:
-            return Response(profit.dashboard(request.user, filters))
+            body = profit.dashboard(request.user, filters)
         except profit.ProfitError as error:
             return _error(error)
+        fmt = exports.wanted(request)
+        if fmt:
+            return exports.table(
+                fmt,
+                request,
+                title="Order profitability",
+                subtitle=f"{body['state'].capitalize()} orders",
+                spec=PROFIT_SPEC,
+                rows=body["orders"],
+                filename="order-profitability",
+            )
+        return Response(body)
 
 
 class MouldingProfitView(APIView):
@@ -569,6 +581,17 @@ class MouldingProfitView(APIView):
             rows = profit.moulding_view(request.user, start, end)
         except profit.ProfitError as error:
             return _error(error)
+        fmt = exports.wanted(request)
+        if fmt:
+            return exports.table(
+                fmt,
+                request,
+                title="Moulding profitability",
+                subtitle=f"{start:%d/%m/%Y} to {end:%d/%m/%Y}",
+                spec=MOULDING_SPEC,
+                rows=[r | {"orders": ", ".join(r["orders"])} for r in rows],
+                filename="moulding-profitability",
+            )
         return Response({"start": start, "end": end, "rows": rows})
 
 
@@ -601,6 +624,29 @@ class ClosedProfitView(APIView):
                 return Response({"detail": "Unknown report."}, status=404)
         except profit.ProfitError as error:
             return _error(error)
+        fmt = exports.wanted(request)
+        if fmt:
+            when = f"{start:%d/%m/%Y} to {end:%d/%m/%Y}"
+            if kind == "margins":
+                total = body["total"] | {"key": "Total", exports.STRONG: True}
+                return exports.table(
+                    fmt,
+                    request,
+                    title=f"Closed orders' margin by {body['by']}",
+                    subtitle=when,
+                    spec=MARGIN_SPEC,
+                    rows=[*body["rows"], total],
+                    filename="closed-margins",
+                )
+            return exports.table(
+                fmt,
+                request,
+                title="Estimate accuracy",
+                subtitle=f"{when}; {body['orders']} closed orders",
+                spec=ACCURACY_SPEC,
+                rows=body["rows"],
+                filename="estimate-accuracy",
+            )
         return Response({"start": start, "end": end, **body})
 
 
@@ -639,9 +685,25 @@ class OeeView(APIView):
         except ValueError:
             return Response({"detail": "Give the dates as YYYY-MM-DD."}, status=400)
         try:
-            return Response(oee.report(request.user, start, end, q.get("section", "")))
+            body = oee.report(request.user, start, end, q.get("section", ""))
         except oee.OeeError as error:
             return _error(error)
+        fmt = exports.wanted(request)
+        if fmt:
+            rows = [m | {"period": "Total"} for m in body["machines"]]
+            rows.append(body["total"] | {"machine": "All machines", exports.STRONG: True})
+            for m in body["machines"]:
+                rows += [d | {"machine": m["machine"], "period": d["day"]} for d in m["days"]]
+            return exports.table(
+                fmt,
+                request,
+                title="OEE",
+                subtitle=f"{start:%d/%m/%Y} to {end:%d/%m/%Y}; each machine's total, then its days",
+                spec=OEE_SPEC,
+                rows=rows,
+                filename="oee",
+            )
+        return Response(body)
 
 
 class ProductionReportView(APIView):
@@ -686,6 +748,23 @@ class ProductionReportView(APIView):
                 return Response({"detail": "Unknown report."}, status=404)
         except reports.ReportError as error:
             return _error(error)
+        fmt = exports.wanted(request)
+        if fmt and kind in REPORT_SPECS:
+            title, spec = REPORT_SPECS[kind]
+            if kind == "downtime":
+                rows = [r | {"group": "Reason"} for r in body["reasons"]]
+                rows += [r | {"group": "Machine"} for r in body["machines"]]
+            else:
+                rows = body["rows"]
+            return exports.table(
+                fmt,
+                request,
+                title=title,
+                subtitle=f"{start:%d/%m/%Y} to {end:%d/%m/%Y}",
+                spec=spec,
+                rows=rows,
+                filename=f"production-{kind}",
+            )
         return Response({"start": start, "end": end, **body})
 
 
@@ -697,7 +776,32 @@ class WipReportView(APIView):
     access_area = "accounting"
 
     def get(self, request):
-        return Response(wip.report(request.query_params.get("month")))
+        body = wip.report(request.query_params.get("month"))
+        fmt = exports.wanted(request)
+        if fmt:
+            rows = []
+            for d in body["divisions"]:
+                rows += [j | {"division": d["division"]} for j in d["jobs"]]
+                rows.append(
+                    {
+                        "division": d["division"],
+                        "number": "Open jobs / ledger / difference",
+                        "wip": d["orders"],
+                        "ledger": d["ledger"],
+                        "difference": d["difference"],
+                        exports.STRONG: True,
+                    }
+                )
+            return exports.table(
+                fmt,
+                request,
+                title="Work in progress",
+                subtitle=f"Month end {body['month_end']}",
+                spec=WIP_SPEC,
+                rows=rows,
+                filename=f"wip-{body['month']}",
+            )
+        return Response(body)
 
 
 class OrderCostsRefreshView(APIView):
@@ -1284,3 +1388,157 @@ class StockRequirementsView(_Planning):
                 for r in rows
             ]
         )
+
+
+# Downloads for the reports that had none (owner, 25 Dec 2026): (key, title, kind).
+N, M, T = "number", "money", "text"
+PROFIT_SPEC = [
+    ("number", "Order", T),
+    ("status_label", "Status", T),
+    ("division", "Division", T),
+    ("customer", "Customer", T),
+    ("part", "Part", T),
+    ("due_date", "Due", T),
+    ("quantity", "Quantity", N),
+    ("good", "Good", N),
+    ("complete_pct", "Complete %", N),
+    ("value", "Order value", M),
+    ("estimate_cost", "Estimated cost", M),
+    ("cost", "Cost so far", M),
+    ("forecast_cost", "Forecast cost", M),
+    ("forecast_margin", "Forecast margin", M),
+    ("margin_pct", "Margin %", N),
+    ("reject_pct", "Reject %", N),
+    ("status", "RAG", T),
+]
+MOULDING_SPEC = [
+    ("machine", "Machine", T),
+    ("mould", "Mould", T),
+    ("orders", "Orders", T),
+    ("good", "Good", N),
+    ("rejected", "Rejected", N),
+    ("reject_pct", "Reject %", N),
+    ("standard_cycle_s", "Standard cycle (s)", N),
+    ("actual_cycle_s", "Actual cycle (s)", N),
+    ("material_per_piece", "Material per piece", N),
+    ("cost_per_1000", "Cost per 1,000", M),
+    ("margin_per_1000", "Margin per 1,000", M),
+]
+MARGIN_SPEC = [
+    ("key", "Code", T),
+    ("name", "Name", T),
+    ("orders", "Orders", N),
+    ("revenue", "Revenue", M),
+    ("cost", "Cost", M),
+    ("margin", "Margin", M),
+    ("margin_pct", "Margin %", N),
+]
+ACCURACY_SPEC = [
+    ("label", "Cost element", T),
+    ("estimate", "Estimate", M),
+    ("actual", "Actual", M),
+    ("variance", "Variance", M),
+    ("variance_pct", "Variance %", N),
+]
+OEE_SPEC = [
+    ("machine", "Machine", T),
+    ("period", "Period", T),
+    ("planned_h", "Planned h", N),
+    ("run_h", "Run h", N),
+    ("unplanned_stops_h", "Unplanned stops h", N),
+    ("good", "Good", N),
+    ("made", "Made", N),
+    ("availability", "Availability %", N),
+    ("performance", "Performance %", N),
+    ("quality", "Quality %", N),
+    ("oee", "OEE %", N),
+]
+REPORT_SPECS = {
+    "daily": (
+        "Daily production",
+        [
+            ("day", "Day", T),
+            ("section", "Section", T),
+            ("machine", "Machine", T),
+            ("shift", "Shift", T),
+            ("good", "Good", N),
+            ("rejected", "Rejected", N),
+            ("reject_pct", "Reject %", N),
+            ("run_h", "Run h", N),
+            ("stopped_h", "Stopped h", N),
+        ],
+    ),
+    "rejects": (
+        "Rejects",
+        [
+            ("key", "Code", T),
+            ("name", "Name", T),
+            ("rejected", "Rejected", N),
+            ("made", "Made", N),
+            ("reject_pct", "Reject %", N),
+            ("share_pct", "Share %", N),
+        ],
+    ),
+    "downtime": (
+        "Downtime",
+        [
+            ("group", "By", T),
+            ("key", "Code", T),
+            ("name", "Name", T),
+            ("stops", "Stops", N),
+            ("hours", "Hours", N),
+            ("share_pct", "Share %", N),
+            ("cumulative_pct", "Cumulative %", N),
+        ],
+    ),
+    "jobs": (
+        "Jobs",
+        [
+            ("number", "Job", T),
+            ("part", "Part", T),
+            ("description", "Description", T),
+            ("status", "Status", T),
+            ("quantity", "Quantity", N),
+            ("due_date", "Due", T),
+            ("completed_on", "Completed", T),
+            ("days_late", "Days late", N),
+            ("estimated_h", "Estimated h", N),
+            ("actual_h", "Actual h", N),
+            ("time_variance_pct", "Time variance %", N),
+            ("estimated_cost", "Estimated cost", M),
+            ("actual_cost", "Actual cost", M),
+        ],
+    ),
+    "material": (
+        "Material used",
+        [
+            ("item", "Item", T),
+            ("name", "Name", T),
+            ("unit", "Unit", T),
+            ("issued", "Issued", N),
+            ("standard", "Standard", N),
+            ("difference", "Difference", N),
+            ("difference_pct", "Difference %", N),
+        ],
+    ),
+    "moulds": (
+        "Moulds due for maintenance",
+        [
+            ("mould", "Mould", T),
+            ("name", "Name", T),
+            ("state", "State", T),
+            ("shots_since", "Shots since", N),
+            ("interval", "Interval", N),
+            ("used_pct", "Used %", N),
+        ],
+    ),
+}
+WIP_SPEC = [
+    ("division", "Division", T),
+    ("number", "Job", T),
+    ("description", "Description", T),
+    ("status", "Status", T),
+    ("wip", "Work in progress", M),
+    ("ledger", "Ledger", M),
+    ("difference", "Difference", M),
+]

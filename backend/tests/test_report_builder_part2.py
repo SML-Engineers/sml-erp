@@ -229,7 +229,7 @@ def test_each_person_gets_the_report_as_their_access_shows_it(
     assert record.document_type == "report" and record.sent_by == accountant
     s = ReportSchedule.objects.get()
     assert s.last_sent_on == TODAY
-    assert "Clerk: not sent (You do not have access" in s.last_result
+    assert "Clerk: not sent (no right to download reports)" in s.last_result
     # Once a day only.
     assert schedules.send_due(TODAY) == 0 and len(mail.outbox) == 1
 

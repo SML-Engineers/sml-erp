@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { ApiError } from "../api/client";
 import { getSscl, getVat, getWht, taxExportUrl, taxReportsKey, type Category } from "../api/taxReports";
 import { formatDecimal } from "../lib/decimal";
+import Downloadable from "../components/Downloadable";
 
 const CATEGORIES: Category[] = ["standard", "zero", "exempt", "outside"];
 
@@ -27,14 +28,16 @@ function ErrorLine({ error }: { error: unknown }) {
 
 function Downloads({ report, year, month }: { report: "vat" | "vat/purchases" | "sscl" | "wht"; year: number; month: number }) {
   return (
-    <span className="row-actions">
-      <a className="button-link secondary small" href={taxExportUrl(report, year, month, "xlsx")}>
-        Excel
-      </a>
-      <a className="button-link secondary small" href={taxExportUrl(report, year, month, "pdf")}>
-        PDF
-      </a>
-    </span>
+    <Downloadable>
+      <span className="row-actions">
+        <a className="button-link secondary small" href={taxExportUrl(report, year, month, "xlsx")}>
+          Excel
+        </a>
+        <a className="button-link secondary small" href={taxExportUrl(report, year, month, "pdf")}>
+          PDF
+        </a>
+      </span>
+    </Downloadable>
   );
 }
 

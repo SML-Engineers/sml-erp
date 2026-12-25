@@ -11,7 +11,7 @@ from apps.core.models import Notification
 from apps.inventory import rejected
 from apps.purchasing import returns
 
-from .test_access import as_user, person
+from .test_access import as_user, may_download, person
 from .test_supplier_returns import (  # noqa: F401
     buyer,
     director,
@@ -92,7 +92,7 @@ def test_people_outside_the_division_or_purchasing_see_nothing(stores, qc, line)
 
 def test_the_list_downloads_as_excel(stores, qc, line):
     inspect(qc, line, accepted="80")
-    response = as_user(stores).get(URL + "?export=xlsx")
+    response = as_user(may_download(stores)).get(URL + "?export=xlsx")
     assert response.status_code == 200
     assert "spreadsheet" in response["Content-Type"]
 

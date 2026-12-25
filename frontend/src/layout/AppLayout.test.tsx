@@ -27,8 +27,13 @@ function renderLayout(user: CurrentUser) {
 const clerk: CurrentUser = {
   ...sampleUser,
   full_name: "Nimal Perera",
-  access: { areas: { dashboard: ["view"], vouchers: ["enter", "view"] }, actions: [], divisions: ["IM"] },
+  access: {
+    areas: { dashboard: ["view"], vouchers: ["enter", "view"] },
+    actions: ["report_report_builder", "report_vouchers", "report_payables"],
+    divisions: ["IM"],
+  },
 };
+const ALL_REPORTS = ["report_builder", "report_packs", "financial", "accountant", "tax", "wip", "receivables", "order_profits", "snapshot"].map((k) => `report_${k}`);
 
 const admin: CurrentUser = {
   ...sampleUser,
@@ -94,7 +99,7 @@ test("the Reports menu holds only the reports the user's role allows, under thei
   // Owner, 25 Dec 2026: one Reports menu grouped by area, as in SAP's.
   const reports = (access: CurrentUser["access"]) => visibleMenu(access).find((s) => s.label === "menu.reports")?.items ?? [];
   expect(reports(clerk.access).map((i) => i.label)).toEqual(["rb.title", "voucherReports.title", "apr.title"]);
-  const accountant = { areas: { financial_reports: ["view"], accounting: ["view"], dashboard: ["view"] }, actions: [], divisions: "all" } as CurrentUser["access"];
+  const accountant = { areas: { financial_reports: ["view"], accounting: ["view"], dashboard: ["view"] }, actions: ALL_REPORTS, divisions: "all" } as CurrentUser["access"];
   const items = reports(accountant);
   expect(items.find((i) => i.label === "fr.title")?.group).toBe("menu.rg.financials");
   expect(items.find((i) => i.label === "rr.title")?.group).toBe("menu.rg.salesPurchasing");
@@ -105,8 +110,19 @@ test("the Reports menu holds only the reports the user's role allows, under thei
   expect(all.filter((p) => p === "/stock")).toHaveLength(2);
 });
 
+test("each report needs its own right; with none there is no Reports menu", () => {
+  // Owner, 25 Dec 2026: the Admin decides which reports each person sees, or none.
+  const without = { ...clerk.access!, actions: ["report_vouchers"] };
+  const labels = visibleMenu(without).flatMap((s) => s.items.map((i) => i.label));
+  expect(labels).toContain("voucherReports.title");
+  expect(labels).not.toContain("apr.title");
+  expect(labels).not.toContain("rb.title");
+  const none = { ...clerk.access!, actions: [] };
+  expect(visibleMenu(none).map((s) => s.label)).toEqual(["menu.main", "menu.vouchers"]);
+});
+
 test("the Reports menu shows each area's heading once", () => {
-  renderLayout({ ...clerk, access: { areas: { dashboard: ["view"], financial_reports: ["view"], accounting: ["view"] }, actions: [], divisions: "all" } });
+  renderLayout({ ...clerk, access: { areas: { dashboard: ["view"], financial_reports: ["view"], accounting: ["view"] }, actions: ALL_REPORTS, divisions: "all" } });
   const menu = screen.getByRole("navigation", { name: "Main menu" });
   expect(within(menu).getByRole("heading", { name: "Reports" })).toBeInTheDocument();
   expect(within(menu).getAllByRole("heading", { name: "Financials" })).toHaveLength(1);

@@ -1,4 +1,4 @@
-import { can, type Access, type Level } from "../api/access";
+import { can, canDo, type Access, type Level } from "../api/access";
 
 export interface MenuItem {
   /** Translation key for the label. */
@@ -21,9 +21,12 @@ export interface MenuItem {
   employeesOnly?: boolean;
   /** A sub-heading within the section (the Reports menu's areas). */
   group?: string;
+  /** A report page: also needs its "See report" right (owner, 25 Dec 2026). */
+  report?: string;
 }
 
 function allowed(access: Access | undefined, item: MenuItem): boolean {
+  if (item.report && !canDo(access, `report_${item.report}`)) return false;
   if (item.area === null) return true;
   if (item.money && access?.kept_from_money) return false;
   if (item.anyLevel) return item.anyLevel.some((level) => can(access, item.area!, level));
@@ -50,7 +53,7 @@ export const MENU: MenuSection[] = [
     items: [
       { label: "menu.dashboard", path: "/", area: null },
       // Owner, 25 Dec 2026: the company snapshot, a tab per module; each tab checks its own rights.
-      { label: "menu.snapshot", path: "/snapshot", area: "dashboard" },
+      { label: "menu.snapshot", path: "/snapshot", report: "snapshot", area: "dashboard" },
       // Round 8 (owner, 22 Dec 2026): every document waiting for my approval on one page.
       { label: "menu.allWaiting", path: "/approvals", area: null },
       // Self-service (P2B-11): every signed-in employee sees their own pay and leave.
@@ -66,25 +69,25 @@ export const MENU: MenuSection[] = [
     label: "menu.reports",
     items: [
       // Each data source checks its own area and divisions (P2-26).
-      { label: "rb.title", path: "/report-builder", area: "dashboard" },
-      { label: "packs.title", path: "/report-packs", area: "financial_reports" },
-      { group: "menu.rg.financials", label: "fr.title", path: "/reports/financial", area: "financial_reports" },
-      { group: "menu.rg.financials", label: "acr.title", path: "/reports/accountant", area: "financial_reports" },
-      { group: "menu.rg.financials", label: "tax.title", path: "/tax-reports", area: "accounting", alsoArea: "financial_reports" },
-      { group: "menu.rg.financials", label: "wip.title", path: "/wip-report", area: "accounting" },
-      { group: "menu.rg.financials", label: "voucherReports.title", path: "/vouchers/reports", area: "vouchers" },
-      { group: "menu.rg.salesPurchasing", label: "salesReports.title", path: "/sales/reports", area: "sales" },
-      { group: "menu.rg.salesPurchasing", label: "rr.title", path: "/receivable-reports", area: "sales", alsoArea: "accounting" },
-      { group: "menu.rg.salesPurchasing", label: "pr.title", path: "/purchasing/reports", area: "purchasing" },
-      { group: "menu.rg.salesPurchasing", label: "apr.title", path: "/payable-reports", area: "vouchers", alsoArea: "accounting", money: true },
+      { label: "rb.title", path: "/report-builder", report: "report_builder", area: "dashboard" },
+      { label: "packs.title", path: "/report-packs", report: "report_packs", area: "financial_reports" },
+      { group: "menu.rg.financials", label: "fr.title", path: "/reports/financial", report: "financial", area: "financial_reports" },
+      { group: "menu.rg.financials", label: "acr.title", path: "/reports/accountant", report: "accountant", area: "financial_reports" },
+      { group: "menu.rg.financials", label: "tax.title", path: "/tax-reports", report: "tax", area: "accounting", alsoArea: "financial_reports" },
+      { group: "menu.rg.financials", label: "wip.title", path: "/wip-report", report: "wip", area: "accounting" },
+      { group: "menu.rg.financials", label: "voucherReports.title", path: "/vouchers/reports", report: "vouchers", area: "vouchers" },
+      { group: "menu.rg.salesPurchasing", label: "salesReports.title", path: "/sales/reports", report: "sales", area: "sales" },
+      { group: "menu.rg.salesPurchasing", label: "rr.title", path: "/receivable-reports", report: "receivables", area: "sales", alsoArea: "accounting" },
+      { group: "menu.rg.salesPurchasing", label: "pr.title", path: "/purchasing/reports", report: "purchasing", area: "purchasing" },
+      { group: "menu.rg.salesPurchasing", label: "apr.title", path: "/payable-reports", report: "payables", area: "vouchers", alsoArea: "accounting", money: true },
       // Stock on hand (at any past day) and inventory status; the page also stays under Stores.
       { group: "menu.rg.inventory", label: "stock.title", path: "/stock", area: "stores" },
-      { group: "menu.rg.production", label: "pdr.title", path: "/planning-reports", area: "production_planning" },
-      { group: "menu.rg.production", label: "prodReports.title", path: "/production-reports", area: "production_approvals" },
-      { group: "menu.rg.production", label: "oee.title", path: "/oee", area: "production_approvals" },
-      { group: "menu.rg.production", label: "mh.title", path: "/machine-hours", area: "machine_time" },
-      { group: "menu.rg.production", label: "profit.pageTitle", path: "/order-profits", area: "job_profitability", alsoArea: "accounting" },
-      { group: "menu.rg.hr", label: "prr.title", path: "/payroll-reports", area: "hr_payroll", anyLevel: ["enter", "approve"] },
+      { group: "menu.rg.production", label: "pdr.title", path: "/planning-reports", report: "planning", area: "production_planning" },
+      { group: "menu.rg.production", label: "prodReports.title", path: "/production-reports", report: "production", area: "production_approvals" },
+      { group: "menu.rg.production", label: "oee.title", path: "/oee", report: "oee", area: "production_approvals" },
+      { group: "menu.rg.production", label: "mh.title", path: "/machine-hours", report: "machine_hours", area: "machine_time" },
+      { group: "menu.rg.production", label: "profit.pageTitle", path: "/order-profits", report: "order_profits", area: "job_profitability", alsoArea: "accounting" },
+      { group: "menu.rg.hr", label: "prr.title", path: "/payroll-reports", report: "payroll", area: "hr_payroll", anyLevel: ["enter", "approve"] },
     ],
   },
   {

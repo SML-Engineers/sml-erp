@@ -6,6 +6,7 @@ import { Link, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { getCustomerGlance, glanceKey, type CustomerGlance } from "../api/customerGlance";
 import { formatDecimal } from "../lib/decimal";
+import ExportLinks from "../components/ExportLinks";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -117,6 +118,7 @@ export default function CustomerGlancePage() {
         <Link to="/customers">{t("glance.backToCustomers")}</Link>
       </p>
       <h1>{c ? `${c.code} ${c.name}` : t("glance.title")}</h1>
+      {g && <ExportLinks path={`/customers/${id}/glance/`} label={t("glance.title")} />}
       <ErrorLine error={glance.error} />
       {g && c && (
         <>

@@ -7,6 +7,7 @@ import { ApiError } from "../api/client";
 import { getMachineHours, machineJobsKey } from "../api/machineJobs";
 import { formatDecimal } from "../lib/decimal";
 import { factoryToday, formatDateTime } from "../lib/time";
+import ExportLinks from "../components/ExportLinks";
 
 /** Machine hours (P3-24 e; owner, 15 Nov 2026): hours run per machine by day, week or month
  * with downtime and utilisation; each job's actual time against the estimate; for people who
@@ -46,6 +47,7 @@ export default function MachineHoursPage() {
             <option value="month">{t("mh.month")}</option>
           </select>
         </label>
+        <ExportLinks path="/machine-jobs/hours/" params={{ start, end, by }} label={t("mh.title")} />
       </div>
       {report.isError && (
         <p className="form-error" role="alert">

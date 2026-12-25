@@ -101,12 +101,14 @@ The result is shown on the user's **Effective access** page, so it is always cle
 | Level | Meaning |
 | --- | --- |
 | — | No access: the area is hidden |
-| V | View: read, search, print and export |
+| V | View: read, search and print. Downloading (Excel, PDF, emailed reports) needs the Download reports right (owner, 25 Dec 2026) |
 | E | Enter: create and edit their own records, and submit them |
 | A | Approve: review, approve, return or reject at the role's level (includes V) |
 | M | Manage: full maintenance of that area's records or settings (includes V and E) |
 
 Special actions sit outside the levels and are granted one by one: record payments, delete a submitted voucher, close a period, change bank details, export personal data, manage users and roles.
+
+Reports (owner, 25 Dec 2026): each report page also needs its own "See report" right, given per role or per person, on top of its area; someone with none has no Reports menu. When these rights were made, every role that could open a report kept it. Downloading reports and lists (Excel, PDF, report packs and saved reports by email) is the "Download reports" right, at the start held by the Director and the Accountant only. Both are checked on the server for every request.
 
 **Default access: finance and administration roles**
 

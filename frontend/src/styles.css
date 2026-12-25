@@ -1032,6 +1032,47 @@ legend {
   margin: 0;
 }
 
+/* The smaller drop box around every other file button (FileInput). */
+.drop-zone.compact {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 10px;
+  border-width: 2px;
+  font-weight: normal;
+}
+
+.drop-zone.compact.dragging {
+  border-style: solid;
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+
+.drop-zone.compact.off {
+  opacity: 0.6;
+}
+
+.drop-zone .drop-hint {
+  font-size: 0.9em;
+}
+
+.drop-zone .drop-hint::before {
+  content: attr(data-hint);
+}
+
+/* Phones and tablets cannot drag files: keep only the button there. */
+@media (pointer: coarse) {
+  .drop-zone.compact {
+    padding: 0;
+    border: none;
+    background: none;
+  }
+
+  .drop-zone .drop-hint {
+    display: none;
+  }
+}
+
 /* --- Approval queue (P1-03) --- */
 .review-layout {
   display: grid;

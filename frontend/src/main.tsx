@@ -4,12 +4,15 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 
 import { ConfirmProvider } from "./components/ConfirmDialog";
+import { stopStrayFileDrops } from "./components/FileInput";
 import SavedToast from "./components/SavedToast";
 import { savedToastMutationCache } from "./lib/savedToast";
 
 import App from "./App";
 import "./i18n";
 import "./styles.css";
+
+stopStrayFileDrops();
 
 const queryClient = new QueryClient({ mutationCache: savedToastMutationCache() });
 

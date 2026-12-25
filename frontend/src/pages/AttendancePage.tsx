@@ -24,6 +24,7 @@ import {
 import { ApiError } from "../api/client";
 import PayPeriodLine from "../components/PayPeriodLine";
 import { formatDate } from "../lib/time";
+import FileInput from "../components/FileInput";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -102,8 +103,7 @@ function Upload() {
       <div className="inline-form">
         <label>
           {t("att.file")}
-          <input
-            type="file"
+          <FileInput
             accept=".xlsx"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);

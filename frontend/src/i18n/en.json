@@ -6450,5 +6450,11 @@
     "paid": "Bought as {{item}}: last paid {{price}} a kg on {{order}} ({{date}}).",
     "above": "The costing price is {{pct}}% above it.",
     "below": "The costing price is {{pct}}% below it."
+  },
+  "files": {
+    "dropOne": "Drop a file here, or choose one:",
+    "dropMany": "Drop files here, or choose them:",
+    "oneOnly": "Drop one file at a time here.",
+    "wrongKind": "“{{name}}” cannot be used here. This box takes {{kinds}} files."
   }
 }

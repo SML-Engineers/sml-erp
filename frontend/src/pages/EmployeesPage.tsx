@@ -22,6 +22,7 @@ import {
   type EmployeeValues,
 } from "../api/employees";
 import { formatDate } from "../lib/time";
+import FileInput from "../components/FileInput";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -242,8 +243,7 @@ function ImportEmployees() {
       <div className="inline-form">
         <label>
           {t("emp.file")}
-          <input
-            type="file"
+          <FileInput
             accept=".xlsx"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);

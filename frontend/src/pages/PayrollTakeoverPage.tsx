@@ -24,6 +24,7 @@ import {
 import { formatDecimal } from "../lib/decimal";
 import { formatDate } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import FileInput from "../components/FileInput";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -148,8 +149,7 @@ function FileStep({
       <div className="inline-form">
         <label>
           {t("takeover.file")}
-          <input
-            type="file"
+          <FileInput
             accept=".xlsx"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
@@ -255,8 +255,7 @@ function Compare({ runs, onSaved }: { runs: Takeover["runs"]; onSaved: () => voi
           {run && <a href={compareTemplateUrl(run)}>{t("takeover.template")}</a>}
           <label>
             {t("takeover.file")}
-            <input
-              type="file"
+            <FileInput
               accept=".xlsx"
               onChange={(e) => {
                 setFile(e.target.files?.[0] ?? null);

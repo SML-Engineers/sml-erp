@@ -33,6 +33,7 @@ import Trail from "../components/Trail";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
@@ -63,6 +64,7 @@ export default function PurchaseOrderPage() {
     <main className="page">
       <p>
         <Link to="/purchase-orders">{t("po.backToList")}</Link>
+        <RelationshipMapLink kind="purchase_order" id={Number(id)} />
       </p>
       <h1>{isNew ? t("po.new") : `${t("po.order")} ${data?.label ?? ""}`}</h1>
       {isNew && <OrderForm />}

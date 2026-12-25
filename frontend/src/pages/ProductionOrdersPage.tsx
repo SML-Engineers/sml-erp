@@ -23,6 +23,7 @@ import OrderClosePanel from "../components/OrderClosePanel";
 import OrderProfitPanel from "../components/OrderProfitPanel";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { useSure } from "../components/ConfirmDialog";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -276,6 +277,9 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
       <h2>
         {o.number} — {o.status_label}
       </h2>
+      <p>
+        <RelationshipMapLink kind="production_order" id={id} />
+      </p>
       <p>
         <strong>
           {o.item} {o.item_name}

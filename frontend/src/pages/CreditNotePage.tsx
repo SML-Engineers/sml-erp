@@ -25,6 +25,7 @@ import {
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { factoryToday, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
@@ -56,6 +57,7 @@ export default function CreditNotePage() {
     <main className="page">
       <p>
         <Link to="/credit-notes">{t("cn.backToList")}</Link>
+        <RelationshipMapLink kind="credit_note" id={Number(id)} />
       </p>
       <h1>{isNew ? t("cn.new") : data ? (data.number ? `${t("cn.one")} ${data.number}` : t("cn.draftNo", { id: data.id })) : t("cn.one")}</h1>
       {isNew && invoice.data && (

@@ -17,6 +17,7 @@ import { formatDecimal } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import JournalLink from "../components/JournalLink";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 import { WithArrow } from "../components/DetailArrow";
 
 /** One customer receipt (P2-07): the invoices it pays, the Accountant's approval, the printed
@@ -41,6 +42,7 @@ export default function ReceiptPage() {
     <main className="page">
       <p>
         <Link to="/receipts">{t("receipts.backToList")}</Link>
+        <RelationshipMapLink kind="customer_receipt" id={Number(id)} />
       </p>
       <h1>
         {t("advances.receipt")} {r?.number}

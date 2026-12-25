@@ -22,6 +22,7 @@ import SendEmailForm from "../components/SendEmailForm";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { factoryToday, formatDate, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
@@ -46,6 +47,7 @@ export default function TaxInvoicePage() {
     <main className="page">
       <p>
         <Link to="/tax-invoices">{t("ti.backToList")}</Link>
+        <RelationshipMapLink kind="tax_invoice" id={Number(id)} />
       </p>
       <h1>{data ? (data.number ? `${t("ti.one")} ${data.number}` : t("ti.draftNo", { id: data.id })) : t("ti.one")}</h1>
       {data && (

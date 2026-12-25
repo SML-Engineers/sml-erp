@@ -27,6 +27,7 @@ import { factoryToday } from "../lib/time";
 import { cancelledNote } from "../lib/cancelled";
 import { useSure } from "../components/ConfirmDialog";
 import FileInput from "../components/FileInput";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
@@ -57,6 +58,7 @@ export default function DeliveryNotePage() {
     <main className="page">
       <p>
         <Link to="/delivery-notes">{t("dn.backToList")}</Link>
+        <RelationshipMapLink kind="delivery_note" id={Number(id)} />
       </p>
       <h1>{isNew ? t("dn.new") : `${t("dn.one")} ${data?.number ?? ""}`}</h1>
       {isNew && order.data && (

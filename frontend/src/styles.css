@@ -2124,6 +2124,237 @@ input.key-input {
   box-shadow: 0 4px 12px rgb(16 24 40 / 20%);
 }
 
+/* --- Relationship map (a document and every document linked to it) ---------------------- */
+
+/* A chain of documents is wide: the map page may use the whole screen. */
+.page.page-map {
+  max-width: 1800px;
+}
+
+.map-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 16px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  font-size: 0.9rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.map-link:hover {
+  border-color: var(--color-primary);
+}
+
+.map-canvas {
+  overflow: auto;
+  max-height: 70vh;
+  margin: 12px 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  background-image: radial-gradient(var(--color-border) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.map-inner {
+  position: relative;
+}
+
+.map-lines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.map-line {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  opacity: 0.55;
+}
+
+.map-line-cost {
+  stroke: var(--color-amber);
+  stroke-dasharray: 7 4;
+  opacity: 0.8;
+}
+
+.map-line-revision {
+  stroke: var(--color-muted);
+  stroke-dasharray: 2 4;
+  opacity: 0.9;
+}
+
+.map-line-through {
+  stroke: var(--color-muted);
+  stroke-dasharray: 8 5;
+  opacity: 0.9;
+}
+
+.map-arrow {
+  fill: var(--color-primary);
+  opacity: 0.7;
+}
+
+.map-arrow-cost {
+  fill: var(--color-amber);
+}
+
+.map-arrow-revision,
+.map-arrow-through {
+  fill: var(--color-muted);
+}
+
+.map-box {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--color-primary);
+  border-radius: 8px;
+  background: var(--color-surface);
+  box-shadow: 0 1px 3px var(--shadow-color);
+  overflow: hidden;
+  font-size: 0.82rem;
+}
+
+.map-lane-production {
+  border-top-color: var(--color-amber);
+}
+
+.map-lane-purchasing {
+  border-top-color: var(--color-muted);
+}
+
+.map-box-start {
+  border: 2px solid var(--color-accent);
+  border-top-width: 3px;
+  box-shadow: 0 0 0 4px var(--color-primary-tint-strong);
+}
+
+.map-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 8px;
+  background: var(--color-surface-alt);
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.map-recentre {
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.map-box-body > * {
+  flex-shrink: 0;
+}
+
+.map-box-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 5px 8px 6px;
+  color: var(--color-text);
+}
+
+.page a.map-box-link {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.map-box-link:hover,
+.map-box-link:focus-visible {
+  background: var(--color-primary-tint);
+}
+
+.map-box-number {
+  color: var(--color-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-box-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.map-box-amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-box-muted {
+  color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-status {
+  color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+tr.map-row-start td {
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .map-link {
+    margin-left: 0;
+    margin-top: 6px;
+  }
+
+  .map-canvas {
+    max-height: 60vh;
+  }
+}
+
+p > .map-link:first-child {
+  margin-left: 0;
+}
+
 /* Detail arrows (owner, 25 Dec 2026): a small arrow beside a customer, supplier, item or
    account opens a panel over the page with more about it. */
 .with-arrow {

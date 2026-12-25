@@ -48,6 +48,7 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { addDays, daysBetween, factoryToday, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import FileInput from "../components/FileInput";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 import { WithArrow } from "../components/DetailArrow";
 import IncotermMeaning from "../components/IncotermMeaning";
 
@@ -113,6 +114,7 @@ export default function QuotationPage() {
     <main className="page">
       <p>
         <Link to="/quotations">{t("quotations.backToList")}</Link>
+        <RelationshipMapLink kind="quotation" id={Number(id)} />
       </p>
       <h1>{title}</h1>
       {data && (

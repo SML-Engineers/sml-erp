@@ -372,10 +372,24 @@ def open_orders(
     if until:
         deliveries = deliveries.filter(due_date__lte=until)
     result = []
+    # Round 10 retest: what has already been delivered counts against the earliest scheduled
+    # deliveries first, so a delivery half sent shows only what is still to come.
+    from .deliveries import delivered
+
+    left: dict[int, Decimal] = {}
+    seen_orders: set[int] = set()
     for d in deliveries:
         line, order = d.line, d.line.order
+        if order.pk not in seen_orders:
+            seen_orders.add(order.pk)
+            left.update(delivered(order))
+        already = min(left.get(line.pk, ZERO), d.quantity)
+        left[line.pk] = left.get(line.pk, ZERO) - already
+        quantity = d.quantity - already
+        if quantity <= 0:
+            continue
         net = line.amount - line.discount
-        share = net * d.quantity / line.quantity if line.quantity else ZERO
+        share = net * quantity / line.quantity if line.quantity else ZERO
         rate = (order.total_lkr / order.total_amount) if order.total_amount else Decimal("1")
         result.append(
             {
@@ -386,7 +400,7 @@ def open_orders(
                 "customer_po": order.customer_po,
                 "division": order.division.code,
                 "item": line.description,
-                "quantity": f"{d.quantity.normalize():,f} {line.unit}",
+                "quantity": f"{quantity.normalize():,f} {line.unit}",
                 "overdue": d.due_date < today,
                 # Testing T20 (20 Nov 2026): a delivery due today said "This week".
                 "due_today": d.due_date == today,

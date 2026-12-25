@@ -7266,6 +7266,7 @@
     "late": "නියමිත දිනට පසු දින {{days}}, පසුගිය මාස 12",
     "noPayments": "පසුගිය මාස 12 තුළ ගෙවීම් නැත",
     "invoicedYear": "මෙම වසරේ ඉන්වොයිස් කළ, බදු පෙර",
+    "invoicedYearWithTax": "මෙම වසරේ ඉන්වොයිස් කළ, බදු සමඟ",
     "invoiceCount_one": "ඉන්වොයිසි {{count}}",
     "invoiceCount_other": "ඉන්වොයිසි {{count}}",
     "owing": "මුදල් ගෙවිය යුතු පාරිභෝගිකයින්",

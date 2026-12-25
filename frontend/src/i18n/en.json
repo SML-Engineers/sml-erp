@@ -6648,7 +6648,7 @@
   },
   "istatus": {
     "title": "Inventory status",
-    "help": "Per item: what is on hand in your divisions, what is still to come on approved purchase orders, the two together, and the supplier and price of the last order.",
+    "help": "Per item: what is in the main stores of your divisions (goods waiting for QC or rejected are left out), what is still to come on purchase orders sent for approval or later, the two together, and the supplier and price of the last order.",
     "bySupplier": "Group by last supplier",
     "supplier": "Last supplier",
     "code": "Code",

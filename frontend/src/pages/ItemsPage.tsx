@@ -19,6 +19,7 @@ import {
   type ItemOptions,
 } from "../api/items";
 import DataTable from "../components/DataTable";
+import FileInput from "../components/FileInput";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -418,8 +419,7 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
       <div className="form-grid">
         <label>
           {t("factory.file")}
-          <input
-            type="file"
+          <FileInput
             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);

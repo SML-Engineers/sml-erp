@@ -24,6 +24,7 @@ import { compareDecimal, formatDecimal, formatQuantity } from "../lib/decimal";
 import { factoryToday } from "../lib/time";
 import { cancelledNote } from "../lib/cancelled";
 import { useSure } from "../components/ConfirmDialog";
+import FileInput from "../components/FileInput";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -350,7 +351,7 @@ function Actions({ note }: { note: DNDetail }) {
           </label>
           <label>
             {t("dn.signedCopyFile")}
-            <input type="file" accept="image/jpeg,image/png,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <FileInput accept="image/jpeg,image/png,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </label>
           <button type="button" disabled={act.isPending} onClick={() => void sure(t("confirm.recordDeliveryReceipt", about), t("dn.recordReceipt"), () => act.mutate(() => recordReceipt(note.id, receivedBy, receivedOn, file)))}>
             {t("dn.recordReceipt")}

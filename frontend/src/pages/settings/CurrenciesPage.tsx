@@ -20,6 +20,7 @@ import {
 import DataTable from "../../components/DataTable";
 import { formatDecimal } from "../../lib/decimal";
 import { factoryToday } from "../../lib/time";
+import FileInput from "../../components/FileInput";
 
 type Tab = "currencies" | "rates";
 
@@ -355,8 +356,7 @@ function ImportPanel() {
       <div className="inline-form">
         <label>
           {t("currencies.csvFile")}
-          <input
-            type="file"
+          <FileInput
             accept=".csv,text/csv"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);

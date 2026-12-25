@@ -19,6 +19,7 @@ import { formatDecimal } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import JournalLink from "../components/JournalLink";
+import FileInput from "../components/FileInput";
 
 const FILES: MigrationFile[] = ["trial_balance", "receivables", "payables", "items"];
 
@@ -98,7 +99,7 @@ export default function MigrationPage() {
           {FILES.map((f) => (
             <label key={f} className="stacked">
               {t(`mig.file.${f}`)}
-              <input type="file" accept=".xlsx" onChange={(e) => setFiles({ ...files, [f]: e.target.files?.[0] })} />
+              <FileInput accept=".xlsx" onChange={(e) => setFiles({ ...files, [f]: e.target.files?.[0] })} />
             </label>
           ))}
           <div className="row-actions">
@@ -280,11 +281,11 @@ function OpenItems({ posted, state }: { posted: boolean; state: { open_invoices:
         <>
           <label className="stacked">
             {t("mig.file.receivables")}
-            <input type="file" accept=".xlsx" onChange={(e) => setFiles({ ...files, receivables: e.target.files?.[0] })} />
+            <FileInput accept=".xlsx" onChange={(e) => setFiles({ ...files, receivables: e.target.files?.[0] })} />
           </label>
           <label className="stacked">
             {t("mig.file.payables")}
-            <input type="file" accept=".xlsx" onChange={(e) => setFiles({ ...files, payables: e.target.files?.[0] })} />
+            <FileInput accept=".xlsx" onChange={(e) => setFiles({ ...files, payables: e.target.files?.[0] })} />
           </label>
           <label>
             {t("mig.defaultDivision")}

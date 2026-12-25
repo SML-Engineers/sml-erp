@@ -38,6 +38,7 @@ import {
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { codeAndName } from "../lib/words";
+import FileInput from "../components/FileInput";
 
 // Owner, 25 Dec 2026: what "Use this price" may round off to.
 const ROUND_STEPS = ["1", "5", "10", "50", "100"];
@@ -821,8 +822,7 @@ function MaterialItems(props: {
         <div className="inline-form">
           <label>
             {t("quoteCosting.loadExcel")}
-            <input
-              type="file"
+            <FileInput
               disabled={load.isPending}
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={(e) => {
@@ -979,8 +979,7 @@ function SupplierFile({ page, r, value, onChange }: { page: CostingPage; r: stri
       {page.can_edit && (
         <label>
           {t("quoteCosting.uploadSupplierFile")}
-          <input
-            type="file"
+          <FileInput
             aria-label={t("quoteCosting.uploadSupplierFileOf", { r })}
             disabled={upload.isPending}
             accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"

@@ -18,6 +18,7 @@ import { listPayees } from "../api/payees";
 import DataTable from "../components/DataTable";
 import SearchSelect from "../components/SearchSelect";
 import { formatDecimal } from "../lib/decimal";
+import FileInput from "../components/FileInput";
 
 function today(): string {
   const now = new Date();
@@ -130,8 +131,7 @@ function NewStatement() {
       </label>
       <label>
         {t("ap.importFile")}
-        <input
-          type="file"
+        <FileInput
           accept=".xlsx,.csv"
           onChange={(e) => {
             const file = e.target.files?.[0];

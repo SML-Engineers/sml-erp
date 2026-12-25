@@ -6,6 +6,7 @@ import { useNavigate } from "react-router";
 import { getMe, meQueryKey, signIn, verifyCode, type SignInResponse } from "../api/auth";
 import { ApiError } from "../api/client";
 import LanguageSwitch from "../components/LanguageSwitch";
+import ThemeSwitch from "../components/ThemeSwitch";
 
 export default function LoginPage() {
   const { t } = useTranslation();
@@ -49,6 +50,7 @@ export default function LoginPage() {
     <main className="auth-card">
       <h1>{t("app.name")}</h1>
       <LanguageSwitch />
+      <ThemeSwitch />
       {replaced && (
         <p className="notice" role="status" aria-label={t("login.replacedLabel")}>
           {t(replaced === "phone" ? "login.replacedPhone" : "login.replacedComputer")}

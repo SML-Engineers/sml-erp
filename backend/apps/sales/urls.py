@@ -13,6 +13,7 @@ from . import (
     report_views,
     views,
 )
+from . import receivable_report_views as rrv
 
 urlpatterns = [
     # The customer's page of an emailed invoice, by its secret link (P2-27): no sign-in.
@@ -117,6 +118,20 @@ urlpatterns = [
         name="quotation-duplicate",
     ),
     path("receivables/aging/", receivable_views.AgingView.as_view(), name="receivables-aging"),
+    path("receivables/open-invoices/", rrv.OpenInvoicesView.as_view(), name="open-invoices"),
+    path(
+        "receivables/invoices-and-payments/",
+        rrv.InvoicesAndPaymentsView.as_view(),
+        name="invoices-and-payments",
+    ),
+    path(
+        "receivables/unbilled-deliveries/",
+        rrv.UnbilledDeliveriesView.as_view(),
+        name="unbilled-deliveries",
+    ),
+    path("receivables/sales-by-rep/", rrv.SalesByRepView.as_view(), name="sales-by-rep"),
+    path("receivables/days-to-pay/", rrv.DaysToPayView.as_view(), name="days-to-pay"),
+    path("receivables/price-list/", rrv.PriceListView.as_view(), name="customer-price-list"),
     path(
         "customers/<int:pk>/glance/",
         receivable_views.CustomerGlanceView.as_view(),

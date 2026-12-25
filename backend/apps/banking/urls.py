@@ -9,6 +9,7 @@ urlpatterns = [
     path("cheques/issued/", v.IssuedView.as_view(), name="cheques-issued"),
     path("cheques/issued/<int:pk>/clear/", v.ClearIssuedView.as_view(), name="cheque-clear"),
     path("cheques/received/", v.ReceivedView.as_view(), name="cheques-received"),
+    path("cheques/missing/", v.MissingChequesView.as_view(), name="cheques-missing"),
     path(
         "cheques/received/<int:pk>/clear/",
         v.ClearReceivedView.as_view(),

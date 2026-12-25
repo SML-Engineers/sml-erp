@@ -3,6 +3,7 @@ Accounting: View to read, Enter to type in or import a statement; marking it che
 Accountant's (the service checks)."""
 
 from datetime import date
+from decimal import Decimal
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -12,7 +13,7 @@ from rest_framework.views import APIView
 
 from apps.core import exports
 from apps.core.access import kept_from_money
-from apps.core.exports import Column
+from apps.core.exports import STRONG, Column
 from apps.core.models import Division
 from apps.core.permissions import AreaAccess
 from apps.masters.models import Supplier
@@ -273,3 +274,96 @@ class StatementCheckView(_Payables):
         except PurchasingError as error:
             return _error(error)
         return Response(_detail(statement, request.user))
+
+
+# --- Payables reports from the QuickBooks lists (owner, 25 Dec 2026, group 3) ---------------
+
+
+def _plain(row: dict) -> dict:
+    return {k: (_money(v) if isinstance(v, Decimal) else v) for k, v in row.items()}
+
+
+class OpenBillsView(_Payables):
+    """?as_at: what we owe, bill by bill, with its age (ageing detail)."""
+
+    access_write_level = "view"
+
+    def get(self, request):
+        from . import payable_reports
+
+        as_at = _day(request, "as_at", timezone.localdate())
+        found = payable_reports.open_bills(request.user, as_at)
+        rows = [_plain(r) for r in found]
+        fmt = (request.query_params.get("export") or "").lower()
+        if fmt in exports.FORMATS:
+            return exports.response(
+                fmt,
+                title="Bills owed by age",
+                subtitle=f"At {as_at:%d/%m/%Y}, in LKR",
+                columns=[
+                    Column("document", "Document"),
+                    Column("reference", "Supplier's invoice", width=1.4),
+                    Column("supplier", "Supplier", width=2),
+                    Column("date", "Date", "date"),
+                    Column("due_date", "Due", "date"),
+                    Column("band", "Age"),
+                    Column("days_overdue", "Days overdue", "number"),
+                    Column("total", "Total", "money"),
+                    Column("open", "Owed", "money"),
+                ],
+                rows=rows,
+                filename="bills-owed",
+                user=request.user,
+            )
+        total = sum((r["open"] for r in found), Decimal("0"))
+        return Response({"as_at": as_at, "rows": rows, "total": _money(total)})
+
+
+class BillsAndPaymentsView(_Payables):
+    """?from&to: bills of the period with the payments, debit notes and advances applied."""
+
+    access_write_level = "view"
+
+    def get(self, request):
+        from . import payable_reports
+
+        end = _day(request, "to", timezone.localdate())
+        start = _day(request, "from", end.replace(day=1))
+        found = payable_reports.bills_and_payments(request.user, start, end)
+        rows = [_plain(r) | {"applied": [_plain(a) for a in r["applied"]]} for r in found]
+        fmt = (request.query_params.get("export") or "").lower()
+        if fmt in exports.FORMATS:
+            flat = []
+            for r in rows:
+                flat.append(
+                    {k: r[k] for k in ("document", "reference", "supplier", "date", "total")}
+                    | {STRONG: True}
+                )
+                for a in r["applied"]:
+                    flat.append(
+                        {
+                            "document": f"  {a['what']} {a['number']}".rstrip(),
+                            "date": a["date"],
+                            "paid": a["amount"],
+                        }
+                    )
+                flat.append({"document": "  Still owed", "open": r["open"]})
+            return exports.response(
+                fmt,
+                title="Bills and payments applied",
+                subtitle=f"Bills dated {start:%d/%m/%Y} to {end:%d/%m/%Y}, in LKR",
+                columns=[
+                    Column("document", "Bill / payment", width=1.8),
+                    Column("reference", "Supplier's invoice", width=1.4),
+                    Column("supplier", "Supplier", width=2),
+                    Column("date", "Date", "date"),
+                    Column("total", "Bill total", "money"),
+                    Column("paid", "Applied", "money"),
+                    Column("open", "Owed", "money"),
+                ],
+                rows=flat,
+                filename="bills-and-payments",
+                user=request.user,
+                totals=False,
+            )
+        return Response({"from": start, "to": end, "rows": rows})

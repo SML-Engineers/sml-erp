@@ -19,6 +19,7 @@ import {
   unmatchLine,
   type RecLine,
 } from "../api/reconciliation";
+import ExportLinks from "../components/ExportLinks";
 import SearchSelect from "../components/SearchSelect";
 import { compareDecimal, formatDecimal } from "../lib/decimal";
 import { useSure } from "../components/ConfirmDialog";
@@ -102,6 +103,7 @@ export default function ReconciliationPage() {
       {d && (
         <>
           <section className="panel" aria-label={t("rec.figures")}>
+            <ExportLinks path="/reconciliation/" params={{ account, period_end: periodEnd }} label={t("rec.report")} />
             <dl className="details">
               <dt>{t("rec.bankBalance")}</dt>
               <dd>{d.bank_balance === null ? t("rec.noStatement") : money(d.bank_balance)}</dd>
@@ -163,6 +165,56 @@ export default function ReconciliationPage() {
                   </li>
                 ))}
               </ul>
+            </section>
+          )}
+          {(d.changed_after ?? []).length > 0 && (
+            <section className="panel" aria-label={t("rec.changedAfter")}>
+              <h2>{t("rec.changedAfter")}</h2>
+              <p className="form-error" role="alert">
+                {t("rec.changedAfterHelp")}
+              </p>
+              <ul className="plain-list">
+                {(d.changed_after ?? []).map((x) => (
+                  <li key={x.entry.id}>
+                    {x.date} · {x.entry.number} · {x.narration} · {money(x.amount)} · {t("rec.postedOn", { when: x.posted_at.replace("T", " ").slice(0, 16) })}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {d.done.length > 0 && (
+            <section className="panel" aria-label={t("rec.previous")}>
+              <h2>{t("rec.previous")}</h2>
+              <div className="table-wrap">
+                <table aria-label={t("rec.previous")}>
+                  <thead>
+                    <tr>
+                      <th>{t("rec.periodEnd")}</th>
+                      <th className="num">{t("rec.bankBalance")}</th>
+                      <th>{t("rec.doneBy")}</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {d.done.map((r) => (
+                      <tr key={r.period_end}>
+                        <td>
+                          <button type="button" className="link" onClick={() => setPeriodEnd(r.period_end)}>
+                            {r.period_end}
+                          </button>
+                        </td>
+                        <td className="num">{money(r.bank_balance)}</td>
+                        <td>
+                          {r.done_by} <span className="muted">{r.done_at.replace("T", " ").slice(0, 16)}</span>
+                        </td>
+                        <td>
+                          <ExportLinks path="/reconciliation/" params={{ account, period_end: r.period_end }} label={`${t("rec.report")} ${r.period_end}`} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
           )}
         </>

@@ -6,6 +6,7 @@ import AuthGate from "./components/AuthGate";
 import AppLayout, { useMe } from "./layout/AppLayout";
 import ChangePasswordPage from "./pages/ChangePasswordPage";
 import CostingRatesPage from "./pages/CostingRatesPage";
+import CustomerGlancePage from "./pages/CustomerGlancePage";
 import CustomersPage from "./pages/CustomersPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
@@ -105,6 +106,7 @@ import WorkRulesPage from "./pages/WorkRulesPage";
 import HolidaysPage from "./pages/HolidaysPage";
 import PurchaseRequestsPage from "./pages/PurchaseRequestsPage";
 import ReorderPage from "./pages/ReorderPage";
+import StockAvailabilityPage from "./pages/StockAvailabilityPage";
 import StoresPage from "./pages/settings/StoresPage";
 import SalesOrdersPage from "./pages/SalesOrdersPage";
 import PayPage from "./pages/PayPage";
@@ -183,6 +185,7 @@ export default function App() {
         <Route path="bank-accounts" element={<WithMe page={(me) => <BankAccountsPage me={me} />} />} />
         <Route path="payees" element={<WithMe page={(me) => <PayeesPage me={me} />} />} />
         <Route path="customers" element={<WithMe page={(me) => <CustomersPage me={me} />} />} />
+        <Route path="customers/:id/glance" element={<CustomerGlancePage />} />
         <Route path="quotations" element={<WithMe page={(me) => <QuotationsPage me={me} />} />} />
         <Route path="quotations/new" element={<QuotationPage />} />
         <Route path="quotations/:id" element={<QuotationPage />} />
@@ -205,6 +208,7 @@ export default function App() {
         <Route path="purchase-requests" element={<WithMe page={(me) => <PurchaseRequestsPage me={me} />} />} />
         <Route path="purchase-requests/:id" element={<PurchaseRequestPage />} />
         <Route path="reorder" element={<ReorderPage />} />
+        <Route path="stock-to-promise" element={<StockAvailabilityPage />} />
         <Route path="cheques" element={<ChequesPage />} />
         <Route path="bank-statements" element={<BankStatementsPage />} />
         <Route path="reconciliation" element={<ReconciliationPage />} />

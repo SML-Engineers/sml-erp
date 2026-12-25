@@ -40,6 +40,7 @@ import { useConfirm, useSure } from "../components/ConfirmDialog";
 import { WithJournal } from "../components/JournalLink";
 import FileInput from "../components/FileInput";
 import RelationshipMapLink from "../components/RelationshipMapLink";
+import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -78,7 +79,7 @@ export default function SupplierInvoicePage() {
       {data && (
         <>
           <p className="muted">
-            {supplierInvoiceStatus(t, data)} · {data.number} · {data.division} · {t("si.dueOn", { date: data.due_date })}
+            {supplierInvoiceStatus(t, data)} · <WithArrow kind="supplier" id={data.supplier.id}>{data.supplier.name}</WithArrow> · {data.number} · {data.division} · {t("si.dueOn", { date: data.due_date })}
             {data.journal && (
               <>
                 {" · "}
@@ -271,7 +272,7 @@ function InvoiceForm({ invoice }: { invoice?: InvoiceDetail }) {
                       <div className="muted">{o.po.label}</div>
                     </td>
                     <td>
-                      <span className="mono">{o.item.code}</span> {o.item.name}
+                      <span className="mono"><WithArrow kind="item" code={o.item.code} label={o.item.name}>{o.item.code}</WithArrow></span> {o.item.name}
                     </td>
                     <td className="num">
                       {formatQuantity(o.open_quantity)} {o.item.unit}
@@ -365,7 +366,7 @@ function ReadOnly({ invoice }: { invoice: InvoiceDetail }) {
                   </div>
                 </td>
                 <td>
-                  <span className="mono">{l.item.code}</span> {l.item.name}
+                  <span className="mono"><WithArrow kind="item" code={l.item.code} label={l.item.name}>{l.item.code}</WithArrow></span> {l.item.name}
                 </td>
                 <td className="num">{formatQuantity(l.accepted_quantity)}</td>
                 <td className="num">

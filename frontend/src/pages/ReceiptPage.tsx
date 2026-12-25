@@ -18,6 +18,7 @@ import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import JournalLink from "../components/JournalLink";
 import RelationshipMapLink from "../components/RelationshipMapLink";
+import { WithArrow } from "../components/DetailArrow";
 
 /** One customer receipt (P2-07): the invoices it pays, the Accountant's approval, the printed
  * receipt. */
@@ -54,7 +55,7 @@ export default function ReceiptPage() {
           <dl className="details">
             <dt>{t("quotations.customer")}</dt>
             <dd>
-              {r.customer.code} {r.customer.name}
+              <WithArrow kind="customer" id={r.customer.id} label={r.customer.name}>{`${r.customer.code} ${r.customer.name}`}</WithArrow>
             </dd>
             <dt>{t("advances.amount")}</dt>
             <dd>

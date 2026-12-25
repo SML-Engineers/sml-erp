@@ -23,6 +23,7 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { factoryToday, formatDate, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import RelationshipMapLink from "../components/RelationshipMapLink";
+import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -52,7 +53,7 @@ export default function TaxInvoicePage() {
       {data && (
         <>
           <p className="muted">
-            {invoiceStatus(t, data)} · {data.customer.name} ·{" "}
+            {invoiceStatus(t, data)} · <WithArrow kind="customer" id={data.customer.id}>{data.customer.name}</WithArrow> ·{" "}
             {data.order ? <Link to={`/sales-orders/${data.order.id}`}>{data.order.number}</Link> : t("ti.fromQuickBooks")}
             {data.journal_entry && (
               <>

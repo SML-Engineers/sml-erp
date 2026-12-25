@@ -28,6 +28,7 @@ import { cancelledNote } from "../lib/cancelled";
 import { useSure } from "../components/ConfirmDialog";
 import FileInput from "../components/FileInput";
 import RelationshipMapLink from "../components/RelationshipMapLink";
+import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -72,7 +73,7 @@ export default function DeliveryNotePage() {
       {data && (
         <>
           <p className="muted">
-            {deliveryNoteStatus(t, data)} · {data.delivery_date} · {data.customer.name} ·{" "}
+            {deliveryNoteStatus(t, data)} · {data.delivery_date} · <WithArrow kind="customer" id={data.customer.id}>{data.customer.name}</WithArrow> ·{" "}
             <Link to={`/sales-orders/${data.order.id}`}>{data.order.number}</Link>
             {data.order.customer_po && ` · ${t("dn.customerPo")} ${data.order.customer_po}`}
             {(data.invoices ?? []).map((i) => (

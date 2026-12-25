@@ -34,6 +34,7 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import RelationshipMapLink from "../components/RelationshipMapLink";
+import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -70,7 +71,8 @@ export default function PurchaseOrderPage() {
       {data && (
         <>
           <p className="muted">
-            {poStatus(t, data)} · {data.po_date} · {data.division} · {data.supplier.code} {data.supplier.name}
+            {poStatus(t, data)} · {data.po_date} · {data.division} ·{" "}
+            <WithArrow kind="supplier" id={data.supplier.id} label={data.supplier.name}>{`${data.supplier.code} ${data.supplier.name}`}</WithArrow>
             {data.parent && (
               <>
                 {" · "}
@@ -372,7 +374,7 @@ function ReadOnly({ order }: { order: PODetail }) {
           <tbody>
             {order.lines.map((l) => (
               <tr key={l.line_no}>
-                <td className="mono">{l.item.code}</td>
+                <td className="mono"><WithArrow kind="item" id={l.item.id}>{l.item.code}</WithArrow></td>
                 <td>{l.description}</td>
                 <td className="num">
                   {formatQuantity(l.quantity)} {l.unit}

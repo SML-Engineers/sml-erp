@@ -6,6 +6,7 @@ import { getPayables, PAYABLE_BUCKETS, payablesKey, type PayableItem, type Payab
 import BarChart from "../components/BarChart";
 import DataTable from "../components/DataTable";
 import ExportLinks from "../components/ExportLinks";
+import DetailArrow from "../components/DetailArrow";
 import { sumDecimal } from "../lib/decimal";
 
 /** Payables aging (P2-10): what we owe each supplier by days past due, from matched supplier
@@ -58,9 +59,12 @@ export default function PayablesPage() {
               header: t("ap.supplier"),
               value: (r) => `${r.code} ${r.supplier}`,
               cell: (r) => (
-                <button type="button" className="link-button" onClick={() => set("supplier", String(r.supplier_id))}>
-                  {`${r.code} ${r.supplier}`}
-                </button>
+                <span className="with-arrow">
+                  <button type="button" className="link-button" onClick={() => set("supplier", String(r.supplier_id))}>
+                    {`${r.code} ${r.supplier}`}
+                  </button>
+                  <DetailArrow kind="supplier" id={r.supplier_id} label={r.supplier} />
+                </span>
               ),
             },
             ...PAYABLE_BUCKETS.map((b) => ({ id: b, header: t(`ar.buckets.${b}`), value: (r: PayableRow) => r[b], money: true })),

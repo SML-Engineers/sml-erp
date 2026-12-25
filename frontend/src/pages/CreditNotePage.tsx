@@ -26,6 +26,7 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { factoryToday, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import RelationshipMapLink from "../components/RelationshipMapLink";
+import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -70,7 +71,7 @@ export default function CreditNotePage() {
       {data && (
         <>
           <p className="muted">
-            {creditNoteStatus(t, data)} · {data.customer.name} · <Link to={`/tax-invoices/${data.invoice.id}`}>{data.invoice.number}</Link>
+            {creditNoteStatus(t, data)} · <WithArrow kind="customer" id={data.customer.id}>{data.customer.name}</WithArrow> · <Link to={`/tax-invoices/${data.invoice.id}`}>{data.invoice.number}</Link>
             {data.journal_entry && (
               <>
                 {" · "}

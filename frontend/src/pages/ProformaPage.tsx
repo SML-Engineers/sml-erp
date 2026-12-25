@@ -27,6 +27,7 @@ import { formatDateTime } from "../lib/time";
 import { cancelledNote } from "../lib/cancelled";
 import { useSure } from "../components/ConfirmDialog";
 import RelationshipMapLink from "../components/RelationshipMapLink";
+import { WithArrow } from "../components/DetailArrow";
 import IncotermMeaning from "../components/IncotermMeaning";
 
 function ErrorLine({ error }: { error: unknown }) {
@@ -58,7 +59,7 @@ export default function ProformaPage() {
       {data && (
         <>
           <p className="muted">
-            {proformaStatus(t, data)} · {data.issue_date} · {data.customer.code} {data.customer.name} ·{" "}
+            {proformaStatus(t, data)} · {data.issue_date} · <WithArrow kind="customer" id={data.customer.id} label={data.customer.name}>{`${data.customer.code} ${data.customer.name}`}</WithArrow> ·{" "}
             <Link to={`/quotations/${data.quotation.id}`}>{data.quotation.label}</Link>
           </p>
           {data.status === "cancelled" && <p className="notice">{cancelledNote(t, data)}</p>}

@@ -161,3 +161,111 @@ class TimeSummaryView(_Reports):
                 "rows": out,
             }
         )
+
+
+class PayItemsView(_Reports):
+    """Pay items totalled by month (SAP's wage type reporter). ?from=YYYY-MM&to=YYYY-MM
+    &division=; ?export=xlsx|pdf. HR, the Director and the Accountant (totals only)."""
+
+    def get(self, request):
+        from apps.core.access import effective_access
+
+        from . import item_reports
+
+        user = request.user
+        if not (employees.can_view(user) or effective_access(user).has("accounting", "view")):
+            return Response({"detail": "Only HR, the Director and the Accountant."}, status=403)
+        p = request.query_params
+        data = item_reports.pay_items(user, p.get("from"), p.get("to"), p.get("division") or None)
+        fmt = (p.get("export") or "").lower()
+        if fmt in exports.FORMATS:
+            columns = [
+                Column("code", "Code", "text", 10),
+                Column("name", "Pay item", "text", 24),
+                *[Column(m, m, "money") for m in data["months"]],
+                Column("total", "Total", "money"),
+            ]
+            return exports.response(
+                fmt,
+                title="Pay items by month",
+                subtitle=f"Approved payrolls, {data['from']:%m/%Y} to {data['to']:%m/%Y}",
+                columns=columns,
+                rows=[r | r["months"] for r in data["rows"]],
+                filename="pay-items",
+                user=user,
+            )
+        return Response(
+            data
+            | {
+                "rows": [
+                    r
+                    | {"months": {m: f"{v:.2f}" for m, v in r["months"].items()}}
+                    | {"total": f"{r['total']:.2f}"}
+                    for r in data["rows"]
+                ]
+            }
+        )
+
+
+class LeaveBalancesView(_Reports):
+    """Leave balances of every active employee for a year (SAP's absence quota).
+    ?year=&division=; ?export=xlsx|pdf. HR only."""
+
+    def get(self, request):
+        from . import item_reports
+
+        if not employees.can_view(request.user):
+            return Response({"detail": "Leave balances are for HR."}, status=403)
+        p = request.query_params
+        try:
+            year = int(p.get("year") or timezone.localdate().year)
+        except ValueError:
+            return _error("Give the year, for example 2027.")
+        data = item_reports.leave_balances(request.user, year, p.get("division") or None)
+        fmt = (p.get("export") or "").lower()
+        if fmt in exports.FORMATS:
+            columns = [
+                Column("number", "No", "text", 8),
+                Column("name", "Employee", "text", 24),
+                Column("division", "Division", "text", 8),
+            ]
+            for k in data["kinds"]:
+                columns += [
+                    Column(f"{k['code']}_granted", f"{k['code']} granted", "number"),
+                    Column(f"{k['code']}_taken", f"{k['code']} taken", "number"),
+                    Column(f"{k['code']}_left", f"{k['code']} left", "number"),
+                ]
+            rows = []
+            for r in data["rows"]:
+                row = {"number": r["number"], "name": r["name"], "division": r["division"]}
+                for code, c in r["leave"].items():
+                    row |= {
+                        f"{code}_granted": c["granted"],
+                        f"{code}_taken": c["taken"] + c["pending"],
+                        f"{code}_left": c["available"],
+                    }
+                rows.append(row)
+            return exports.response(
+                fmt,
+                title=f"Leave balances {year}",
+                subtitle="Taken includes leave waiting for approval",
+                columns=columns,
+                rows=rows,
+                filename=f"leave-balances-{year}",
+                user=request.user,
+            )
+        return Response(
+            data
+            | {
+                "rows": [
+                    r
+                    | {
+                        "leave": {
+                            code: {k: f"{v:.1f}" for k, v in c.items()}
+                            for code, c in r["leave"].items()
+                        }
+                    }
+                    for r in data["rows"]
+                ]
+            }
+        )

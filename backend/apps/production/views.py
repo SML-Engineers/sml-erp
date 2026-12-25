@@ -1187,3 +1187,100 @@ class JobInspectionActionView(_Jobs):
         except JobInspectionError as error:
             return _error(error)
         return Response(jobs.payload(inspection.job, request.user))
+
+
+class CapacityLoadView(_Plan):
+    """Planned against available minutes per moulding machine and day (SAP CM01). Read only;
+    ?start=&days= (default 14, at most 31); ?export=xlsx|pdf exports."""
+
+    def get(self, request):
+        from apps.core import exports
+        from apps.core.exports import Column
+
+        from . import capacity
+
+        p = request.query_params
+        try:
+            data = capacity.load(request.user, p.get("start"), p.get("days"))
+        except PlanError as error:
+            return _error(error)
+        fmt = (p.get("export") or "").lower()
+        if fmt in exports.FORMATS:
+            columns = [Column("machine", "Machine", "text", 12)]
+            for n, day in enumerate(data["days"]):
+                columns.append(Column(f"d{n}", f"{day:%a %d/%m}", "text", 10))
+            columns.append(Column("total", "Total", "text", 12))
+
+            def cell(c) -> str:
+                if c["load"] is None:
+                    return ""
+                load = "over" if c["load"] == "over" else f"{c['load']}%"
+                return f"{c['planned']}/{c['available']} {load}"
+
+            rows = [
+                {"machine": r["machine"], "total": cell(r)}
+                | {f"d{n}": cell(c) for n, c in enumerate(r["days"])}
+                for r in data["rows"]
+            ]
+            last = data["days"][-1]
+            return exports.response(
+                fmt,
+                title="Capacity load",
+                subtitle=f"{data['first']:%d/%m/%Y} to {last:%d/%m/%Y}; planned/available "
+                "minutes and load %",
+                columns=columns,
+                rows=rows,
+                filename="capacity-load",
+                user=request.user,
+            )
+        return Response(data)
+
+
+class StockRequirementsView(_Planning):
+    """Stock against what released production orders still need (SAP MD04). Production
+    planning: View; the user's divisions. ?division=&short=1; ?export=xlsx|pdf exports."""
+
+    def get(self, request):
+        from apps.core import exports
+        from apps.core.exports import Column
+
+        from . import requirements_report
+
+        p = request.query_params
+        rows = requirements_report.stock_requirements(
+            request.user, p.get("division") or None, p.get("short") == "1"
+        )
+        fmt = (p.get("export") or "").lower()
+        if fmt in exports.FORMATS:
+            return exports.response(
+                fmt,
+                title="Stock against requirements",
+                subtitle="Released production orders; main stores; coming = purchase orders "
+                "and requests sent",
+                columns=[
+                    Column("division", "Division", "text", 8),
+                    Column("code", "Item", "text", 14),
+                    Column("name", "Name", "text", 26),
+                    Column("unit", "Unit", "text", 6),
+                    Column("on_hand", "On hand", "number"),
+                    Column("coming", "Coming", "number"),
+                    Column("needed", "Still needed", "number"),
+                    Column("balance", "Balance", "number"),
+                    Column("order_list", "Orders", "text", 24),
+                ],
+                rows=[r | {"order_list": ", ".join(o["order"] for o in r["orders"])} for r in rows],
+                filename="stock-requirements",
+                user=request.user,
+            )
+
+        def q(v) -> str:
+            return f"{v:f}"
+
+        return Response(
+            [
+                r
+                | {k: q(r[k]) for k in ("on_hand", "coming", "needed", "balance")}
+                | {"orders": [o | {"needed": q(o["needed"])} for o in r["orders"]]}
+                for r in rows
+            ]
+        )

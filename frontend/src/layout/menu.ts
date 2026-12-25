@@ -143,6 +143,7 @@ export const MENU: MenuSection[] = [
       { label: "prodOrder.title", path: "/production-orders", area: "production_planning", alsoArea: "stores" },
       { label: "job.title", path: "/job-orders", area: "production_planning", alsoArea: "stores" },
       { label: "plan.title", path: "/production-plan", area: "production_planning", alsoArea: "shop_floor" },
+      { label: "pdr.title", path: "/planning-reports", area: "production_planning" },
       { label: "shiftReport.title", path: "/shift-report", area: "shop_floor", alsoArea: "production_approvals" },
       { label: "mt.title", path: "/machine-time", area: "machine_time" },
       { label: "mh.title", path: "/machine-hours", area: "machine_time" },

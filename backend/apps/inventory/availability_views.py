@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 
 from apps.core import exports
 from apps.core.access import division_scope, has_access
-from apps.core.permissions import IsFullyAuthenticated
+from apps.core.permissions import AreaAccess, IsFullyAuthenticated
 
 from . import availability
 from .models import Item
@@ -20,11 +20,11 @@ from .models import Item
 AREAS = ("sales", "stores", "purchasing", "production_planning")
 
 
-class CanSeeAvailability(IsFullyAuthenticated):
-    message = "You do not have access to this part of the system."
+class CanSeeAvailability(AreaAccess):
+    """View access to any one of Sales, the stores, purchasing or production planning."""
 
     def has_permission(self, request, view):
-        if not super().has_permission(request, view):
+        if not IsFullyAuthenticated.has_permission(self, request, view):
             return False
         return any(has_access(request.user, area, "view") for area in AREAS)
 
@@ -58,6 +58,7 @@ def _figures(f: availability.Figures) -> dict:
 
 class AvailabilityListView(APIView):
     permission_classes = [CanSeeAvailability]
+    access_area = "sales"  # or any of AREAS
 
     def get(self, request):
         params = request.query_params
@@ -137,6 +138,7 @@ NUMBERS = {
 
 class AvailabilityDetailView(APIView):
     permission_classes = [CanSeeAvailability]
+    access_area = "sales"  # or any of AREAS
 
     def get(self, request, pk: int, division: str):
         item = get_object_or_404(Item, pk=pk)

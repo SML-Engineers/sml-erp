@@ -356,6 +356,8 @@ export interface CostingPage {
   exchange_rate: string;
   quote_date: string;
   can_edit: boolean;
+  /** SSCL inside the customer's unit price (owner, 25 Dec 2026). */
+  sscl_in_price?: boolean;
   default_method: CostingMethod;
   defaults: { overhead_pct: string; margin_pct: string; setup_rate: string } | null;
   materials: { id: number; code: string; name: string; kind: string; form: string; density: string | null; rate: string; last_paid?: LastPaid | null }[];
@@ -408,8 +410,15 @@ export const saveLineCosting = (id: number, lineNo: number, input: CostingInput)
 export const removeLineCosting = (id: number, lineNo: number) =>
   apiSend<CostingPage>("DELETE", `/quotations/${id}/costing/${lineNo}/`);
 /** "Use this price": the costing's suggested price for one quantity goes on the line (owner, 19 Nov 2026). */
-export const applyCostingPrice = (id: number, lineNo: number, quantity: string) =>
-  apiSend<CostingPage>("POST", `/quotations/${id}/costing/${lineNo}/use-price/`, { quantity });
+/** Owner, 25 Dec 2026: the price may be rounded off to the nearest (or up to) 1, 5, 10, 50
+ * or 100; "" leaves it as worked out. */
+export type PriceRounding = { round_to: string; round_mode: "nearest" | "up" };
+
+export const applyCostingPrice = (id: number, lineNo: number, quantity: string, rounding?: PriceRounding) =>
+  apiSend<CostingPage>("POST", `/quotations/${id}/costing/${lineNo}/use-price/`, {
+    quantity,
+    ...(rounding && rounding.round_to ? rounding : {}),
+  });
 
 // --- Workshop quotations from drawings (owner, 24 Dec 2026) ------------------------------
 
@@ -443,6 +452,8 @@ export interface DrawingAnalysis {
   files: string[];
   skipped: { file: string; reason: string }[];
   instructions: string;
+  /** The machines the maker chose for the job when asking (owner, 25 Dec 2026). */
+  machine_choice?: MachineChoice;
   result: DrawingProposal | null;
   requested_by: string;
   requested_at: string;
@@ -459,12 +470,32 @@ export interface DrawingAnalysisState {
   earlier?: DrawingAnalysis[];
   /** For a revision or copy: the quotation it came from whose line has readings. */
   original?: { id: number; label: string } | null;
+  /** The sections with working machines that the maker can choose from for the job. */
+  sections?: MachineSection[];
+}
+
+export type MachineControl = "any" | "cnc" | "manual";
+export interface MachineSection {
+  id: number;
+  name: string;
+  /** "cnc", "manual", or "" when the section is not yet set as either (Settings, Factory). */
+  category: "cnc" | "manual" | "";
+}
+export interface MachineChoice {
+  control: MachineControl;
+  sections: MachineSection[];
+  text?: string;
 }
 
 export const getDrawingAnalysis = (id: number, lineNo: number) =>
   apiGet<DrawingAnalysisState>(`/quotations/${id}/costing/${lineNo}/drawing-analysis/`);
-export const askDrawingAnalysis = (id: number, lineNo: number, instructions: string) =>
-  apiSend<DrawingAnalysisState>("POST", `/quotations/${id}/costing/${lineNo}/drawing-analysis/`, { instructions });
+export const askDrawingAnalysis = (
+  id: number,
+  lineNo: number,
+  instructions: string,
+  control: MachineControl = "any",
+  sections: number[] = [],
+) => apiSend<DrawingAnalysisState>("POST", `/quotations/${id}/costing/${lineNo}/drawing-analysis/`, { instructions, control, sections });
 export function readMaterialList(id: number, lineNo: number, file: File) {
   const form = new FormData();
   form.append("file", file);

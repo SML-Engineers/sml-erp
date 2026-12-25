@@ -1111,3 +1111,26 @@ test("an approved quotation names its payment terms beside the valid-until date"
   renderAt("/quotations/12", <QuotationPage />, "/quotations/:id");
   expect(await screen.findByText(/Valid until 2026-11-07 · payment terms 60 days · FOB/)).toBeInTheDocument();
 });
+
+// Owner, 25 Dec 2026: "the unit price should be able to round off when it is needed".
+test("Use this price can round the price off, only when asked", async () => {
+  const calls = mockApi({
+    "GET /api/v1/quotations/12/costing/": { body: { ...costingPage, lines: [costedLine] } },
+    "POST /api/v1/quotations/12/costing/1/use-price/": { body: { ...costingPage, lines: [costedLine] } },
+  });
+  renderAt("/quotations/12/costing", <QuotationCostingPage />, "/quotations/:id/costing");
+  const table = await screen.findByRole("table", { name: "Price build-up, line 1" });
+  expect(screen.getByLabelText('Round off "Use this price" to')).toHaveValue("");
+  fireEvent.change(screen.getByLabelText('Round off "Use this price" to'), { target: { value: "50" } });
+  fireEvent.change(screen.getByLabelText("How"), { target: { value: "up" } });
+  fireEvent.click(within(table).getAllByRole("button", { name: /Use the suggested price for/ })[0]);
+  await waitFor(() =>
+    expect(calls).toHaveBeenCalledWith(
+      "/api/v1/quotations/12/costing/1/use-price/",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ quantity: costedLine.results![0].quantity, round_to: "50", round_mode: "up" }),
+      }),
+    ),
+  );
+});

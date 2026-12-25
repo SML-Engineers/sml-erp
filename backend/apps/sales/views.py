@@ -704,7 +704,14 @@ class QuotationLineUsePriceView(_Sales):
     def post(self, request, pk, line_no):
         quotation = _costing_quotation(request, pk)
         try:
-            costing.use_price(request.user, quotation, line_no, request.data.get("quantity"))
+            costing.use_price(
+                request.user,
+                quotation,
+                line_no,
+                request.data.get("quantity"),
+                round_to=request.data.get("round_to"),
+                mode=request.data.get("round_mode") or "nearest",
+            )
         except SalesError as error:
             return _error(error)
         return Response(costing.page(request.user, Quotation.objects.get(pk=quotation.pk)))
@@ -735,14 +742,23 @@ class DrawingAnalysisView(_Sales):
                 "analysis": None if latest is None else drawing_analysis.body(latest),
                 "earlier": drawing_analysis.earlier(quotation, line_no),
                 "original": drawing_analysis.original(quotation, line_no),
+                "sections": drawing_analysis.sections(quotation),
             }
         )
 
     def post(self, request, pk, line_no):
         quotation = _costing_quotation(request, pk)
         try:
+            sections = request.data.get("sections") or []
+            if not isinstance(sections, list):
+                raise SalesError("Choose machine types from the list.")
             analysis = drawing_analysis.start(
-                request.user, quotation, line_no, str(request.data.get("instructions", ""))
+                request.user,
+                quotation,
+                line_no,
+                str(request.data.get("instructions", "")),
+                control=str(request.data.get("control") or drawing_analysis.ANY),
+                section_ids=sections,
             )
         except SalesError as error:
             return _error(error)

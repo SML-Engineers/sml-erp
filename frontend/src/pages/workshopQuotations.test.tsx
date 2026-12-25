@@ -93,7 +93,7 @@ test("Claude's proposal from the drawing goes into the form, to be checked and s
   expect(within(panel).getByText("Is heat treatment needed?")).toBeInTheDocument();
   expect(within(panel).getByText(/C-LAT-01: Face and turn – setup 1.5 h, 14 min per piece/)).toBeInTheDocument();
   const [, asked] = calls.mock.calls.find(([url, init]) => url === "/api/v1/quotations/12/costing/1/drawing-analysis/" && init?.method === "POST")!;
-  expect(JSON.parse(String(asked!.body))).toEqual({ instructions: "Customer supplies the bar" });
+  expect(JSON.parse(String(asked!.body))).toEqual({ instructions: "Customer supplies the bar", control: "any", sections: [] });
 
   fireEvent.click(within(panel).getByRole("button", { name: "Use these in the costing" }));
   expect(within(panel).getByText(/Check every figure/)).toBeInTheDocument();
@@ -244,4 +244,34 @@ test("after the draft, Claude's readings stay on the costing page, the earlier o
   expect(within(saved).getByRole("link", { name: "quotation QL26120901 Rev 0" })).toHaveAttribute("href", "/quotations/9/costing");
   // Read-only: nothing can be asked or loaded into the costing.
   expect(within(saved).queryByRole("button")).toBeNull();
+});
+
+test("the maker chooses the machines for the job, and the reading shows the choice", async () => {
+  const sections = [
+    { id: 1, name: "CNC EDM", category: "cnc" },
+    { id: 2, name: "CNC Milling", category: "cnc" },
+    { id: 3, name: "Manual Lathe", category: "manual" },
+    { id: 4, name: "Old Shaper", category: "" },
+  ];
+  const chosen = { ...done, machine_choice: { control: "cnc", sections: [sections[0]] } };
+  const calls = mockApi({
+    "GET /api/v1/quotations/12/costing/": { body: page },
+    "GET /api/v1/quotations/12/costing/1/drawing-analysis/": { body: { configured: true, analysis: null, sections } },
+    "POST /api/v1/quotations/12/costing/1/drawing-analysis/": { body: { configured: true, analysis: chosen, sections } },
+  });
+  renderAt("/quotations/12/costing", <QuotationCostingPage />, "/quotations/:id/costing");
+  const panel = await screen.findByRole("region", { name: "Suggest from drawing (Claude)" });
+  const machines = await within(panel).findByRole("group", { name: "Machines for this job" });
+  // Not guessed: a section with no CNC or manual setting is named, with where to set it.
+  expect(within(machines).getByText(/Not set as CNC or manual.*Old Shaper/)).toBeInTheDocument();
+  expect(within(machines).getByRole("link", { name: "Set them in Settings, Factory" })).toHaveAttribute("href", "/settings/factory");
+  fireEvent.change(within(machines).getByLabelText("Use"), { target: { value: "cnc" } });
+  // Only CNC types are offered once CNC only is chosen.
+  expect(within(machines).queryByLabelText("Manual Lathe")).not.toBeInTheDocument();
+  fireEvent.click(within(machines).getByLabelText("CNC EDM"));
+  fireEvent.click(within(panel).getByRole("button", { name: "Read the drawing" }));
+
+  expect(await within(panel).findByText("Machines chosen: CNC machines only: CNC EDM")).toBeInTheDocument();
+  const [, asked] = calls.mock.calls.find(([url, init]) => url === "/api/v1/quotations/12/costing/1/drawing-analysis/" && init?.method === "POST")!;
+  expect(JSON.parse(String(asked!.body))).toEqual({ instructions: "", control: "cnc", sections: [1] });
 });

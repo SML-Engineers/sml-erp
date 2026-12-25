@@ -8,6 +8,9 @@ import LastPaidNote from "../components/LastPaidNote";
 import {
   applyCostingPrice,
   askDrawingAnalysis,
+  type MachineChoice,
+  type MachineControl,
+  type MachineSection,
   costingWorkbookUrl,
   getCosting,
   getDrawingAnalysis,
@@ -35,6 +38,9 @@ import {
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { codeAndName } from "../lib/words";
+
+// Owner, 25 Dec 2026: what "Use this price" may round off to.
+const ROUND_STEPS = ["1", "5", "10", "50", "100"];
 
 /** The sizes asked for each form of stock; other forms are weighed. */
 const SIZES: Record<string, string[]> = {
@@ -691,8 +697,12 @@ function Results({ page, line, results }: { page: CostingPage; line: CostingLine
   // "Use this price" (owner, 19 Nov 2026): the suggested price goes on the quotation line, or
   // on that quantity break, and the quotation is saved again.
   const queryClient = useQueryClient();
+  // Owner, 25 Dec 2026: round the price off when wanted (never by itself).
+  const [roundTo, setRoundTo] = useState("");
+  const [roundMode, setRoundMode] = useState<"nearest" | "up">("nearest");
   const applyPrice = useMutation({
-    mutationFn: (quantity: string) => applyCostingPrice(page.quotation_id, line.line_no, quantity),
+    mutationFn: (quantity: string) =>
+      applyCostingPrice(page.quotation_id, line.line_no, quantity, { round_to: roundTo, round_mode: roundMode }),
     onSuccess: (latest) => {
       queryClient.setQueryData([...quotationsKey, "costing", String(page.quotation_id)], latest);
       void queryClient.invalidateQueries({ queryKey: [...quotationsKey, "one", String(page.quotation_id)] });
@@ -746,6 +756,31 @@ function Results({ page, line, results }: { page: CostingPage; line: CostingLine
           </tfoot>
         )}
       </table>
+      {page.can_edit && line.costing && (
+        <div className="toolbar">
+          <label>
+            {t("quoteCosting.roundTo")}
+            <select value={roundTo} onChange={(e) => setRoundTo(e.target.value)}>
+              <option value="">{t("quoteCosting.noRounding")}</option>
+              {ROUND_STEPS.map((step) => (
+                <option key={step} value={step}>
+                  {step}
+                </option>
+              ))}
+            </select>
+          </label>
+          {roundTo && (
+            <label>
+              {t("quoteCosting.roundHow")}
+              <select value={roundMode} onChange={(e) => setRoundMode(e.target.value as "nearest" | "up")}>
+                <option value="nearest">{t("quoteCosting.roundNearest")}</option>
+                <option value="up">{t("quoteCosting.roundUp")}</option>
+              </select>
+            </label>
+          )}
+          <p className="muted">{t(page.sscl_in_price ? "quoteCosting.roundHelpSscl" : "quoteCosting.roundHelp")}</p>
+        </div>
+      )}
       <ErrorLine error={applyPrice.error} />
       {moulding && results[0].hours_per_1000 && (
         <p className="muted">{t("quoteCosting.hoursPer1000", { hours: results[0].hours_per_1000 })}</p>
@@ -969,6 +1004,8 @@ function DrawingPanel({ page, line, onUse }: { page: CostingPage; line: CostingL
   const queryClient = useQueryClient();
   const key = [...quotationsKey, "drawing", String(page.quotation_id), line.line_no];
   const [notes, setNotes] = useState("");
+  const [control, setControl] = useState<MachineControl>("any");
+  const [ticked, setTicked] = useState<number[]>([]);
   const [used, setUsed] = useState(false);
   const state = useQuery({
     queryKey: key,
@@ -977,7 +1014,7 @@ function DrawingPanel({ page, line, onUse }: { page: CostingPage; line: CostingL
     refetchInterval: (query) => (query.state.data?.analysis?.status === "pending" ? 4000 : false),
   });
   const ask = useMutation({
-    mutationFn: () => askDrawingAnalysis(page.quotation_id, line.line_no, notes),
+    mutationFn: () => askDrawingAnalysis(page.quotation_id, line.line_no, notes, control, ticked),
     onSuccess: (latest) => {
       setUsed(false);
       queryClient.setQueryData(key, latest);
@@ -1000,6 +1037,13 @@ function DrawingPanel({ page, line, onUse }: { page: CostingPage; line: CostingL
             {t("quoteCosting.drawing.notes")}
             <textarea rows={2} value={notes} maxLength={2000} placeholder={t("quoteCosting.drawing.notesPlaceholder")} onChange={(e) => setNotes(e.target.value)} />
           </label>
+          <MachinesForTheJob
+            sections={state.data?.sections ?? []}
+            control={control}
+            ticked={ticked}
+            onControl={setControl}
+            onTicked={setTicked}
+          />
           <p>
             <button type="button" className="secondary" disabled={ask.isPending || analysis?.status === "pending"} onClick={() => ask.mutate()}>
               {analysis ? t("quoteCosting.drawing.askAgain") : t("quoteCosting.drawing.ask")}
@@ -1012,6 +1056,7 @@ function DrawingPanel({ page, line, onUse }: { page: CostingPage; line: CostingL
                 {t("quoteCosting.drawing.by", { name: analysis.requested_by, when: formatDateTime(analysis.requested_at) })}
                 {analysis.files.length > 0 && ` · ${t("quoteCosting.drawing.read", { files: analysis.files.join(", ") })}`}
               </p>
+              <ChoiceWas choice={analysis.machine_choice} />
               {analysis.skipped.map((s) => (
                 <p key={s.file} className="notice">
                   {t("quoteCosting.drawing.skipped", { file: s.file, reason: s.reason })}
@@ -1053,6 +1098,76 @@ function DrawingPanel({ page, line, onUse }: { page: CostingPage; line: CostingL
 }
 
 /** One of Claude's readings as it was recorded: who asked, when, their notes and the answer. */
+/** Which machines the job may use (owner, 25 Dec 2026): CNC only, manual only or either, and
+ * optionally particular sections. Claude is offered only those machines. */
+function MachinesForTheJob({
+  sections,
+  control,
+  ticked,
+  onControl,
+  onTicked,
+}: {
+  sections: MachineSection[];
+  control: MachineControl;
+  ticked: number[];
+  onControl: (control: MachineControl) => void;
+  onTicked: (ids: number[]) => void;
+}) {
+  const { t } = useTranslation();
+  const fits = (s: MachineSection) => control === "any" || s.category === control;
+  const shown = sections.filter(fits);
+  const unset = sections.filter((s) => !s.category);
+  return (
+    <fieldset>
+      <legend>{t("quoteCosting.drawing.machines.title")}</legend>
+      <label>
+        {t("quoteCosting.drawing.machines.control")}
+        <select
+          value={control}
+          onChange={(e) => {
+            const next = e.target.value as MachineControl;
+            onControl(next);
+            // A ticked section of the other kind no longer applies.
+            onTicked(ticked.filter((id) => sections.some((s) => s.id === id && (next === "any" || s.category === next))));
+          }}
+        >
+          <option value="any">{t("quoteCosting.drawing.machines.any")}</option>
+          <option value="cnc">{t("quoteCosting.drawing.machines.cnc")}</option>
+          <option value="manual">{t("quoteCosting.drawing.machines.manual")}</option>
+        </select>
+      </label>
+      {shown.length > 0 && (
+        <>
+          <p className="muted">{t("quoteCosting.drawing.machines.typesHelp")}</p>
+          {shown.map((s) => (
+            <label key={s.id} className="check">
+              <input
+                type="checkbox"
+                checked={ticked.includes(s.id)}
+                onChange={(e) => onTicked(e.target.checked ? [...ticked, s.id] : ticked.filter((id) => id !== s.id))}
+              />{" "}
+              {s.name}
+            </label>
+          ))}
+        </>
+      )}
+      {unset.length > 0 && (
+        <p className="notice">
+          {t("quoteCosting.drawing.machines.unset", { names: unset.map((s) => s.name).join(", ") })} <Link to="/settings/factory">{t("quoteCosting.drawing.machines.factory")}</Link>
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+function ChoiceWas({ choice }: { choice: MachineChoice | undefined }) {
+  const { t } = useTranslation();
+  if (!choice || (choice.control === "any" && choice.sections.length === 0)) return null;
+  const kind = t(`quoteCosting.drawing.machines.${choice.control}`);
+  const names = choice.sections.map((s) => s.name).join(", ");
+  return <p className="muted">{t("quoteCosting.drawing.machines.were", { machines: names ? `${kind}: ${names}` : kind })}</p>;
+}
+
 function Reading({ analysis }: { analysis: DrawingAnalysis }) {
   const { t } = useTranslation();
   return (
@@ -1062,6 +1177,7 @@ function Reading({ analysis }: { analysis: DrawingAnalysis }) {
         {analysis.files.length > 0 && ` · ${t("quoteCosting.drawing.read", { files: analysis.files.join(", ") })}`}
       </p>
       {analysis.instructions && <p className="muted">{t("quoteCosting.drawing.notesWere", { notes: analysis.instructions })}</p>}
+      <ChoiceWas choice={analysis.machine_choice} />
       {analysis.status === "failed" && <p className="form-error">{t("quoteCosting.drawing.failed", { error: analysis.error })}</p>}
       {analysis.status === "pending" && <p role="status">{t("quoteCosting.drawing.working")}</p>}
       {analysis.status === "done" && analysis.result && <Proposal result={analysis.result} />}

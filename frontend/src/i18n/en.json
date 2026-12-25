@@ -1940,6 +1940,13 @@
     "masterbatchSummary": "Masterbatch {{code}} {{pct}}%.",
     "resinUsed": "{{material}} at LKR {{rate}} per kg.",
     "usePrice": "Use this price",
+    "roundTo": "Round off \"Use this price\" to",
+    "noRounding": "No rounding",
+    "roundHow": "How",
+    "roundNearest": "To the nearest",
+    "roundUp": "Up",
+    "roundHelp": "Only when you press \"Use this price\". The margin row then shows the margin of the rounded price.",
+    "roundHelpSscl": "Only when you press \"Use this price\". The price with SSCL, the one the customer sees, is rounded; the margin row then shows the margin of the rounded price.",
     "usePriceFor": "Use the suggested price for {{quantity}} {{unit}}",
     "downloadExcel": "Download costing and offer (Excel)",
     "materialItems": "Material items (raw material and bought-in parts)",
@@ -2013,7 +2020,18 @@
       "originalBefore": "Readings made before this revision or copy:",
       "original": "quotation {{label}}",
       "savedTitle": "Claude's readings of the drawing",
-      "savedHelp": "As Claude read the drawing at the time; the costing above may have changed since."
+      "savedHelp": "As Claude read the drawing at the time; the costing above may have changed since.",
+      "machines": {
+        "title": "Machines for this job",
+        "control": "Use",
+        "any": "CNC or manual machines",
+        "cnc": "CNC machines only",
+        "manual": "Manual machines only",
+        "typesHelp": "Tick machine types to use only those (leave all unticked to allow every type above):",
+        "unset": "Not set as CNC or manual, so left out when you choose CNC or manual only: {{names}}.",
+        "factory": "Set them in Settings, Factory",
+        "were": "Machines chosen: {{machines}}"
+      }
     },
     "enterPrice": "Enter the price",
     "itemNo": "Item {{r}}",

@@ -44,7 +44,7 @@ quotation is a draft. It is never part of anything the customer receives.
 
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.db import transaction
 from django.utils import timezone
@@ -805,19 +805,46 @@ def remove(user: User, quotation: Quotation, line_no: int) -> None:
         QuotationCosting.objects.filter(line__quotation=quotation, line__line_no=line_no).delete()
 
 
-def use_price(user: User, quotation: Quotation, line_no: int, quantity) -> Quotation:
+# Rounding the price put on the line (owner, 25 Dec 2026: "the unit price should be able to
+# round off when it is needed"): to the nearest, or up to, a whole number of these.
+ROUND_STEPS = (Decimal("1"), Decimal("5"), Decimal("10"), Decimal("50"), Decimal("100"))
+ROUND_MODES = ("nearest", "up")
+
+
+def round_price(price: Decimal, step, mode: str = "nearest") -> Decimal:
+    """`price` rounded to a whole number of `step` (1, 5, 10, 50 or 100), to the nearest
+    (a half goes up) or up; never below one step."""
+    try:
+        step = Decimal(str(step))
+    except InvalidOperation:
+        step = None
+    if step not in ROUND_STEPS:
+        raise SalesError("Round to 1, 5, 10, 50 or 100.")
+    if mode not in ROUND_MODES:
+        raise SalesError("Round to the nearest or up.")
+    how = ROUND_CEILING if mode == "up" else ROUND_HALF_UP
+    steps = (Decimal(price) / step).quantize(Decimal("1"), how)
+    return (max(steps, Decimal("1")) * step).quantize(CENT)
+
+
+def use_price(
+    user: User, quotation: Quotation, line_no: int, quantity, *, round_to=None, mode="nearest"
+) -> Quotation:
     """Put the suggested price for one quantity (the line's own, or one of its quantity
     breaks) on the quotation, as the saved costing works it out (owner, 19 Nov 2026: the
     "Use this price" button). The quotation is saved again as usual (taxes, totals); with a
     quotation discount the price before the discount is set, so the net price is the
-    suggested one."""
+    suggested one. With `round_to`, the price put on the line (the one the customer reads,
+    SSCL included when it is inside the price) is rounded off; the margin shown follows."""
     from . import services
 
     with transaction.atomic():
-        return _use_price(services, user, quotation, line_no, quantity)
+        return _use_price(services, user, quotation, line_no, quantity, round_to, mode)
 
 
-def _use_price(services, user: User, quotation: Quotation, line_no: int, quantity) -> Quotation:
+def _use_price(
+    services, user: User, quotation: Quotation, line_no: int, quantity, round_to, mode
+) -> Quotation:
     quotation = Quotation.objects.select_for_update().get(pk=quotation.pk)
     if not can_edit(user, quotation):
         raise SalesError(
@@ -839,6 +866,8 @@ def _use_price(services, user: User, quotation: Quotation, line_no: int, quantit
         suggested = pricing.with_sscl(line.tax_code, suggested, quotation.quote_date)
     keep = 1 - quotation.discount_pct / HUNDRED
     price = (suggested / keep).quantize(CENT, ROUND_HALF_UP) if keep > 0 else suggested
+    if round_to not in (None, ""):
+        price = round_price(price, round_to, mode or "nearest")
 
     inputs = []
     for x in lines:
@@ -993,6 +1022,7 @@ def page(user: User, quotation: Quotation) -> dict:
         "exchange_rate": str(quotation.exchange_rate),
         "quote_date": on,
         "can_edit": editable,
+        "sscl_in_price": quotation.sscl_in_price,
         "default_method": default_method(quotation),
         # Workshop quotations from drawings (owner, 24 Dec 2026): Claude is set up on the
         # server (an API key), so the "Suggest from drawing" button can be offered.

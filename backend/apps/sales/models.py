@@ -538,6 +538,9 @@ class DrawingAnalysis(models.Model):
     # The files read and the files that could not be read (e.g. DWG), with the reason.
     files = models.JSONField(default=list)
     skipped = models.JSONField(default=list)
+    # The machines the maker chose for the job: {"control": "any"|"cnc"|"manual",
+    # "sections": [{"id", "name", "category"}]}, as they were when Claude was asked.
+    machine_choice = models.JSONField(default=dict, blank=True)
     result = models.JSONField(null=True, blank=True)
     error = models.TextField(blank=True)
     input_tokens = models.PositiveIntegerField(default=0)

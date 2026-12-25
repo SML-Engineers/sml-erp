@@ -61,6 +61,23 @@ def tax_summary(quotation: Quotation):
     )
 
 
+def _set_text(line) -> str:
+    """The parts of a set under its description (owner, 25 Dec 2026: "1 set = 3 pcs")."""
+    parts = list(line.set_parts.order_by("line_no"))
+    units = {p.unit for p in parts}
+    total = sum((p.qty_per_set for p in parts), Decimal("0"))
+    text = f"\n1 set = {qty(total)} {units.pop()}:" if len(units) == 1 else "\nEach set holds:"
+    for p in parts:
+        text += f"\n  {qty(p.qty_per_set)} × {p.description}"
+        if p.drawing_no:
+            text += (
+                f" (drawing {p.drawing_no}"
+                + (f" rev {p.drawing_rev}" if p.drawing_rev else "")
+                + ")"
+            )
+    return text
+
+
 def document(quotation: Quotation) -> Document:
     currency = quotation.currency.code
     customer = quotation.customer
@@ -68,7 +85,9 @@ def document(quotation: Quotation) -> Document:
     lines = []
     inside = quotation.sscl_in_price
     shown = customer_lines(
-        quotation.lines.prefetch_related("breaks").select_related("tax_code"),
+        quotation.lines.filter(set_line__isnull=True)
+        .prefetch_related("breaks")
+        .select_related("tax_code"),
         quotation.quote_date,
         inside=inside,
         discount_pct=quotation.discount_pct,
@@ -84,6 +103,8 @@ def document(quotation: Quotation) -> Document:
             )
         if line.is_tooling:
             text += "\n(Tooling – charged once)"
+        if line.is_set:
+            text += _set_text(line)
         for b in line.breaks.all():
             text += f"\nFor {qty(b.quantity)} {line.unit}: {currency} {money(b.unit_price)} each"
         if line.min_order_qty:

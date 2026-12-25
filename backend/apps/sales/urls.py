@@ -133,6 +133,11 @@ urlpatterns = [
     path("receivables/days-to-pay/", rrv.DaysToPayView.as_view(), name="days-to-pay"),
     path("receivables/price-list/", rrv.PriceListView.as_view(), name="customer-price-list"),
     path(
+        "customers/<int:pk>/glance/",
+        receivable_views.CustomerGlanceView.as_view(),
+        name="customer-glance",
+    ),
+    path(
         "receivables/statements/<int:pk>/",
         receivable_views.StatementView.as_view(),
         name="customer-statement",
@@ -307,6 +312,11 @@ urlpatterns = [
         "delivery-notes/<int:pk>/cancel/",
         delivery_views.DeliveryCancelView.as_view(),
         name="delivery-cancel",
+    ),
+    path(
+        "delivery-notes/<int:pk>/lines/<int:line>/whole-set/",
+        delivery_views.DeliveryWholeSetView.as_view(),
+        name="delivery-whole-set",
     ),
     path(
         "delivery-notes/<int:pk>/pdf/",

@@ -489,7 +489,21 @@ function ReadOnly({ order }: { order: SalesOrderDetail }) {
             {order.lines.map((l) => (
               <tr key={l.line_no}>
                 <td>{l.line_no}</td>
-                <td>{l.description}</td>
+                <td>
+                  {l.description}
+                  {(l.set_parts ?? []).map((p) => (
+                    <div key={p.id} className="muted">
+                      {t("salesOrders.setPart", {
+                        part: p.description,
+                        per: formatQuantity(p.qty_per_set),
+                        unit: p.unit,
+                        delivered: formatQuantity(p.delivered),
+                        ordered: formatQuantity(p.ordered),
+                        left: formatQuantity(p.to_deliver),
+                      })}
+                    </div>
+                  ))}
+                </td>
                 <td className="num">
                   {formatQuantity(l.quantity)} {l.unit}
                 </td>
@@ -501,6 +515,7 @@ function ReadOnly({ order }: { order: SalesOrderDetail }) {
                   {(l.production ?? []).map((p) => (
                     <div key={`${p.kind}${p.id}`}>
                       <Link to={p.kind === "job" ? `/job-orders?job=${p.id}` : `/production-orders?order=${p.id}`}>{p.number}</Link>{" "}
+                      {p.set_part && `${p.set_part}: `}
                       {t("salesOrders.productionMade", { status: p.status_label, made: formatQuantity(p.made), quantity: formatQuantity(p.quantity) })}
                     </div>
                   ))}

@@ -331,6 +331,14 @@ def _offer(workbook, quotation: Quotation) -> None:
     for line in quotation.lines.all():
         row += 1
         drawing = " Rev ".join(x for x in (line.drawing_no, line.drawing_rev) if x)
+        if line.is_part:
+            # Inside a set (owner, 25 Dec 2026): the set has the price.
+            text = (
+                f"  Part of the set: {line.qty_per_set.normalize():f} per set – {line.description}"
+            )
+            _put(sheet, row, [line.line_no, text, drawing, line.quantity, line.unit], money)
+            sheet.cell(row=row, column=2).alignment = Alignment(wrap_text=True, vertical="top")
+            continue
         _put(
             sheet,
             row,
@@ -437,11 +445,15 @@ def _summary(workbook, quotation: Quotation, lines) -> None:
     )
     formats = {n: MONEY for n in range(3, 3 + len(SUMMARY_COLUMNS))} | {2: QTY}
     for line, saved in lines:
-        if saved is None:
+        if line.is_set:
+            found = costing.set_results(line, quotation.exchange_rate)
+        elif saved is None:
             row += 1
             _put(sheet, row, [line.line_no, line.quantity, "No costing"], {2: QTY})
             continue
-        for result in costing.results(saved, line, quotation.exchange_rate):
+        else:
+            found = costing.results(saved, line, quotation.exchange_rate)
+        for result in found:
             row += 1
             _put(
                 sheet,

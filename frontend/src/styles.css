@@ -1656,6 +1656,16 @@ fieldset.quote-line legend {
   padding: 0 6px;
 }
 
+/* A part inside a set (owner, 25 Dec 2026): set in under its set line. */
+fieldset.quote-line.set-part {
+  margin-left: 24px;
+  border-style: dashed;
+}
+
+tr.set-part-row td:nth-child(2) {
+  padding-left: 24px;
+}
+
 fieldset.quote-line textarea {
   width: 100%;
 }
@@ -2343,6 +2353,39 @@ tr.map-row-start td {
 
 p > .map-link:first-child {
   margin-left: 0;
+}
+
+/* --- One customer at a glance (owner, 25 Dec 2026) --- */
+.glance .tile .muted {
+  font-size: 0.8rem;
+}
+
+.glance .tile-figure.form-error {
+  font-size: 1.5rem;
+  margin: 0;
+  color: var(--color-danger-text);
+}
+
+.glance-band {
+  display: inline-block;
+  margin-right: 16px;
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+
+.glance-band strong {
+  color: var(--color-text);
+}
+
+@media (max-width: 640px) {
+  .glance .tiles {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .glance .tile-figure,
+  .glance .tile-figure.form-error {
+    font-size: 1.15rem;
+  }
 }
 
 /* Small report charts (owner, 25 Dec 2026). */

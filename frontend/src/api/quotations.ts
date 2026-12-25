@@ -46,6 +46,11 @@ export interface QuotationLine {
   unit_price: string;
   /** The mould or other tooling, charged once. */
   is_tooling: boolean;
+  /** A set of parts (owner, 25 Dec 2026): one price; its parts follow it. */
+  is_set?: boolean;
+  /** For a part of a set: the set's line number, and how many go in one set. */
+  set_line_no?: number | null;
+  qty_per_set?: string | null;
   tax_code: string | null;
   amount: string;
   discount: string;
@@ -157,6 +162,9 @@ export interface LineInput {
   min_order_qty: string | null;
   unit_price: string;
   is_tooling?: boolean;
+  /** A set line; its parts follow it with their quantity per set (and no price or tax). */
+  is_set?: boolean;
+  qty_per_set?: string | null;
   tax_code: string | null;
   breaks: QtyBreak[];
 }
@@ -333,6 +341,8 @@ export interface CostingResult {
   quoted_price_lkr: string;
   quoted_margin_pct: string | null;
   below_cost: boolean;
+  /** For a set: the lines of parts not costed yet. */
+  uncosted_parts?: number[];
 }
 
 export interface CostingLine {
@@ -343,6 +353,10 @@ export interface CostingLine {
   unit: string;
   unit_price: string;
   is_tooling: boolean;
+  /** A set is costed through its parts; a part has no price of its own. */
+  is_set?: boolean;
+  set_line_no?: number | null;
+  qty_per_set?: string | null;
   costing: LineCosting | null;
   results: CostingResult[] | null;
 }

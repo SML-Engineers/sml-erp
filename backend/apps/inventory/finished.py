@@ -26,10 +26,19 @@ ZERO = Decimal("0")
 K = StockMovement.Kind
 
 
-def part_for(order_line) -> Item | None:
-    """The finished part of a sales order line: of its production orders, else its jobs."""
+def part_for(order_line, part=None) -> Item | None:
+    """The finished part of a sales order line: of its production orders, else its jobs. For
+    a part of a set (`part`, a quotation line), the part of its jobs."""
     from apps.production.models import JobOrder, ProductionOrder
 
+    if part is not None:
+        job = (
+            JobOrder.objects.filter(sales_line=order_line, set_part=part, item__isnull=False)
+            .exclude(status=JobOrder.Status.CANCELLED)
+            .select_related("item")
+            .first()
+        )
+        return job.item if job else None
     order = (
         ProductionOrder.objects.filter(sales_line=order_line)
         .exclude(status=ProductionOrder.Status.CANCELLED)
@@ -59,15 +68,23 @@ def deliver(user, note) -> None:
     store = Store.objects.filter(
         division=order.division, kind=Store.Kind.MAIN, is_active=True
     ).first()
-    lines = [x for x in note.lines.select_related("item", "order_line") if x.item_id]
+    # What leaves: each line's part, or for a set (owner, 25 Dec 2026) each of its parts.
+    lines = []
+    for x in note.lines.select_related("item", "order_line"):
+        rows = list(x.set_parts.select_related("item", "part"))
+        if rows:
+            lines += [
+                (r, f"Line {x.order_line.line_no}, {r.part.description}") for r in rows if r.item_id
+            ]
+        elif x.item_id:
+            lines.append((x, f"Line {x.order_line.line_no}"))
     if not lines:
         return
     if store is None:
         raise StockError(f"Division {order.division.code} has no main store for finished parts.")
     Store.objects.select_for_update().filter(pk=store.pk).first()
     plan, taken = [], {}
-    for x in lines:
-        where = f"Line {x.order_line.line_no}"
+    for x, where in lines:
         item = check_part(x.item, where)
         left, value_of_line = x.quantity, ZERO
         for lot, on_hand in issues.lots(item, store):
@@ -92,6 +109,11 @@ def deliver(user, note) -> None:
             )
         x.cost = value_of_line
         x.save(update_fields=["cost"])
+    for x in note.lines.all():
+        parts = list(x.set_parts.all())
+        if parts:
+            x.cost = sum((r.cost for r in parts), ZERO)
+            x.save(update_fields=["cost"])
     total = sum((v for *_, v in plan), ZERO)
     entry = None
     if total:
@@ -144,7 +166,7 @@ def deliver(user, note) -> None:
 
 def undeliver(user, note, reason: str) -> None:
     """A cancelled note: its parts come back into the same lots at the same value."""
-    if note.cost_entry_id is None and not note.lines.filter(item__isnull=False).exists():
+    if note.cost_entry_id is None:
         return
     taken = (
         StockMovement.objects.filter(kind=K.DELIVERED, journal_entry=note.cost_entry)
@@ -185,34 +207,41 @@ def take_back(user, credit_note) -> None:
         for x in credit_note.lines.select_related(
             "invoice_line__delivery_line__item", "invoice_line__delivery_line__note"
         )
-        if x.quantity > 0 and x.invoice_line.delivery_line.item_id
+        if x.quantity > 0
     ]
-    if not lines:
-        return
     division = credit_note.division
-    store = Store.objects.filter(division=division, kind=Store.Kind.MAIN, is_active=True).first()
-    if store is None:
-        raise StockError(f"Division {division.code} has no main store for finished parts.")
     plan = []  # (item, lot, quantity, value)
     for x in lines:
         delivered = x.invoice_line.delivery_line
-        item = delivered.item
-        value = ZERO
-        if delivered.cost and delivered.quantity:
-            value = (delivered.cost * x.quantity / delivered.quantity).quantize(
-                Decimal("0.01"), ROUND_HALF_UP
+        # A set (owner, 25 Dec 2026): each part comes back, as many pieces as the sets
+        # returned hold, at the cost its pieces left at.
+        pieces = [
+            (r.item, x.quantity * r.part.qty_per_set, r.quantity, r.cost)
+            for r in delivered.set_parts.select_related("item", "part")
+            if r.item_id
+        ]
+        if not pieces and delivered.item_id:
+            pieces = [(delivered.item, x.quantity, delivered.quantity, delivered.cost)]
+        for item, quantity, left, cost in pieces:
+            value = ZERO
+            if cost and left:
+                value = (cost * min(quantity, left) / left).quantize(Decimal("0.01"), ROUND_HALF_UP)
+            out = (
+                StockMovement.objects.filter(
+                    kind=K.DELIVERED, item=item, journal_entry=delivered.note.cost_entry
+                )
+                .order_by("-id")
+                .first()
+                if delivered.note.cost_entry_id
+                else None
             )
-        out = (
-            StockMovement.objects.filter(
-                kind=K.DELIVERED, item=item, journal_entry=delivered.note.cost_entry
-            )
-            .order_by("-id")
-            .first()
-            if delivered.note.cost_entry_id
-            else None
-        )
-        lot = out.lot_no if out else f"RET-{credit_note.number}"[:40]
-        plan.append((item, lot, x.quantity, value))
+            lot = out.lot_no if out else f"RET-{credit_note.number}"[:40]
+            plan.append((item, lot, quantity, value))
+    if not plan:
+        return
+    store = Store.objects.filter(division=division, kind=Store.Kind.MAIN, is_active=True).first()
+    if store is None:
+        raise StockError(f"Division {division.code} has no main store for finished parts.")
     total = sum((v for *_, v in plan), ZERO)
     entry = None
     if total:

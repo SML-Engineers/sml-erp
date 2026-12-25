@@ -27,6 +27,7 @@ import {
   type JobPurpose,
   type JobValues,
 } from "../api/jobOrders";
+import type { OpenSalesLine } from "../api/productionOrders";
 import OrderCostsPanel from "../components/OrderCostsPanel";
 import OrderClosePanel from "../components/OrderClosePanel";
 import OrderProfitPanel from "../components/OrderProfitPanel";
@@ -237,23 +238,29 @@ function NewJob({
             <label className="wide">
               {t("job.salesLine")}
               <select
-                value={values.sales_line ?? ""}
+                value={values.sales_line ? `${values.sales_line}:${values.set_part ?? ""}` : ""}
                 onChange={(e) => {
                   // Retest round 3: the line's part fills the part code (it can still be changed).
-                  const chosen = lines.data?.results.find((l) => String(l.id) === e.target.value);
-                  setValues({ ...values, sales_line: e.target.value, item: chosen?.part || values.item || "" });
+                  // A set (owner, 25 Dec 2026) is listed part by part: each part has its own job.
+                  const chosen = lines.data?.results.find((l) => lineKey(l) === e.target.value);
+                  setValues({
+                    ...values,
+                    sales_line: chosen ? String(chosen.id) : "",
+                    set_part: chosen?.set_part ? String(chosen.set_part.id) : "",
+                    item: chosen?.part || values.item || "",
+                  });
                 }}
               >
                 <option value="">{t("job.choose")}</option>
                 {lines.data?.results.map((l) => (
-                  <option key={l.id} value={l.id}>
+                  <option key={lineKey(l)} value={lineKey(l)}>
                     {t("prodOrder.lineOption", {
                       order: l.order,
                       line: l.line_no,
                       customer: l.customer,
-                      description: l.description,
+                      description: l.set_part ? t("job.setPart", { set: l.description, part: l.set_part.description }) : l.description,
                       left: formatDecimal(l.left),
-                      unit: l.unit,
+                      unit: l.set_part ? l.set_part.unit : l.unit,
                     })}
                   </option>
                 ))}
@@ -336,6 +343,7 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
         {j.sales_line
           ? t("prodOrder.forLine", { order: j.sales_line.order, line: j.sales_line.line_no, customer: j.sales_line.customer })
           : `${j.purpose_label}${j.mould ? ` ${j.mould}` : ""}`}
+        {j.set_part && <> · {t("job.makesPart", { part: j.set_part.description, per: formatDecimal(j.set_part.qty_per_set), unit: j.set_part.unit })}</>}
         {" · "}
         {j.routing ? t("job.routingRev", { revision: j.routing.revision }) : t("job.noRouting")}
         {j.bom && <> · {t("job.bomRev", { revision: j.bom.revision })}</>}
@@ -1434,4 +1442,9 @@ function TransferPanel({ job, transfer: x, onSaved }: { job: JobOrder; transfer:
       )}
     </section>
   );
+}
+
+/** The choice of a sales order line, or of one part of a set on it. */
+function lineKey(l: OpenSalesLine): string {
+  return `${l.id}:${l.set_part?.id ?? ""}`;
 }

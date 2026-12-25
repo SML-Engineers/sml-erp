@@ -144,6 +144,7 @@ def standard(order) -> dict | None:
     and per-order extras once per order."""
     line = order.sales_line
     quoted = line.quotation_line if line is not None else None
+    quoted = getattr(order, "set_part", None) or quoted  # a part of a set (25 Dec 2026)
     costing = getattr(quoted, "costing", None) if quoted is not None else None
     if costing is None:
         return None
@@ -191,6 +192,9 @@ def revenue(order, good: Decimal) -> tuple[Decimal | None, str]:
         qty += x.quantity
     if qty:
         price, basis = lkr / qty, "invoices"
+        part = getattr(order, "set_part", None)
+        if part is not None:
+            price = price * profit.set_share(part)  # a piece of a part of a set
     else:
         price, basis = profit._price(order), "order"
     if price is None:

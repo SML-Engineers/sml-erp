@@ -13,6 +13,7 @@ from reportlab.platypus import KeepTogether, SimpleDocTemplate, Spacer
 from apps.core.models import Company
 from apps.vouchers.printing import Table
 
+from . import deliveries
 from .document_pdf import (
     GRID,
     MARGIN,
@@ -102,6 +103,7 @@ def _standard(note: DeliveryNote, *, compress: bool = True) -> bytes:
         text = ol.description + (f"\nDrawing {ol.drawing_no}" if ol.drawing_no else "")
         if ol.drawing_no and drawing_rev(ol):
             text += f" rev {drawing_rev(ol)}"
+        text += deliveries.set_text(line)  # a set (owner, 25 Dec 2026)
         unit = "" if ol.unit == "pcs" else f" {ol.unit}"
         rows.append(
             [

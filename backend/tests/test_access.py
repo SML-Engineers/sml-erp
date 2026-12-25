@@ -229,6 +229,9 @@ def test_every_endpoint_declares_its_access():
         "WaitingItemsView",
         # Round 8: the tax code each division's new quotation lines start with; codes only.
         "DefaultTaxCodesView",
+        # One search box for everything (owner, 25 Dec 2026): each kind of record checks its
+        # own list page's area and the user's divisions (apps/core/search.py, test_search.py).
+        "SearchView",
     }
 
     def walk(patterns):

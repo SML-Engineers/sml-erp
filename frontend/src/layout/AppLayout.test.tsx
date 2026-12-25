@@ -87,7 +87,30 @@ test("the user menu signs out", async () => {
 });
 
 test("empty menu sections are left out", () => {
-  expect(visibleMenu(clerk.access).map((s) => s.label)).toEqual(["menu.main", "menu.vouchers"]);
+  expect(visibleMenu(clerk.access).map((s) => s.label)).toEqual(["menu.main", "menu.reports", "menu.vouchers"]);
+});
+
+test("the Reports menu holds only the reports the user's role allows, under their area", () => {
+  // Owner, 25 Dec 2026: one Reports menu grouped by area, as in SAP's.
+  const reports = (access: CurrentUser["access"]) => visibleMenu(access).find((s) => s.label === "menu.reports")?.items ?? [];
+  expect(reports(clerk.access).map((i) => i.label)).toEqual(["rb.title", "voucherReports.title", "apr.title"]);
+  const accountant = { areas: { financial_reports: ["view"], accounting: ["view"], dashboard: ["view"] }, actions: [], divisions: "all" } as CurrentUser["access"];
+  const items = reports(accountant);
+  expect(items.find((i) => i.label === "fr.title")?.group).toBe("menu.rg.financials");
+  expect(items.find((i) => i.label === "rr.title")?.group).toBe("menu.rg.salesPurchasing");
+  expect(items.map((i) => i.label)).not.toContain("prr.title");
+  // Each report is in one place only, apart from the stock page, which Stores also works in.
+  const all = visibleMenu({ ...accountant, areas: { ...accountant!.areas, stores: ["view"] } }).flatMap((s) => s.items.map((i) => i.path));
+  expect(all.filter((p) => p === "/reports/financial")).toHaveLength(1);
+  expect(all.filter((p) => p === "/stock")).toHaveLength(2);
+});
+
+test("the Reports menu shows each area's heading once", () => {
+  renderLayout({ ...clerk, access: { areas: { dashboard: ["view"], financial_reports: ["view"], accounting: ["view"] }, actions: [], divisions: "all" } });
+  const menu = screen.getByRole("navigation", { name: "Main menu" });
+  expect(within(menu).getByRole("heading", { name: "Reports" })).toBeInTheDocument();
+  expect(within(menu).getAllByRole("heading", { name: "Financials" })).toHaveLength(1);
+  expect(within(menu).getByRole("link", { name: "Financial reports" })).toHaveAttribute("href", "/reports/financial");
 });
 
 test("My pay and leave is only for people linked to an employee record", () => {

@@ -29,7 +29,7 @@ const customer = {
   open_orders: [
     { id: 3, number: "SO-WS-0003", date: "2026-12-01", status: "delivered", status_label: "Delivered", currency: "LKR", total: "136580.00", link: "/sales-orders/3" },
   ],
-  page: "/receivables/7",
+  page: "/customers/7/glance",
 };
 
 const invoices = {
@@ -148,6 +148,6 @@ test("opening a document from the panel closes it", async () => {
     { me: accountant },
   );
   fireEvent.click(screen.getByRole("button", { name: "More about Lanka Tiles PLC" }));
-  fireEvent.click(await screen.findByRole("link", { name: "Open the customer's statement" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Open the customer at a glance" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });

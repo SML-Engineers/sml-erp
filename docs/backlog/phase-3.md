@@ -1030,3 +1030,12 @@ boxes; preview, reset and history; the Admin and the Director edit. About 15 PRs
     open is left out, a panel they may not see is refused, and figures keep to their
     divisions and come from the same calculations as the receivables, payables, stock and
     ledger reports. Document-to-document links are the relationship map's.
+
+- [x] **Customer at a glance** (owner, 25 Dec 2026, from the SAP Business One review). One page
+  per customer (`/customers/<id>/glance`, linked from Customers and the statement of account):
+  what it owes after advances, overdue by age band, credit still free, open orders with the
+  deliveries still to make, delivered but not yet invoiced, the last price charged for each
+  product, quotations waiting for an answer, recent invoices and receipts. Figures come from
+  the same functions as Receivables, the Open orders report and the company snapshot; each part
+  follows the person's rights and divisions and is left out when they may not see it.
+  `apps/sales/customer_glance.py`, `tests/test_customer_glance.py`.

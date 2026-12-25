@@ -96,9 +96,21 @@ export interface OpenSalesLine extends SalesLine {
   division: string;
   /** The finished part the line is for, when it can be told (blank otherwise). */
   part: string;
+  /** A part of a set (owner, 25 Dec 2026): each part is made on its own job, counted in its pieces. */
+  set_part?: SetPart | null;
   planned: string;
   left: string;
   schedule: Due[];
+}
+
+export interface SetPart {
+  id: number;
+  line_no: number;
+  description: string;
+  drawing_no: string;
+  drawing_rev: string;
+  qty_per_set: string;
+  unit: string;
 }
 
 export interface OrderValues {

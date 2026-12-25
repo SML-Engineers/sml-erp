@@ -64,6 +64,7 @@ def test_a_customer_panel_shows_what_it_owes_and_its_open_orders(overdue, accoun
         "overdue_count": 1,
         "ledger": total,
     }
+    assert body["page"] == f"/customers/{customer.pk}/glance"
     # Every shaft is delivered, so the order is no longer open (as on the Open orders report).
     assert body["open_orders"] == []
     # The Accountant sees the same balance.

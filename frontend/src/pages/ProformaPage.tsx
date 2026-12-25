@@ -27,6 +27,7 @@ import { formatDateTime } from "../lib/time";
 import { cancelledNote } from "../lib/cancelled";
 import { useSure } from "../components/ConfirmDialog";
 import { WithArrow } from "../components/DetailArrow";
+import IncotermMeaning from "../components/IncotermMeaning";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -145,19 +146,25 @@ function ProformaForm({ proforma }: { proforma: ProformaDetail }) {
       </label>
       <label>
         {t("quotations.leadTime")}
-        <input value={values.delivery_lead_time} maxLength={100} onChange={(e) => set("delivery_lead_time")(e.target.value)} />
+        <input value={values.delivery_lead_time} maxLength={100} inputMode="numeric" onChange={(e) => set("delivery_lead_time")(e.target.value)} />
       </label>
-      <label>
-        {t("customers.field.incoterm")}
-        <select value={values.incoterm} onChange={(e) => set("incoterm")(e.target.value)}>
-          <option value="">—</option>
-          {INCOTERMS.map((term) => (
-            <option key={term} value={term}>
-              {t(`customers.incoterms.${term}`)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="field-with-hint">
+        <label>
+          {t("customers.field.incoterm")}
+          <select
+            value={values.incoterm}
+            aria-describedby={values.incoterm ? "incoterm-meaning" : undefined}
+            onChange={(e) => set("incoterm")(e.target.value)}>
+            <option value="">—</option>
+            {INCOTERMS.map((term) => (
+              <option key={term} value={term}>
+                {t(`customers.incoterms.${term}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <IncotermMeaning id="incoterm-meaning" term={values.incoterm} />
+      </div>
       <label>
         {t("proformas.portOfLoading")}
         <input value={values.port_of_loading} maxLength={100} onChange={(e) => set("port_of_loading")(e.target.value)} />

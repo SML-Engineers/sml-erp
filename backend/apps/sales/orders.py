@@ -150,8 +150,12 @@ def _new(user: User, *, source, customer, division, currency, **values) -> Sales
 
 def lead_time_date(text: str, start: date) -> date:
     """The delivery date a lead time such as "3 weeks", "14 days", "10 working days" or
-    "2 months" gives from a start day (retest round 6); the start day if it says none."""
-    found = re.search(r"(\d+)\s*(working\s+days?|days?|weeks?|months?)", (text or "").lower())
+    "2 months" gives from a start day (retest round 6); the start day if it says none.
+    The field is entered in days (25 Dec 2026), so a plain number such as "14" is 14 days."""
+    text = (text or "").strip().lower()
+    if text.isdigit():
+        return start + timedelta(days=int(text))
+    found = re.search(r"(\d+)\s*(working\s+days?|days?|weeks?|months?)", text)
     if not found:
         return start
     n, unit = int(found.group(1)), found.group(2)
@@ -221,7 +225,7 @@ def from_quotation(user: User, quotation: Quotation, *, again: bool = False) -> 
                 quotation_line=line,
                 schedule=_default_schedule(line.quantity, quotation.delivery_lead_time),
             )
-            for line in quotation.lines.prefetch_related("breaks")
+            for line in quotation.lines.filter(set_line__isnull=True).prefetch_related("breaks")
         ]
         _fill(order, [_check_line(n, line, order) for n, line in enumerate(lines, start=1)])
         return order
@@ -364,6 +368,8 @@ def _check_line(n: int, line: LineInput, order: SalesOrder) -> dict:
         source = line.quotation_line
         if not isinstance(source, QuotationLine) or source.quotation_id != order.quotation_id:
             raise SalesError(where + "choose a line of the quotation.")
+        if source.is_part:
+            raise SalesError(where + "a part of a set is ordered with its set.")
         values = {
             "quotation_line": source,
             "description": source.description,

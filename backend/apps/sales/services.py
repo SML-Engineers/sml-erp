@@ -32,7 +32,14 @@ from apps.masters.models import Currency, Customer, CustomerContact
 from apps.masters.services import MastersError
 
 from . import pricing
-from .models import Quotation, QuotationFile, QuotationImage, QuotationLine, QuotationQtyBreak
+from .models import (
+    Quotation,
+    QuotationCosting,
+    QuotationFile,
+    QuotationImage,
+    QuotationLine,
+    QuotationQtyBreak,
+)
 
 CENT = Decimal("0.01")
 QTY = Decimal("0.001")
@@ -82,9 +89,62 @@ class LineInput:
     tax_code: TaxCode | None = None
     breaks: list[BreakInput] = field(default_factory=list)
     is_tooling: bool = False
+    # A set of parts (owner, 25 Dec 2026): the set line has `is_set`; each of its parts follows
+    # it with its quantity per set (`qty_per_set`), and no price, tax or quantity breaks.
+    is_set: bool = False
+    qty_per_set: object = None
     # The saved line this one is (from the quotation as loaded); None for a new line. Kept
     # lines keep their costing (P15-04) and their drawings follow them when renumbered.
     id: int | None = None
+
+
+def line_input(line: QuotationLine, *, keep_id: bool = True, **change) -> LineInput:
+    """A saved line as it would be sent again (to save the quotation once more or copy it)."""
+    values = {
+        "id": line.pk if keep_id else None,
+        "description": line.description,
+        "quantity": line.quantity,
+        "unit_price": line.unit_price,
+        "drawing_no": line.drawing_no,
+        "drawing_rev": line.drawing_rev,
+        "unit": line.unit,
+        "min_order_qty": line.min_order_qty,
+        "tax_code": line.tax_code,
+        "breaks": [BreakInput(b.quantity, b.unit_price) for b in line.breaks.all()],
+        "is_tooling": line.is_tooling,
+        "is_set": line.is_set,
+        "qty_per_set": line.qty_per_set,
+    }
+    return LineInput(**(values | change))
+
+
+def offered(lines) -> list:
+    """The lines the customer is offered and orders: all but the parts inside a set."""
+    return [line for line in lines if line.set_line_id is None]
+
+
+def set_contents(line) -> str:
+    """What one set holds, for the documents after the quotation: "1 set = 3 pcs: 1 × Ring
+    A (drawing D-1), …". Empty for a line that is not a set."""
+    if not getattr(line, "is_set", False):
+        return ""
+    parts = list(line.set_parts.order_by("line_no"))
+    if not parts:
+        return ""
+    units = {p.unit for p in parts}
+    total = sum((p.qty_per_set for p in parts), Decimal("0"))
+    head = f"1 set = {total.normalize():f} {units.pop()}" if len(units) == 1 else "1 set"
+    items = []
+    for p in parts:
+        text = f"{p.qty_per_set.normalize():f} × {p.description.splitlines()[0]}"
+        if p.drawing_no:
+            text += (
+                f" (drawing {p.drawing_no}"
+                + (f" rev {p.drawing_rev}" if p.drawing_rev else "")
+                + ")"
+            )
+        items.append(text)
+    return head + ": " + "; ".join(items)
 
 
 # --- Who may do what --------------------------------------------------------------------
@@ -156,11 +216,42 @@ def sales_tax_code(customer, tax_code: TaxCode | None) -> TaxCode | None:
     return code
 
 
+def _check_part(n: int, line: LineInput) -> dict:
+    """A part of a set: what it is, its drawing and how many go in one set."""
+    where = f"Line {n}: "
+    description = (line.description or "").strip()
+    if not description:
+        raise SalesError(where + "describe the part of the set.")
+    try:
+        per_set = _decimal(line.qty_per_set, "quantity per set", QTY, positive=True)
+    except SalesError as error:
+        raise SalesError(where + str(error)) from None
+    return {
+        "id": line.id,
+        "description": description,
+        "drawing_no": (line.drawing_no or "").strip()[:50],
+        "drawing_rev": (line.drawing_rev or "").strip()[:20],
+        "quantity": None,  # the set's quantity × per_set, once the set is known
+        "unit": (line.unit or "pcs").strip()[:20] or "pcs",
+        "min_order_qty": None,
+        "unit_price": Decimal("0"),
+        "tax_code": None,
+        "is_tooling": False,
+        "is_set": False,
+        "qty_per_set": per_set,
+        "breaks": [],
+    }
+
+
 def _check_line(n: int, line: LineInput) -> dict:
+    if line.qty_per_set not in (None, ""):
+        return _check_part(n, line)
     where = f"Line {n}: "
     description = (line.description or "").strip()
     if not description:
         raise SalesError(where + "the description is required.")
+    if line.is_set and line.is_tooling:
+        raise SalesError(where + "a set cannot be tooling.")
     try:
         quantity = _decimal(line.quantity, "quantity", QTY, positive=True)
         unit_price = _decimal(line.unit_price, "unit price", CENT, positive=False)
@@ -198,8 +289,34 @@ def _check_line(n: int, line: LineInput) -> dict:
         "unit_price": unit_price,
         "tax_code": line.tax_code,
         "is_tooling": bool(line.is_tooling),
+        "is_set": bool(line.is_set),
+        "qty_per_set": None,
         "breaks": sorted(breaks),
     }
+
+
+def _link_sets(checked: list[dict]) -> None:
+    """Each part follows its set line (or another part of it); a set has at least one part.
+    The part's quantity is the set's quantity × its quantity per set, and the set's index
+    is noted on the part (`set_of`)."""
+    current = None
+    for n, line in enumerate(checked, start=1):
+        if line["qty_per_set"] is None:
+            if current is not None and not checked[current]["has_parts"]:
+                raise SalesError(f"Line {current + 1}: a set needs its parts. Add them.")
+            current = n - 1 if line["is_set"] else None
+            line["set_of"] = None
+            line["has_parts"] = False
+            continue
+        if current is None:
+            raise SalesError(f"Line {n}: a part of a set comes after its set line.")
+        owner = checked[current]
+        owner["has_parts"] = True
+        line["set_of"] = current
+        line["quantity"] = (owner["quantity"] * line["qty_per_set"]).quantize(QTY)
+        line["has_parts"] = False
+    if current is not None and not checked[current]["has_parts"]:
+        raise SalesError(f"Line {current + 1}: a set needs its parts. Add them.")
 
 
 def _header(user: User, quotation: Quotation | None, values: dict) -> dict:
@@ -308,9 +425,11 @@ def save(user: User, quotation: Quotation | None, *, lines: list[LineInput], **v
     if len(lines) > MAX_LINES:
         raise SalesError(f"A quotation can have at most {MAX_LINES} lines.")
     checked = [_check_line(n, line) for n, line in enumerate(lines, start=1)]
+    _link_sets(checked)
     header = _header(user, quotation, values)
     for line in checked:
-        line["tax_code"] = sales_tax_code(header["customer"], line["tax_code"])
+        if line["qty_per_set"] is None:
+            line["tax_code"] = sales_tax_code(header["customer"], line["tax_code"])
     try:
         lookup = currencies.rate_on(header["currency"], header["quote_date"])
     except MastersError as error:
@@ -334,7 +453,32 @@ def save(user: User, quotation: Quotation | None, *, lines: list[LineInput], **v
 
         subtotal = tax_total = discount_total = Decimal("0")
         pct = quotation.discount_pct
+        saved: list[QuotationLine] = []
         for n, line in enumerate(checked, start=1):
+            if line["qty_per_set"] is not None:
+                fields = {
+                    k: v
+                    for k, v in line.items()
+                    if k not in ("breaks", "id", "set_of", "has_parts")
+                }
+                fields |= {
+                    "line_no": n,
+                    "amount": Decimal("0"),
+                    "discount": Decimal("0"),
+                    "tax_amount": Decimal("0"),
+                    "total": Decimal("0"),
+                    "set_line": saved[line["set_of"]],
+                }
+                row = kept.get(line["id"])
+                if row is None:
+                    row = QuotationLine.objects.create(quotation=quotation, **fields)
+                else:
+                    for key, value in fields.items():
+                        setattr(row, key, value)
+                    row.save()
+                    row.breaks.all().delete()
+                saved.append(row)
+                continue
             # The discount comes off each line before its taxes (owner, 31 Oct 2026); SSCL
             # may go inside the customer's unit price (owner, 25 Dec 2026).
             priced = pricing.price(
@@ -346,13 +490,16 @@ def save(user: User, quotation: Quotation | None, *, lines: list[LineInput], **v
                 inside=quotation.sscl_in_price,
             )
             amount, discount, net, tax = priced.amount, priced.discount, priced.net, priced.tax
-            fields = {k: v for k, v in line.items() if k not in ("breaks", "id")}
+            fields = {
+                k: v for k, v in line.items() if k not in ("breaks", "id", "set_of", "has_parts")
+            }
             fields |= {
                 "line_no": n,
                 "amount": amount,
                 "discount": discount,
                 "tax_amount": tax,
                 "total": net + tax,
+                "set_line": None,
             }
             row = kept.get(line["id"])
             if row is None:
@@ -365,6 +512,7 @@ def save(user: User, quotation: Quotation | None, *, lines: list[LineInput], **v
             QuotationQtyBreak.objects.bulk_create(
                 QuotationQtyBreak(line=row, quantity=q, unit_price=p) for q, p in line["breaks"]
             )
+            saved.append(row)
             subtotal += net
             discount_total += discount
             tax_total += tax
@@ -372,6 +520,9 @@ def save(user: User, quotation: Quotation | None, *, lines: list[LineInput], **v
                 taxes.mark_used(line["tax_code"])
                 for part in line["tax_code"].lines.select_related("component"):
                     taxes.mark_used(part.component)
+        # A set is costed through its parts: a costing left on a line that became a set
+        # would be counted twice.
+        QuotationCosting.objects.filter(line__quotation=quotation, line__is_set=True).delete()
         quotation.discount_total = discount_total
         quotation.subtotal = subtotal
         quotation.tax_total = tax_total
@@ -409,6 +560,11 @@ def _keep_lines(quotation: Quotation, checked: list[dict]) -> tuple[dict, dict]:
         if line["id"] is not None and line["id"] not in existing:
             raise SalesError(f"Line {n} is not part of this quotation. Reload the page.")
     old_no = {i: existing[i].line_no for i in ids}
+    # Kept parts let go of their set first, so removing a set line never takes a kept line
+    # with it; each kept line gets its place again below.
+    quotation.lines.filter(id__in=ids, set_line__isnull=False).update(
+        set_line=None, qty_per_set=None
+    )
     quotation.lines.exclude(id__in=ids).delete()
     # Out of the way first, so lines can swap numbers without clashing.
     quotation.lines.filter(id__in=ids).update(line_no=F("line_no") + 1000)

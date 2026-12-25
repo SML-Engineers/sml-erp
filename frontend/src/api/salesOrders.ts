@@ -58,6 +58,19 @@ export interface SalesOrderLine {
   schedule: Delivery[];
   /** The production orders and jobs making the line, with their good pieces so far (retest round 3). */
   production?: LineProduction[];
+  /** A set (owner, 25 Dec 2026): each part, delivered and still to come. */
+  set_parts?: OrderSetPart[];
+}
+
+export interface OrderSetPart {
+  id: number;
+  description: string;
+  drawing_no: string;
+  qty_per_set: string;
+  unit: string;
+  ordered: string;
+  delivered: string;
+  to_deliver: string;
 }
 
 export interface LineProduction {
@@ -68,6 +81,8 @@ export interface LineProduction {
   status_label: string;
   quantity: string;
   made: string;
+  /** The part of a set the job makes, "" otherwise. */
+  set_part?: string;
 }
 
 export interface SalesOrderDetail extends SalesOrderSummary {

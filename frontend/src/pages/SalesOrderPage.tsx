@@ -27,6 +27,7 @@ import { listQuotations } from "../api/quotations";
 import { cancelledNote } from "../lib/cancelled";
 import { useSure } from "../components/ConfirmDialog";
 import { WithArrow } from "../components/DetailArrow";
+import IncotermMeaning from "../components/IncotermMeaning";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -212,17 +213,23 @@ function OrderForm({ order }: { order: SalesOrderDetail }) {
         {t("quotations.paymentTerms")}
         <input value={values.payment_terms} maxLength={200} onChange={(e) => set("payment_terms")(e.target.value)} />
       </label>
-      <label>
-        {t("customers.field.incoterm")}
-        <select value={values.incoterm} onChange={(e) => set("incoterm")(e.target.value)}>
-          <option value="">—</option>
-          {INCOTERMS.map((term) => (
-            <option key={term} value={term}>
-              {t(`customers.incoterms.${term}`)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="field-with-hint">
+        <label>
+          {t("customers.field.incoterm")}
+          <select
+            value={values.incoterm}
+            aria-describedby={values.incoterm ? "incoterm-meaning" : undefined}
+            onChange={(e) => set("incoterm")(e.target.value)}>
+            <option value="">—</option>
+            {INCOTERMS.map((term) => (
+              <option key={term} value={term}>
+                {t(`customers.incoterms.${term}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <IncotermMeaning id="incoterm-meaning" term={values.incoterm} />
+      </div>
       {direct && (
         <label>
           {t("quotations.discountPct")}
@@ -482,7 +489,21 @@ function ReadOnly({ order }: { order: SalesOrderDetail }) {
             {order.lines.map((l) => (
               <tr key={l.line_no}>
                 <td>{l.line_no}</td>
-                <td>{l.description}</td>
+                <td>
+                  {l.description}
+                  {(l.set_parts ?? []).map((p) => (
+                    <div key={p.id} className="muted">
+                      {t("salesOrders.setPart", {
+                        part: p.description,
+                        per: formatQuantity(p.qty_per_set),
+                        unit: p.unit,
+                        delivered: formatQuantity(p.delivered),
+                        ordered: formatQuantity(p.ordered),
+                        left: formatQuantity(p.to_deliver),
+                      })}
+                    </div>
+                  ))}
+                </td>
                 <td className="num">
                   {formatQuantity(l.quantity)} {l.unit}
                 </td>
@@ -494,6 +515,7 @@ function ReadOnly({ order }: { order: SalesOrderDetail }) {
                   {(l.production ?? []).map((p) => (
                     <div key={`${p.kind}${p.id}`}>
                       <Link to={p.kind === "job" ? `/job-orders?job=${p.id}` : `/production-orders?order=${p.id}`}>{p.number}</Link>{" "}
+                      {p.set_part && `${p.set_part}: `}
                       {t("salesOrders.productionMade", { status: p.status_label, made: formatQuantity(p.made), quantity: formatQuantity(p.quantity) })}
                     </div>
                   ))}

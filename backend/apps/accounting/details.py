@@ -118,7 +118,8 @@ def customer(user: User, customer: Customer, today: date | None = None) -> dict:
             "ledger": ledger[0]["ledger"] if ledger else "0.00",
         },
         "open_orders": None,
-        "page": f"/receivables/{customer.pk}",
+        # The full view: the customer at a glance (PR 397).
+        "page": f"/customers/{customer.pk}/glance",
     }
     if effective_access(user).has("sales", "view"):
         rows = (

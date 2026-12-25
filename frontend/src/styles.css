@@ -2035,7 +2035,7 @@ input.key-input {
   display: block;
 }
 .bar-chart-bar {
-  fill: var(--color-primary);
+  fill: var(--color-primary-fill);
 }
 .bar-chart-bar.active {
   opacity: 0.8;

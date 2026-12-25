@@ -35,7 +35,7 @@ from apps.core.audit import audit_context
 from apps.core.models import User
 from apps.masters import costing_rates
 from apps.masters import services as masters
-from apps.masters.models import LabourRole, Machine, Material
+from apps.masters.models import LabourRole, Machine, Material, Section
 
 from . import costing
 from .models import DrawingAnalysis, Quotation, QuotationCosting, QuotationFile
@@ -155,7 +155,10 @@ drawing: the operations in order, the machine for each, the setup time and the m
 time per piece, and any fitter or other labour time.
 
 Rules:
-- Use only the machines and labour roles listed, by their exact codes. Choose a machine only \
+- Use only the machines and labour roles listed, by their exact codes. The machines listed are \
+the ones the quotation maker chose for this job (machines_chosen_for_this_job). If an \
+operation needs a kind of machine that is not listed, leave it out and say so in the \
+warnings; never put it on a different kind of machine instead. Choose a machine only \
 if the part (or the stock it is cut from) fits within its stated maximum sizes; if a size is \
 not stated, say in the assumptions that you assumed it fits. If no listed machine can do an \
 operation, leave it out and say so in the warnings (it may need a subcontractor).
@@ -217,8 +220,110 @@ def _split(files: list[QuotationFile]) -> tuple[list[QuotationFile], list[dict]]
     return readable, skipped
 
 
+# --- The machines for the job (owner, 25 Dec 2026) -----------------------------------------
+# The maker says which machines this job may use: CNC only, manual only or either, and
+# optionally particular sections (Manual Lathe, CNC EDM...). Claude is offered only those, and
+# a proposal naming any other machine is cut back to them, with a warning.
+
+ANY = "any"
+CONTROLS = {ANY: "", "cnc": Section.Category.CNC, "manual": Section.Category.MANUAL}
+
+
+def _working_machines(quotation: Quotation) -> list[Machine]:
+    """The division's machines that are not retired and have an hourly rate on the quote date."""
+    on = quotation.quote_date
+    return [
+        m
+        for m in Machine.objects.filter(section__division=quotation.division)
+        .exclude(status=Machine.Status.RETIRED)
+        .select_related("section")
+        .order_by("code")
+        if masters.rate_on(m, on) is not None
+    ]
+
+
+def sections(quotation: Quotation) -> list[dict]:
+    """The sections the maker can choose from: those with a working machine with a rate. An
+    empty category means the section is not yet set as CNC or manual (Settings, Factory)."""
+    found = {}
+    for m in _working_machines(quotation):
+        s = m.section
+        found.setdefault(s.id, {"id": s.id, "name": s.name, "category": s.category})
+    return sorted(found.values(), key=lambda s: s["name"].lower())
+
+
+def _allowed(machine: Machine, choice: dict | None) -> bool:
+    choice = choice or {}
+    ids = {s["id"] for s in choice.get("sections") or []}
+    if ids and machine.section_id not in ids:
+        return False
+    control = choice.get("control") or ANY
+    return control == ANY or machine.section.category == CONTROLS[control]
+
+
+def choose(quotation: Quotation, control: str = ANY, section_ids=()) -> dict:
+    """Check the maker's choice of machines and return it as saved with the reading. Refuses a
+    choice no working machine meets, instead of letting Claude pick a wrong one."""
+    control = (control or ANY).strip().lower()
+    if control not in CONTROLS:
+        raise SalesError("Choose CNC machines, manual machines or either.")
+    available = {s["id"]: s for s in sections(quotation)}
+    chosen = []
+    for raw in section_ids or ():
+        try:
+            section = available[int(raw)]
+        except (KeyError, TypeError, ValueError):
+            raise SalesError(
+                "Choose machine types from the list: a section of this division with a "
+                "working machine that has an hourly rate."
+            ) from None
+        if section in chosen:
+            continue
+        if control != ANY and section["category"] != CONTROLS[control]:
+            kind = (
+                "not set as CNC or manual"
+                if not section["category"]
+                else (f"a {Section.Category(section['category']).label} section")
+            )
+            raise SalesError(
+                f"{section['name']} is {kind}, so it cannot be used with "
+                f"{'CNC' if control == 'cnc' else 'manual'} machines only. Untick it, choose "
+                "either, or correct the section in Settings, Factory."
+            )
+        chosen.append(section)
+    choice = {"control": control, "sections": chosen}
+    if not any(_allowed(m, choice) for m in _working_machines(quotation)):
+        raise SalesError(
+            "No working machine with an hourly rate matches the machines chosen for this job. "
+            "Choose other machines, or check the sections' CNC or manual setting in "
+            "Settings, Factory."
+        )
+    return choice
+
+
+def describe(choice: dict | None) -> str:
+    """The choice in words, for Claude and for the page."""
+    choice = choice or {}
+    control = choice.get("control") or ANY
+    kinds = {
+        ANY: "CNC or manual machines",
+        "cnc": "CNC machines only",
+        "manual": "manual machines only",
+    }
+    text = kinds[control]
+    names = [s["name"] for s in choice.get("sections") or []]
+    if names:
+        text += "; only these machine types: " + ", ".join(names)
+    return text
+
+
 def start(
-    user: User, quotation: Quotation, line_no: int, instructions: str = ""
+    user: User,
+    quotation: Quotation,
+    line_no: int,
+    instructions: str = "",
+    control: str = ANY,
+    section_ids=(),
 ) -> DrawingAnalysis:
     """Ask Claude to read the drawings of one line. Returns the analysis, working; the result
     arrives a minute or two later (background job)."""
@@ -249,6 +354,7 @@ def start(
                 f"Line {line_no} has had {MAX_PER_LINE_PER_DAY} suggestions today. "
                 "Try again tomorrow."
             )
+        choice = choose(quotation, control, section_ids)
         readable, skipped = _split(_line_files(quotation, line_no))
         if not readable:
             raise SalesError(
@@ -262,6 +368,7 @@ def start(
             instructions=(instructions or "").strip()[:MAX_INSTRUCTIONS],
             files=[{"id": f.id, "file": f.file_name} for f in readable],
             skipped=skipped,
+            machine_choice=choice,
             requested_by=user,
         )
         from .tasks import analyse_drawing
@@ -277,21 +384,15 @@ def _size(value) -> str:
     return "not stated" if value is None else f"{value.normalize():f} mm"
 
 
-def context(quotation: Quotation, line_no: int) -> dict:
+def context(quotation: Quotation, line_no: int, choice: dict | None = None) -> dict:
     """The facts Claude plans from: the line, the costing entered so far, the division's
     working machines with their sizes and rates, and the labour roles with their rates, all on
     the quotation's date."""
     on = quotation.quote_date
     line = quotation.lines.get(line_no=line_no)
     machines = []
-    for m in (
-        Machine.objects.filter(section__division=quotation.division)
-        .exclude(status=Machine.Status.RETIRED)
-        .select_related("section")
-        .order_by("code")
-    ):
-        rate = masters.rate_on(m, on)
-        if rate is None:
+    for m in _working_machines(quotation):
+        if not _allowed(m, choice):
             continue
         machines.append(
             {
@@ -346,6 +447,7 @@ def context(quotation: Quotation, line_no: int) -> dict:
             "unit": line.unit,
         },
         "material_entered": material,
+        "machines_chosen_for_this_job": describe(choice),
         "machines": machines,
         "labour_roles": roles,
         "materials": materials,
@@ -422,16 +524,16 @@ def _decimal(value, places: int) -> Decimal | None:
     return number.quantize(Decimal(1).scaleb(-places))
 
 
-def check(quotation: Quotation, proposal: dict) -> dict:
+def check(quotation: Quotation, proposal: dict, choice: dict | None = None) -> dict:
     """Keep only what the costing can use: known machines and roles, exact positive numbers.
     Everything left out is said in the warnings, so nothing disappears silently."""
     on = quotation.quote_date
     warnings = list(proposal.get("warnings") or [])
     machines = {
         m.code: m
-        for m in Machine.objects.filter(section__division=quotation.division).exclude(
-            status=Machine.Status.RETIRED
-        )
+        for m in Machine.objects.filter(section__division=quotation.division)
+        .exclude(status=Machine.Status.RETIRED)
+        .select_related("section")
     }
     roles = {r.code: r for r in LabourRole.objects.filter(is_active=True)}
     operations, setup_total = [], Decimal("0.00")
@@ -440,6 +542,12 @@ def check(quotation: Quotation, proposal: dict) -> dict:
         machine = machines.get(code)
         minutes = _decimal(op.get("minutes_per_piece"), 3)
         setup = _decimal(op.get("setup_hours"), 2) or Decimal("0.00")
+        if machine is not None and not _allowed(machine, choice):
+            warnings.append(
+                f'Operation {n} ("{op.get("description", "")}") named machine {code}, which '
+                f"is not among the machines chosen for this job ({describe(choice)}): left out."
+            )
+            continue
         if machine is None or masters.rate_on(machine, on) is None:
             warnings.append(
                 f'Operation {n} ("{op.get("description", "")}") named machine '
@@ -602,11 +710,11 @@ def run(analysis_id: int) -> None:
     quotation = analysis.quotation
     values = {"finished_at": timezone.now()}
     try:
-        facts = context(quotation, analysis.line_no)
+        facts = context(quotation, analysis.line_no, analysis.machine_choice)
         proposal, tokens_in, tokens_out = call_claude(analysis, facts)
         values |= {
             "status": DrawingAnalysis.Status.DONE,
-            "result": check(quotation, proposal),
+            "result": check(quotation, proposal, analysis.machine_choice),
             "input_tokens": tokens_in,
             "output_tokens": tokens_out,
         }
@@ -649,6 +757,11 @@ def body(analysis: DrawingAnalysis) -> dict:
         "files": [f["file"] for f in analysis.files],
         "skipped": analysis.skipped,
         "instructions": analysis.instructions,
+        "machine_choice": {
+            "control": (analysis.machine_choice or {}).get("control") or ANY,
+            "sections": (analysis.machine_choice or {}).get("sections") or [],
+            "text": describe(analysis.machine_choice),
+        },
         "result": analysis.result,
         "requested_by": analysis.requested_by.full_name,
         "requested_at": analysis.requested_at,

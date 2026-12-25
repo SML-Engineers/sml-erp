@@ -380,6 +380,37 @@
     },
     "timeNote": "Times are Sri Lanka time, 24-hour clock."
   },
+  "search": {
+    "label": "Search everything",
+    "placeholder": "Search names and numbers…",
+    "results": "Search results",
+    "tooShort": "Type at least {{n}} letters or numbers.",
+    "none": "Nothing found for “{{text}}” that you may see.",
+    "more": "More {{kind}}",
+    "allKinds": "Back to every kind",
+    "kinds": {
+      "customers": "Customers",
+      "suppliers": "Suppliers and payees",
+      "items": "Items",
+      "quotations": "Quotations",
+      "proformas": "Proforma invoices",
+      "sales_orders": "Sales orders",
+      "delivery_notes": "Delivery notes",
+      "tax_invoices": "Tax invoices",
+      "credit_notes": "Credit notes",
+      "receipts": "Customer receipts",
+      "advances": "Customer advances",
+      "purchase_requests": "Purchase requests",
+      "purchase_orders": "Purchase orders",
+      "goods_receipts": "Goods receipts",
+      "supplier_invoices": "Supplier invoices",
+      "supplier_returns": "Supplier returns",
+      "vouchers": "Vouchers",
+      "payments": "Supplier payments",
+      "production_orders": "Production orders",
+      "job_orders": "Job orders"
+    }
+  },
   "table": {
     "show": "Show",
     "entries": "entries",

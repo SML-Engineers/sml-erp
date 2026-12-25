@@ -29,6 +29,7 @@ import Trail from "../components/Trail";
 import { formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import FileInput from "../components/FileInput";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -404,8 +405,7 @@ function Photos({ grn }: { grn: GRNDetail }) {
       {grn.can_add_photo && (
         <label>
           {t("grn.addPhoto")}
-          <input
-            type="file"
+          <FileInput
             accept="image/jpeg,image/png,application/pdf"
             onChange={(e) => {
               const file = e.target.files?.[0];

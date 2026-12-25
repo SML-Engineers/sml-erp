@@ -217,6 +217,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.sales.tasks.send_payment_reminders",
         "schedule": crontab(hour=8, minute=15, day_of_week="mon-sat"),
     },
+    # Saved reports emailed by themselves (report builder part 2), on their day, at 6:30.
+    "send-scheduled-reports": {
+        "task": "apps.accounting.tasks.send_scheduled_reports",
+        "schedule": crontab(hour=6, minute=30),
+    },
     "make-recurring-journals": {
         "task": "apps.accounting.tasks.make_recurring_journals",
         "schedule": crontab(hour=0, minute=40),

@@ -19,6 +19,7 @@ import { ApiError } from "../api/client";
 import { listPayAccounts } from "../api/payments";
 import { formatDecimal } from "../lib/decimal";
 import { useSure } from "../components/ConfirmDialog";
+import FileInput from "../components/FileInput";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -205,7 +206,7 @@ function ImportForm() {
       </label>
       <label>
         {t("bs.file")}
-        <input type="file" accept=".pdf,.xlsx,.csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <FileInput accept=".pdf,.xlsx,.csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
       </label>
       <div className="wide row-actions">
         <button type="submit" className="secondary" disabled={read.isPending || !file}>

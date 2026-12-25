@@ -44,7 +44,7 @@ class Field:
 class Source:
     key: str
     label: str
-    area: str
+    area: str | tuple  # one area, or several of which any one will do
     date_field: str
     fields: tuple
     division_field: str = "division__code"
@@ -402,6 +402,301 @@ PRODUCTION_SOURCES = {
 }
 SOURCES.update(PRODUCTION_SOURCES)
 
+
+# --- More business documents (report builder part 2, owner 25 Dec 2026) ----------------------
+# Each reads through the module's own visibility, as on its pages.
+
+
+def _lkr(amount: str, rate: str):
+    """A document line's amount in LKR at its document's exchange rate, to the cent."""
+    from django.db.models import DecimalField, ExpressionWrapper
+    from django.db.models.functions import Round
+
+    return Round(
+        ExpressionWrapper(
+            F(amount) * F(rate), output_field=DecimalField(max_digits=30, decimal_places=8)
+        ),
+        2,
+        output_field=DecimalField(max_digits=18, decimal_places=2),
+    )
+
+
+def _quotations(user: User) -> QuerySet:
+    from apps.sales import services
+
+    return services.visible(user)
+
+
+def _sales_order_lines(user: User) -> QuerySet:
+    from django.db.models import DecimalField, OuterRef, Subquery
+    from django.db.models.functions import Coalesce
+
+    from apps.sales import orders
+    from apps.sales.deliveries import COUNTED
+    from apps.sales.models import DeliveryNoteLine, SalesOrderLine
+
+    delivered = (
+        DeliveryNoteLine.objects.filter(order_line=OuterRef("pk"), note__status__in=COUNTED)
+        .values("order_line")
+        .annotate(t=Sum("quantity"))
+        .values("t")
+    )
+    qty = DecimalField(max_digits=18, decimal_places=3)
+    return (
+        SalesOrderLine.objects.filter(order__in=orders.visible(user))
+        .annotate(
+            delivered_qty=Coalesce(Subquery(delivered, output_field=qty), ZERO, output_field=qty),
+            amount_lkr=_lkr("total", "order__exchange_rate"),
+        )
+        .annotate(to_deliver=F("quantity") - F("delivered_qty"))
+    )
+
+
+def _delivery_lines(user: User) -> QuerySet:
+    from apps.sales import deliveries
+    from apps.sales.models import DeliveryNoteLine
+
+    return DeliveryNoteLine.objects.filter(note__in=deliveries.visible(user))
+
+
+def _customer_receipts(user: User) -> QuerySet:
+    from django.db.models import OuterRef, Subquery
+
+    from apps.sales import receipts
+    from apps.sales.models import ReceiptAllocation
+
+    first_division = ReceiptAllocation.objects.filter(receipt=OuterRef("pk")).order_by("pk")
+    return receipts.visible(user).annotate(
+        division_code=Subquery(first_division.values("invoice__division__code")[:1])
+    )
+
+
+def _po_lines(user: User) -> QuerySet:
+    from apps.purchasing import orders
+    from apps.purchasing.models import PurchaseOrderLine
+
+    return PurchaseOrderLine.objects.filter(order__in=orders.visible(user)).annotate(
+        to_come=F("quantity") - F("received_quantity"),
+        amount_lkr=_lkr("total", "order__exchange_rate"),
+    )
+
+
+def _grn_lines(user: User) -> QuerySet:
+    from apps.inventory import receipts
+    from apps.inventory.models import GoodsReceiptLine
+
+    return GoodsReceiptLine.objects.filter(receipt__in=receipts.visible(user))
+
+
+def _inspections(user: User) -> QuerySet:
+    from apps.inventory import inspections
+
+    return inspections.visible(user)
+
+
+def _fixed_assets(user: User) -> QuerySet:
+    from django.db.models import DecimalField, OuterRef, Subquery
+    from django.db.models.functions import Coalesce
+
+    from apps.assets import services
+    from apps.assets.models import DepreciationLine, DepreciationRun
+
+    posted = (
+        DepreciationLine.objects.filter(
+            asset=OuterRef("pk"), run__status=DepreciationRun.Status.POSTED
+        )
+        .values("asset")
+        .annotate(t=Sum("amount"))
+        .values("t")
+    )
+    money = DecimalField(max_digits=18, decimal_places=2)
+    return (
+        services.visible(user)
+        .annotate(
+            accumulated=F("opening_accumulated")
+            + Coalesce(Subquery(posted, output_field=money), ZERO, output_field=money)
+        )
+        .annotate(book_value=F("cost") - F("accumulated"))
+    )
+
+
+MORE_SOURCES = {
+    "quotations": Source(
+        "quotations",
+        "Quotations",
+        "sales",
+        "quote_date",
+        (
+            Field("date", "Date", "quote_date", "date"),
+            Field("valid_until", "Valid until", "valid_until", "date"),
+            Field("number", "Quotation", "number"),
+            Field("revision", "Revision", "revision", "number"),
+            Field("customer", "Customer", "customer__name"),
+            Field("division", "Division", "division__code"),
+            Field("salesperson", "Salesperson", "created_by__full_name"),
+            Field("status", "Status", "status"),
+            Field("reason", "Won / lost reason", "outcome_reason"),
+            Field("currency", "Currency", "currency__code"),
+            Field("amount", "Total (currency)", "total_amount", "money"),
+            Field("amount_lkr", "Total (LKR)", "total_lkr", "money"),
+        ),
+    ),
+    "sales_order_lines": Source(
+        "sales_order_lines",
+        "Sales order lines",
+        "sales",
+        "order__order_date",
+        (
+            Field("date", "Order date", "order__order_date", "date"),
+            Field("order", "Sales order", "order__number"),
+            Field("customer", "Customer", "order__customer__name"),
+            Field("customer_po", "Customer's PO", "order__customer_po"),
+            Field("division", "Division", "order__division__code"),
+            Field("salesperson", "Salesperson", "order__created_by__full_name"),
+            Field("status", "Status", "order__status"),
+            Field("description", "Description", "description"),
+            Field("drawing", "Drawing no.", "drawing_no"),
+            Field("quantity", "Quantity ordered", "quantity", "number"),
+            Field("delivered", "Delivered", "delivered_qty", "number"),
+            Field("to_deliver", "Still to deliver", "to_deliver", "number"),
+            Field("unit_price", "Unit price", "unit_price", "money"),
+            Field("currency", "Currency", "order__currency__code"),
+            Field("amount", "Line total (currency)", "total", "money"),
+            Field("amount_lkr", "Line total (LKR)", "amount_lkr", "money"),
+        ),
+        division_field="order__division__code",
+    ),
+    "delivery_lines": Source(
+        "delivery_lines",
+        "Delivery note lines",
+        ("sales", "stores"),
+        "note__delivery_date",
+        (
+            Field("date", "Delivery date", "note__delivery_date", "date"),
+            Field("number", "Delivery note", "note__number"),
+            Field("order", "Sales order", "note__order__number"),
+            Field("customer", "Customer", "note__order__customer__name"),
+            Field("division", "Division", "note__order__division__code"),
+            Field("status", "Status", "note__status"),
+            Field("vehicle", "Vehicle no.", "note__vehicle_no"),
+            Field("description", "Description", "order_line__description"),
+            Field("item", "Item code", "item__code"),
+            Field("quantity", "Quantity", "quantity", "number"),
+        ),
+        division_field="note__order__division__code",
+    ),
+    "customer_receipts": Source(
+        "customer_receipts",
+        "Customer receipts",
+        "payments",
+        "receipt_date",
+        (
+            Field("date", "Date", "receipt_date", "date"),
+            Field("number", "Receipt", "number"),
+            Field("customer", "Customer", "customer__name"),
+            Field("division", "Division (first invoice)", "division_code"),
+            Field("method", "Method", "method"),
+            Field("reference", "Reference / cheque no.", "reference"),
+            Field("cheque_date", "Cheque date", "cheque_date", "date"),
+            Field("account", "Bank or cash account", "account__name"),
+            Field("status", "Status", "status"),
+            Field("currency", "Currency", "currency__code"),
+            Field("amount", "Amount (currency)", "amount", "money"),
+            Field("amount_lkr", "Amount (LKR)", "amount_lkr", "money"),
+        ),
+        division_field="division_code",
+    ),
+    "po_lines": Source(
+        "po_lines",
+        "Purchase order lines",
+        "purchasing",
+        "order__po_date",
+        (
+            Field("date", "PO date", "order__po_date", "date"),
+            Field("delivery_date", "Delivery date", "order__delivery_date", "date"),
+            Field("number", "Purchase order", "order__number"),
+            Field("revision", "Revision", "order__revision", "number"),
+            Field("supplier", "Supplier", "order__supplier__name"),
+            Field("division", "Division", "order__division__code"),
+            Field("status", "Status", "order__status"),
+            Field("item_code", "Item code", "item__code"),
+            Field("item", "Item", "item__name"),
+            Field("unit", "Unit", "unit"),
+            Field("quantity", "Quantity ordered", "quantity", "number"),
+            Field("received", "Received", "received_quantity", "number"),
+            Field("to_come", "Still to come", "to_come", "number"),
+            Field("unit_price", "Unit price", "unit_price", "money"),
+            Field("currency", "Currency", "order__currency__code"),
+            Field("amount", "Line total (currency)", "total", "money"),
+            Field("amount_lkr", "Line total (LKR)", "amount_lkr", "money"),
+        ),
+        division_field="order__division__code",
+    ),
+    "grn_lines": Source(
+        "grn_lines",
+        "Goods received (GRN lines)",
+        "stores",
+        "receipt__receipt_date",
+        (
+            Field("date", "Date", "receipt__receipt_date", "date"),
+            Field("number", "GRN", "receipt__number"),
+            Field("po", "Purchase order", "receipt__purchase_order__number"),
+            Field("supplier", "Supplier", "receipt__supplier__name"),
+            Field("division", "Division", "receipt__division__code"),
+            Field("store", "Store", "receipt__store__code"),
+            Field("status", "Status", "receipt__status"),
+            Field("item_code", "Item code", "item__code"),
+            Field("item", "Item", "item__name"),
+            Field("received", "Received", "received_quantity", "number"),
+            Field("damaged", "Damaged", "damaged_quantity", "number"),
+            Field("excess", "Over the PO", "excess_quantity", "number"),
+        ),
+        division_field="receipt__division__code",
+    ),
+    "inspections": Source(
+        "inspections",
+        "Incoming inspections (QC)",
+        "quality",
+        "line__receipt__receipt_date",
+        (
+            Field("date", "GRN date", "line__receipt__receipt_date", "date"),
+            Field("decided", "Decided on", "decided_at__date", "date"),
+            Field("grn", "GRN", "line__receipt__number"),
+            Field("supplier", "Supplier", "line__receipt__supplier__name"),
+            Field("division", "Division", "line__receipt__division__code"),
+            Field("item_code", "Item code", "line__item__code"),
+            Field("item", "Item", "line__item__name"),
+            Field("status", "Status", "status"),
+            Field("decision", "Decision", "decision"),
+            Field("inspector", "Inspector", "inspector__full_name"),
+            Field("received", "Received", "line__received_quantity", "number"),
+            Field("accepted", "Accepted", "accepted_quantity", "number"),
+            Field("rejected", "Rejected", "rejected_quantity", "number"),
+        ),
+        division_field="line__receipt__division__code",
+    ),
+    "fixed_assets": Source(
+        "fixed_assets",
+        "Fixed assets (the register)",
+        "accounting",
+        "acquisition_date",
+        (
+            Field("date", "Acquired", "acquisition_date", "date"),
+            Field("code", "Asset code", "code"),
+            Field("name", "Asset", "name"),
+            Field("asset_class", "Class", "asset_class__name"),
+            Field("division", "Division", "division__code"),
+            Field("machine", "Machine", "machine__code"),
+            Field("status", "Status", "status"),
+            Field("disposed_on", "Disposed on", "disposed_on", "date"),
+            Field("cost", "Cost (LKR)", "cost", "money"),
+            Field("accumulated", "Depreciation to date (LKR)", "accumulated", "money"),
+            Field("book_value", "Book value (LKR)", "book_value", "money"),
+        ),
+    ),
+}
+SOURCES.update(MORE_SOURCES)
+
 QUERIES = {
     "journal_lines": _journal_lines,
     "vouchers": _vouchers,
@@ -414,6 +709,14 @@ QUERIES = {
     "job_cards": _job_cards,
     "order_costs": _order_costs,
     "closed_orders": _closed_orders,
+    "quotations": _quotations,
+    "sales_order_lines": _sales_order_lines,
+    "delivery_lines": _delivery_lines,
+    "customer_receipts": _customer_receipts,
+    "po_lines": _po_lines,
+    "grn_lines": _grn_lines,
+    "inspections": _inspections,
+    "fixed_assets": _fixed_assets,
 }
 
 # Ready-made reports to start from.
@@ -502,14 +805,177 @@ PRESETS = [
             "group_by": "customer",
         },
     },
+    # Report builder part 2 (owner, 25 Dec 2026).
+    {
+        "name": "Stock on hand by item and store, today",
+        "definition": {
+            "source": "stock_movements",
+            "columns": ["item_code", "item", "store", "quantity", "value"],
+            "filters": [{"field": "date", "op": "upto", "value": "today"}],
+            "summary": True,
+        },
+    },
+    {
+        "name": "Sales orders still to deliver, by customer",
+        "definition": {
+            "source": "sales_order_lines",
+            "columns": [
+                "order",
+                "date",
+                "description",
+                "quantity",
+                "delivered",
+                "to_deliver",
+                "amount_lkr",
+            ],
+            "filters": [
+                {"field": "to_deliver", "op": "from", "value": "0.001"},
+                {"field": "status", "op": "not", "value": "cancelled"},
+                {"field": "status", "op": "not", "value": "draft"},
+            ],
+            "group_by": "customer",
+        },
+    },
+    {
+        "name": "Purchase orders still to come, by supplier",
+        "definition": {
+            "source": "po_lines",
+            "columns": ["number", "delivery_date", "item", "quantity", "received", "to_come"],
+            "filters": [
+                {"field": "to_come", "op": "from", "value": "0.001"},
+                {"field": "status", "op": "not", "value": "cancelled"},
+                {"field": "status", "op": "not", "value": "closed"},
+                {"field": "status", "op": "not", "value": "revised"},
+                {"field": "status", "op": "not", "value": "draft"},
+            ],
+            "group_by": "supplier",
+        },
+    },
+    {
+        "name": "Quotations last month, by salesperson",
+        "definition": {
+            "source": "quotations",
+            "columns": ["number", "date", "customer", "status", "amount_lkr"],
+            "filters": [
+                {"field": "date", "op": "in", "value": "last_month"},
+                {"field": "status", "op": "not", "value": "revised"},
+            ],
+            "group_by": "salesperson",
+        },
+    },
+    {
+        "name": "Money received this month, by customer",
+        "definition": {
+            "source": "customer_receipts",
+            "columns": ["customer", "amount_lkr"],
+            "filters": [
+                {"field": "date", "op": "in", "value": "this_month"},
+                {"field": "status", "op": "not", "value": "rejected"},
+            ],
+            "summary": True,
+        },
+    },
+    {
+        "name": "Fixed asset register by class",
+        "definition": {
+            "source": "fixed_assets",
+            "columns": ["code", "name", "division", "cost", "accumulated", "book_value"],
+            "filters": [{"field": "status", "op": "equals", "value": "active"}],
+            "group_by": "asset_class",
+        },
+    },
 ]
 
 OPS = {
-    "text": {"equals": "iexact", "contains": "icontains"},
-    "date": {"from": "gte", "to": "lte", "equals": "exact"},
+    "text": {"equals": "iexact", "contains": "icontains", "not": "iexact"},
+    # "in" and "upto" take a moving period (RELATIVE), worked out on the day the report runs.
+    "date": {"from": "gte", "to": "lte", "equals": "exact", "in": "range", "upto": "lte"},
     "money": {"from": "gte", "to": "lte", "equals": "exact"},
     "number": {"from": "gte", "to": "lte", "equals": "exact"},
 }
+
+
+# Moving periods for date filters, so a saved or emailed report needs no new dates. Weeks
+# start on Monday; quarters and years are the company's financial ones (from April).
+RELATIVE = {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "this_week": "This week",
+    "last_week": "Last week",
+    "last_7_days": "The last 7 days",
+    "last_30_days": "The last 30 days",
+    "this_month": "This month",
+    "last_month": "Last month",
+    "this_quarter": "This quarter",
+    "last_quarter": "Last quarter",
+    "this_year": "This financial year",
+    "last_year": "Last financial year",
+}
+
+
+def _month_start(day: date, back: int = 0) -> date:
+    index = day.year * 12 + day.month - 1 - back
+    return date(index // 12, index % 12 + 1, 1)
+
+
+def period_range(key: str, today: date | None = None) -> tuple[date, date]:
+    """The first and last day of a moving period, on `today`."""
+    from datetime import timedelta
+
+    from .budgets import year_start_of
+
+    today = today or date.today()
+    day = timedelta(days=1)
+    if key == "today":
+        return today, today
+    if key == "yesterday":
+        return today - day, today - day
+    if key in ("this_week", "last_week"):
+        start = today - timedelta(days=today.weekday())
+        if key == "last_week":
+            start -= timedelta(days=7)
+        return start, start + timedelta(days=6)
+    if key == "last_7_days":
+        return today - timedelta(days=6), today
+    if key == "last_30_days":
+        return today - timedelta(days=29), today
+    if key in ("this_month", "last_month"):
+        start = _month_start(today, 1 if key == "last_month" else 0)
+        return start, _month_start(start, -1) - day
+    year = year_start_of(today)
+    if key in ("this_quarter", "last_quarter"):
+        months = (today.year - year.year) * 12 + today.month - year.month
+        start = _month_start(year, -(months // 3) * 3)
+        if key == "last_quarter":
+            start = _month_start(start, 3)
+        return start, _month_start(start, -3) - day
+    if key in ("this_year", "last_year"):
+        start = year if key == "this_year" else _month_start(year, 12)
+        return start, _month_start(start, -12) - day
+    raise ReportError(f"{key!r} is not a period.")
+
+
+def describe_filters(d: "Definition", today: date | None = None) -> str:
+    """The filters in words, for a report's heading and its email: moving periods with
+    the dates they stood for on the day."""
+    parts = []
+    for field, op, value in d.filters:
+        if op in ("in", "upto"):
+            start, end = period_range(value, today)
+            if op == "in":
+                parts.append(f"{field.label}: {RELATIVE[value].lower()} ({start} to {end})")
+            else:
+                parts.append(f"{field.label}: up to the end of {RELATIVE[value].lower()} ({end})")
+        else:
+            words = {"from": "from", "to": "to", "equals": "is", "contains": "contains"}
+            words = words | {"not": "is not"}
+            words = words[op]
+            parts.append(f"{field.label} {words} {value}")
+    return "; ".join(parts)
+
+
+def _areas(source: Source) -> tuple:
+    return (source.area,) if isinstance(source.area, str) else tuple(source.area)
 
 
 def sources_for(user: User) -> list[Source]:
@@ -517,7 +983,7 @@ def sources_for(user: User) -> list[Source]:
     return [
         s
         for s in SOURCES.values()
-        if access.has(s.area, "view") and (s.allowed is None or s.allowed(user))
+        if any(access.has(a, "view") for a in _areas(s)) and (s.allowed is None or s.allowed(user))
     ]
 
 
@@ -533,12 +999,19 @@ class Definition:
     sort: list[tuple[Field, bool]]
     period: str
     measure: Field | None
+    # One line per group with its totals, worked out by the database (no row limit on what is
+    # added up): e.g. stock movements up to a date, one line per item = stock on hand.
+    summary: bool = False
 
 
-def _value(field: Field, value):
+def _value(field: Field, value, op: str = ""):
     text = str(value if value is not None else "").strip()
     if not text:
         raise ReportError(f"Give a value for the filter on {field.label}.")
+    if op in ("in", "upto"):
+        if text not in RELATIVE:
+            raise ReportError(f"{field.label}: choose a period such as last month.")
+        return text
     if field.kind == "date":
         try:
             return date.fromisoformat(text)
@@ -580,7 +1053,7 @@ def parse(user: User, raw) -> Definition:
         op = str(f.get("op", ""))
         if op not in OPS[field.kind]:
             raise ReportError(f"{field.label} cannot be filtered with {op!r}.")
-        filters.append((field, op, _value(field, f.get("value"))))
+        filters.append((field, op, _value(field, f.get("value"), op)))
     group_by = source.field(str(raw["group_by"])) if raw.get("group_by") else None
     if group_by is not None and group_by.kind in ("money", "number"):
         raise ReportError("Group by a name, a code or a date, not an amount.")
@@ -596,16 +1069,28 @@ def parse(user: User, raw) -> Definition:
         measure = source.field(str(raw.get("measure") or ""))
         if measure.kind not in ("money", "number"):
             raise ReportError("Choose an amount to spread over the period columns.")
-    return Definition(source, columns, filters, group_by, sort, period, measure)
+    summary = bool(raw.get("summary"))
+    if summary and period:
+        raise ReportError("Totals only and period columns cannot be used together.")
+    if summary and not any(c.kind in ("money", "number") for c in columns):
+        raise ReportError("Totals only needs at least one amount or quantity column.")
+    return Definition(source, columns, filters, group_by, sort, period, measure, summary)
 
 
 # --- Running ---------------------------------------------------------------------------------
 
 
-def _rows(user: User, d: Definition) -> QuerySet:
+def _rows(user: User, d: Definition, today: date | None = None) -> QuerySet:
     rows = QUERIES[d.source.key](user)
     for field, op, value in d.filters:
-        rows = rows.filter(**{f"{field.path}__{OPS[field.kind][op]}": value})
+        if op in ("in", "upto"):
+            start, end = period_range(value, today)
+            rows = rows.filter(**{f"{field.path}__lte": end})
+            if op == "in":
+                rows = rows.filter(**{f"{field.path}__gte": start})
+            continue
+        lookup = {f"{field.path}__{OPS[field.kind][op]}": value}
+        rows = rows.exclude(**lookup) if op == "not" else rows.filter(**lookup)
     return rows
 
 
@@ -628,19 +1113,53 @@ def _sums(fields: list[Field], rows: list[dict]) -> dict:
     return out
 
 
-def run(user: User, d: Definition) -> dict:
+def run(user: User, d: Definition, today: date | None = None) -> dict:
     if d.period:
-        return _pivot(user, d)
+        return _pivot(user, d, today)
+    if d.summary:
+        return _summary(user, d, today)
     fields = list(d.columns)
     if d.group_by and d.group_by not in fields:
         fields.insert(0, d.group_by)
     order = [("-" if desc else "") + f.path for f, desc in d.sort]
     if d.group_by:
         order.insert(0, d.group_by.path)
-    rows = _rows(user, d).order_by(*(order or ["pk"]))
+    rows = _rows(user, d, today).order_by(*(order or ["pk"]))
     found = list(rows.values(*[f.path for f in fields])[: MAX_ROWS + 1])
     truncated = len(found) > MAX_ROWS
     found = [{f.key: r[f.path] for f in fields} for r in found[:MAX_ROWS]]
+    return _layout(d, fields, found, truncated)
+
+
+def _summary(user: User, d: Definition, today: date | None = None) -> dict:
+    """One line per combination of the name, code and date columns, its amounts and
+    quantities added up by the database."""
+    fields = list(d.columns)
+    if d.group_by and d.group_by not in fields:
+        fields.insert(0, d.group_by)
+    keys = [f for f in fields if f.kind not in ("money", "number")]
+    sums = {f.key: f"sum_{i}" for i, f in enumerate(fields) if f.kind in ("money", "number")}
+    order = [d.group_by.path] if d.group_by else []
+    for f, desc in d.sort:
+        order.append(("-" if desc else "") + (sums[f.key] if f.key in sums else f.path))
+    order += [k.path for k in keys]
+    rows = (
+        _rows(user, d, today)
+        .order_by()
+        .values(*[k.path for k in keys])
+        .annotate(**{alias: Sum(f.path) for f in fields if (alias := sums.get(f.key))})
+        .order_by(*order)
+    )
+    found = list(rows[: MAX_ROWS + 1])
+    truncated = len(found) > MAX_ROWS
+    found = [
+        {f.key: r[sums[f.key]] if f.key in sums else r[f.path] for f in fields}
+        for r in found[:MAX_ROWS]
+    ]
+    return _layout(d, fields, found, truncated)
+
+
+def _layout(d: Definition, fields: list[Field], found: list[dict], truncated: bool) -> dict:
     # Subtotal and total labels go in the first text column (a date column holds dates only).
     label = next((f.key for f in fields if f.kind == "text"), None)
 
@@ -676,8 +1195,8 @@ def run(user: User, d: Definition) -> dict:
     }
 
 
-def _pivot(user: User, d: Definition) -> dict:
-    rows = _rows(user, d)
+def _pivot(user: User, d: Definition, today: date | None = None) -> dict:
+    rows = _rows(user, d, today)
     if d.period == "month":
         bucket = TruncMonth(d.source.date_field)
     else:
@@ -719,6 +1238,20 @@ def _pivot(user: User, d: Definition) -> dict:
     return {"columns": columns, "rows": out, "count": len(table), "truncated": False}
 
 
+def flat(result: dict) -> tuple[list, list[dict]]:
+    """A result as export columns and rows (subtotals and totals in bold)."""
+    from apps.core.exports import STRONG, Column
+
+    columns = [
+        Column(
+            c["key"], c["label"], c["kind"] if c["kind"] in ("money", "date", "number") else "text"
+        )
+        for c in result["columns"]
+    ]
+    rows = [r["cells"] | ({STRONG: True} if r["kind"] != "line" else {}) for r in result["rows"]]
+    return columns, rows
+
+
 def title_of(d: Definition, name: str = "") -> str:
     return name or d.source.label
 
@@ -737,7 +1270,7 @@ def saved_for(user: User):
     roles = UserRole.objects.filter(user=user).values_list("role_id", flat=True)
     return (
         SavedReport.objects.filter(Q(owner=user) | Q(shared_role_id__in=list(roles)))
-        .select_related("owner", "shared_role")
+        .select_related("owner", "shared_role", "schedule")
         .order_by("name")
     )
 

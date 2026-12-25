@@ -26,6 +26,7 @@ import {
 } from "../api/customers";
 import DataTable from "../components/DataTable";
 import { formatDecimal } from "../lib/decimal";
+import FileInput from "../components/FileInput";
 
 function warningsOf(error: unknown): string[] {
   if (!(error instanceof ApiError) || error.status !== 409) return [];
@@ -493,8 +494,7 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
       <div className="form-grid">
         <label>
           {t("factory.file")}
-          <input
-            type="file"
+          <FileInput
             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);

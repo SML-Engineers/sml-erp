@@ -15,6 +15,7 @@ import {
   type Company,
   type CompanyChange,
 } from "../../api/organisation";
+import FileInput from "../../components/FileInput";
 
 const TEXT_FIELDS = [
   "name",
@@ -185,8 +186,7 @@ function LogoPanel({ company, canManage }: { company: Company; canManage: boolea
         <div className="inline-form">
           <label>
             {t("company.chooseLogo")}
-            <input
-              type="file"
+            <FileInput
               accept="image/png,image/jpeg"
               disabled={upload.isPending}
               onChange={(e) => {

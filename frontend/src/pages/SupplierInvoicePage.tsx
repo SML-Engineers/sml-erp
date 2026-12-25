@@ -38,6 +38,7 @@ import { formatDateTime } from "../lib/time";
 import { cancelledNote } from "../lib/cancelled";
 import { useConfirm, useSure } from "../components/ConfirmDialog";
 import { WithJournal } from "../components/JournalLink";
+import FileInput from "../components/FileInput";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -457,7 +458,7 @@ function DebitNoteItem({ invoice, note }: { invoice: InvoiceDetail; note: DebitN
           </label>
           <label>
             {t("rtn.creditNoteScan")}
-            <input type="file" accept="image/jpeg,image/png,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <FileInput accept="image/jpeg,image/png,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </label>
           <button type="submit" disabled={record.isPending || !file}>
             {t("rtn.recordCreditNoteButton")}
@@ -519,8 +520,7 @@ function Scans({ invoice }: { invoice: InvoiceDetail }) {
       {invoice.can_edit && (
         <label>
           {t("si.addScan")}
-          <input
-            type="file"
+          <FileInput
             accept="image/jpeg,image/png,application/pdf"
             onChange={(e) => {
               const file = e.target.files?.[0];

@@ -47,6 +47,7 @@ import TaxTotals from "../components/TaxTotals";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { addDays, daysBetween, factoryToday, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import FileInput from "../components/FileInput";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -675,8 +676,7 @@ function Files({ quotation }: { quotation: QuotationDetail }) {
           </label>
           <label>
             {t("vouchers.chooseFiles")}
-            <input
-              type="file"
+            <FileInput
               accept="application/pdf,image/jpeg,image/png,.dwg,.dxf"
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -732,8 +732,7 @@ function Pictures({ quotation }: { quotation: QuotationDetail }) {
       {quotation.can_edit && images.length < MAX_QUOTATION_IMAGES && (
         <label>
           {t("quotations.addPicture")}
-          <input
-            type="file"
+          <FileInput
             accept="image/jpeg,image/png"
             onChange={(e) => {
               const file = e.target.files?.[0];

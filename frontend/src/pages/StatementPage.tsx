@@ -16,6 +16,7 @@ import {
   statementPdfUrl,
   type Statement,
 } from "../api/receivables";
+import { glancePath } from "../api/customerGlance";
 import ExportLinks from "../components/ExportLinks";
 import SendEmailForm from "../components/SendEmailForm";
 import { formatDecimal } from "../lib/decimal";
@@ -53,7 +54,7 @@ export default function StatementPage() {
   return (
     <main className="page">
       <p>
-        <Link to="/receivables">{t("ar.backToList")}</Link>
+        <Link to="/receivables">{t("ar.backToList")}</Link> · <Link to={glancePath(customer)}>{t("glance.title")}</Link>
       </p>
       <h1>
         {t("ar.statement")} {s ? `${s.customer.code} ${s.customer.name}` : ""}

@@ -2124,6 +2124,39 @@ input.key-input {
   box-shadow: 0 4px 12px rgb(16 24 40 / 20%);
 }
 
+/* --- One customer at a glance (owner, 25 Dec 2026) --- */
+.glance .tile .muted {
+  font-size: 0.8rem;
+}
+
+.glance .tile-figure.form-error {
+  font-size: 1.5rem;
+  margin: 0;
+  color: var(--color-danger-text);
+}
+
+.glance-band {
+  display: inline-block;
+  margin-right: 16px;
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+
+.glance-band strong {
+  color: var(--color-text);
+}
+
+@media (max-width: 640px) {
+  .glance .tiles {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .glance .tile-figure,
+  .glance .tile-figure.form-error {
+    font-size: 1.15rem;
+  }
+}
+
 /* Small report charts (owner, 25 Dec 2026). */
 .bar-chart {
   margin: 0 0 1rem;

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { can, canDo } from "../api/access";
 import type { CurrentUser } from "../api/auth";
@@ -25,6 +25,7 @@ import {
   type CustomerChange,
   type CustomerImportResult,
 } from "../api/customers";
+import { glancePath } from "../api/customerGlance";
 import DataTable from "../components/DataTable";
 import { formatDecimal } from "../lib/decimal";
 import FileInput from "../components/FileInput";
@@ -128,6 +129,12 @@ export default function CustomersPage({ me }: { me: CurrentUser }) {
                   {c.name}
                 </button>
               ),
+            },
+            {
+              id: "glance",
+              header: t("glance.title"),
+              value: () => "",
+              cell: (c) => <Link to={glancePath(c.id)}>{t("glance.open")}</Link>,
             },
             { id: "contact", header: t("customers.mainContact"), value: (c) => c.main_contact?.name ?? "" },
             { id: "phone", header: t("customers.field.phone"), value: (c) => c.phone || c.main_contact?.phone || "" },

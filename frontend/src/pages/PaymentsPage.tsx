@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 
@@ -20,6 +20,11 @@ export default function PaymentsPage({ me }: { me: CurrentUser }) {
   const toPay = useQuery({ queryKey: [...paymentsKey, "to-pay", division], queryFn: () => listToPay(division) });
   const [from, setFrom] = useState(search.get("from") ?? "");
   const [to, setTo] = useState(search.get("to") ?? "");
+  // A payment found with the search box at the top opens its day, also from this page.
+  useEffect(() => {
+    if (search.get("from")) setFrom(search.get("from")!);
+    if (search.get("to")) setTo(search.get("to")!);
+  }, [search]);
   const made = useQuery({
     queryKey: [...paymentsKey, "made", from, to, division],
     queryFn: () => listPayments({ from, to, division }),

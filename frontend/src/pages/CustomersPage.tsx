@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 
 import { can, canDo } from "../api/access";
 import type { CurrentUser } from "../api/auth";
@@ -27,6 +28,7 @@ import {
 import DataTable from "../components/DataTable";
 import { formatDecimal } from "../lib/decimal";
 import FileInput from "../components/FileInput";
+import IncotermMeaning from "../components/IncotermMeaning";
 
 function warningsOf(error: unknown): string[] {
   if (!(error instanceof ApiError) || error.status !== 409) return [];
@@ -54,9 +56,19 @@ const LONG_FIELDS = ["billing_address", "delivery_address", "notes"] as const;
 /** Customers and their contacts (spec 5.4, 5.5): used on quotations, proformas and orders. */
 export default function CustomersPage({ me }: { me: CurrentUser }) {
   const { t } = useTranslation();
-  const [search, setSearch] = useState("");
-  const [inactive, setInactive] = useState(false);
-  const [selected, setSelected] = useState<number | "new" | "import" | null>(null);
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(params.get("q") ?? "");
+  const [inactive, setInactive] = useState(params.get("inactive") === "1");
+  const [selected, setSelected] = useState<number | "new" | "import" | null>(() => Number(params.get("open")) || null);
+  // Opened from the search box at the top of every page: the record's code narrows the
+  // list and the record opens, also when this page is already showing.
+  useEffect(() => {
+    const open = Number(params.get("open"));
+    if (!open) return;
+    setSearch(params.get("q") ?? "");
+    setInactive(params.get("inactive") === "1");
+    setSelected(open);
+  }, [params]);
   const customers = useQuery({
     queryKey: [...customersKey, search, inactive],
     queryFn: () => listCustomers(search, inactive),
@@ -275,17 +287,23 @@ function CustomerForm(props: { me: CurrentUser; customer?: Customer; onDone: (id
               {t("customers.field.country")}
               <input value={values.country} required disabled={!canEnter} onChange={(e) => set("country")(e.target.value)} />
             </label>
-            <label>
-              {t("customers.field.incoterm")}
-              <select value={values.incoterm} disabled={!canEnter} onChange={(e) => set("incoterm")(e.target.value)}>
-                <option value="">—</option>
-                {INCOTERMS.map((term) => (
-                  <option key={term} value={term}>
-                    {t(`customers.incoterms.${term}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="field-with-hint">
+              <label>
+                {t("customers.field.incoterm")}
+                <select
+                  value={values.incoterm}
+                  aria-describedby={values.incoterm ? "incoterm-meaning" : undefined}
+                  disabled={!canEnter} onChange={(e) => set("incoterm")(e.target.value)}>
+                  <option value="">—</option>
+                  {INCOTERMS.map((term) => (
+                    <option key={term} value={term}>
+                      {t(`customers.incoterms.${term}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <IncotermMeaning id="incoterm-meaning" term={values.incoterm} />
+            </div>
             <label>
               {t("customers.field.port_of_destination")}
               <input value={values.port_of_destination} disabled={!canEnter} onChange={(e) => set("port_of_destination")(e.target.value)} />

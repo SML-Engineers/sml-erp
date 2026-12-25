@@ -191,21 +191,30 @@ def _sales_line(user: User, value, division: Division) -> SalesOrderLine:
         raise OrderError(f"Sales order {line.order.number} is for division {line.order.division}.")
     if line.is_tooling:
         raise OrderError("A tooling line is not moulded.")
+    if set_parts(line):
+        raise OrderError(
+            f"Sales order {line.order.number} line {line.line_no} is a set: make each of its "
+            "parts on a job order."
+        )
     return line
 
 
 def planned_for(
-    line: SalesOrderLine, *, but: ProductionOrder | None = None, but_job=None
+    line: SalesOrderLine, *, but: ProductionOrder | None = None, but_job=None, part=None
 ) -> Decimal:
     """What the line's production orders and job orders (P3-11), not cancelled, already
     make. An order or job that was completed counts what it really made (retest round 3: a
-    job completed with 9 of 30 finished leaves 21 to make on a new job)."""
+    job completed with 9 of 30 finished leaves 21 to make on a new job). For a set, `part`
+    is the part of the set, counted in its own pieces."""
     from . import job_cards
 
     found = ProductionOrder.objects.filter(sales_line=line).exclude(status=St.CANCELLED)
     if but is not None:
         found = found.exclude(pk=but.pk)
     jobs = JobOrder.objects.filter(sales_line=line).exclude(status=JobOrder.Status.CANCELLED)
+    if part is not None:
+        found = found.none()
+        jobs = jobs.filter(set_part=part)
     if but_job is not None:
         jobs = jobs.exclude(pk=but_job.pk)
     ended = (St.COMPLETED, St.CLOSED)
@@ -650,6 +659,20 @@ def _n(value: Decimal | None) -> str:
     return f"{value.normalize():f}" if value else "0"
 
 
+def _set_part(part) -> dict | None:
+    if part is None:
+        return None
+    return {
+        "id": part.pk,
+        "line_no": part.line_no,
+        "description": part.description,
+        "drawing_no": part.drawing_no,
+        "drawing_rev": part.drawing_rev,
+        "qty_per_set": _n(part.qty_per_set),
+        "unit": part.unit,
+    }
+
+
 def _sales(line: SalesOrderLine | None) -> dict | None:
     if line is None:
         return None
@@ -813,22 +836,37 @@ def where_used(user: User, item: Item) -> dict:
     }
 
 
-def part_for_line(line: SalesOrderLine) -> Item | None:
+def set_parts(line: SalesOrderLine) -> list:
+    """The parts of the set a sales order line is for (owner, 25 Dec 2026); [] for a line
+    that is not a set."""
+    source = line.quotation_line
+    if source is None or not source.is_set:
+        return []
+    return list(source.set_parts.order_by("line_no"))
+
+
+def part_for_line(line: SalesOrderLine, part=None) -> Item | None:
     """The finished part a sales line is for, when it can be told (retest round 3: the job
     form left the part code blank and said "There is no item (blank)"): the part of an earlier
     order or job for the line, else the one finished part whose name is the line's description
-    or whose code is a word of it."""
-    for model in (ProductionOrder, JobOrder):
-        earlier = (
-            model.objects.filter(sales_line=line, item__isnull=False)
-            .select_related("item")
-            .order_by("-pk")
-            .first()
-        )
+    or whose code is a word of it. For a part of a set, the same for that part."""
+    models_ = (JobOrder,) if part is not None else (ProductionOrder, JobOrder)
+    for model in models_:
+        earlier = model.objects.filter(sales_line=line, item__isnull=False)
+        if part is not None:
+            earlier = earlier.filter(set_part=part)
+        earlier = earlier.select_related("item").order_by("-pk").first()
         if earlier is not None:
             return earlier.item
     finished = Item.objects.filter(category=Item.Category.FINISHED, is_active=True)
-    text = " ".join(line.description.split())
+    if part is not None:
+        if part.drawing_no:
+            coded = list(finished.filter(code__iexact=part.drawing_no)[:2])
+            if len(coded) == 1:
+                return coded[0]
+        text = " ".join(part.description.split())
+    else:
+        text = " ".join(line.description.split())
     named = list(finished.filter(name__iexact=text)[:2])
     if len(named) == 1:
         return named[0]
@@ -845,7 +883,7 @@ def sales_lines(user: User, q: str = "") -> list[dict]:
             order__division__in=division_scope(user),
             is_tooling=False,
         )
-        .select_related("order", "order__customer", "order__division")
+        .select_related("order", "order__customer", "order__division", "quotation_line")
         .prefetch_related("schedule")
         .order_by("order__number", "line_no")
     )
@@ -857,6 +895,29 @@ def sales_lines(user: User, q: str = "") -> list[dict]:
         )
     out = []
     for line in found[:100]:
+        parts = set_parts(line)
+        if parts:
+            # A set (owner, 25 Dec 2026): each part is planned on its own job.
+            for part in parts:
+                need = line.quantity * part.qty_per_set
+                planned = planned_for(line, part=part)
+                if planned >= need:
+                    continue
+                out.append(
+                    _sales(line)
+                    | {
+                        "division": line.order.division.code,
+                        "set_part": _set_part(part),
+                        "part": getattr(part_for_line(line, part), "code", ""),
+                        "planned": _n(planned),
+                        "left": _n(max(need - planned, ZERO)),
+                        "schedule": [
+                            {"due_date": s.due_date, "quantity": _n(s.quantity * part.qty_per_set)}
+                            for s in line.schedule.all()
+                        ],
+                    }
+                )
+            continue
         planned = planned_for(line)
         if planned >= line.quantity:
             continue  # Retest round 6: nothing left to plan
@@ -864,6 +925,7 @@ def sales_lines(user: User, q: str = "") -> list[dict]:
             _sales(line)
             | {
                 "division": line.order.division.code,
+                "set_part": None,
                 "part": getattr(part_for_line(line), "code", ""),
                 "planned": _n(planned),
                 "left": _n(max(line.quantity - planned, ZERO)),

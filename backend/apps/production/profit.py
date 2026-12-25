@@ -109,7 +109,29 @@ def _price(order) -> Decimal | None:
     line = order.sales_line
     if line is None or not line.quantity:
         return None
-    return line.net / line.quantity * line.order.exchange_rate
+    per = line.net / line.quantity * line.order.exchange_rate
+    part = getattr(order, "set_part", None)
+    if part is not None:
+        # A part of a set (owner, 25 Dec 2026): its share of the set's price, by its share
+        # of the set's quoted cost (else shared evenly over the pieces of a set).
+        return per * set_share(part)
+    return per
+
+
+def set_share(part) -> Decimal:
+    """What one piece of a part of a set is of the whole set, by the quotation costing."""
+    owner = part.set_line
+    found = quotation_costing.set_figures(
+        owner, owner.quantity, owner.unit_price, owner.quotation.exchange_rate
+    )
+    costing = getattr(part, "costing", None)
+    if costing is not None and found["cost"] > 0 and not found["uncosted_parts"]:
+        each = quotation_costing.figures(costing, part.quantity, 0, owner.quotation.exchange_rate)[
+            "cost"
+        ]
+        return each / found["cost"]
+    pieces = sum((p.qty_per_set for p in owner.set_parts.all()), ZERO)
+    return 1 / pieces if pieces else ZERO
 
 
 def _estimate(order) -> tuple[Decimal | None, str]:
@@ -117,6 +139,7 @@ def _estimate(order) -> tuple[Decimal | None, str]:
     standard cost."""
     line = order.sales_line
     quoted = line.quotation_line if line is not None else None
+    quoted = getattr(order, "set_part", None) or quoted
     if quoted is not None:
         found = getattr(quoted, "costing", None)
         if found is not None:

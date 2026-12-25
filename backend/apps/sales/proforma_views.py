@@ -145,7 +145,7 @@ def _detail(p: ProformaInvoice, user) -> dict:
                     for b in line.breaks.all()
                 ],
             }
-            for line in p.quotation.lines.prefetch_related("breaks")
+            for line in p.quotation.lines.filter(set_line__isnull=True).prefetch_related("breaks")
         ],
         "can_edit": proformas.can_edit(user, p),
         # The company's bank accounts the customer may be asked to pay into (draft only).

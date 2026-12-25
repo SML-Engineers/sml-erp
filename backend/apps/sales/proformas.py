@@ -111,6 +111,8 @@ def _check_line(n: int, line: LineInput, quotation: Quotation) -> dict:
     source = line.quotation_line
     if not isinstance(source, QuotationLine) or source.quotation_id != quotation.pk:
         raise SalesError(where + "choose a line of the quotation.")
+    if source.is_part:
+        raise SalesError(where + "a part of a set is offered with its set.")
     try:
         quantity = _decimal(line.quantity, "quantity", QTY, positive=True)
         cartons = _optional(line.cartons, "number of cartons", Decimal("1"))
@@ -288,7 +290,10 @@ def create(user: User, quotation: Quotation, *, again: bool = False) -> Proforma
         checked = [
             _check_line(n, LineInput(line, line.quantity), quotation)
             for n, line in enumerate(
-                quotation.lines.prefetch_related("breaks").select_related("tax_code"), start=1
+                quotation.lines.filter(set_line__isnull=True)
+                .prefetch_related("breaks")
+                .select_related("tax_code"),
+                start=1,
             )
         ]
         _fill(proforma, checked)

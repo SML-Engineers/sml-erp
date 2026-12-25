@@ -289,3 +289,20 @@ def test_the_account_holder_and_swift_code_for_customers(accountant, current):
         accountant, code="cash-ho", kind="cash", name="Head office cash", holder_name="x"
     )
     assert (cash.holder_name, cash.swift_code) == ("", "")
+
+
+def test_missing_and_spoiled_cheques(accountant, current):
+    """QuickBooks' missing cheques (owner, 25 Dec 2026): numbers skipped below the last one
+    used in each book, and the spoiled ones with their reason."""
+    banking.add_cheque_book(accountant, current, first=1, last=10)
+    banking.use_cheque(accountant, current, 1, status="issued")
+    banking.use_cheque(accountant, current, 2, status="spoiled", reason="torn")
+    banking.use_cheque(accountant, current, 5, status="issued")
+    api = as_user(accountant)
+    rows = api.get("/api/v1/cheques/missing/").json()
+    assert [(r["number"], r["status"]) for r in rows] == [
+        ("000002", "Spoiled"),
+        ("000003", "Not issued (missing)"),
+        ("000004", "Not issued (missing)"),
+    ]
+    assert api.get("/api/v1/cheques/missing/", {"export": "pdf"}).status_code == 200

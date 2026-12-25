@@ -9,6 +9,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounting.models import Account, JournalEntry
+from apps.core import exports
+from apps.core.exports import STRONG, Column
 from apps.core.models import Division
 from apps.core.permissions import AreaAccess
 from apps.masters.models import CompanyAccount
@@ -95,6 +97,11 @@ class SummaryView(_Reconcile):
             "date", "statement_id", "line_no"
         )
         items = reconcile.book_items(account)
+        done = BankReconciliation.objects.filter(account=account, period_end=period_end).first()
+        later = reconcile.changed_after(account, done) if done else []
+        fmt = (request.query_params.get("export") or "").lower()
+        if fmt in exports.FORMATS:
+            return _report(request, fmt, account, figures, done, later)
         return Response(
             {
                 "account": {"id": account.pk, "code": account.code, "name": account.name},
@@ -107,6 +114,16 @@ class SummaryView(_Reconcile):
                 "difference": _money(figures["difference"]),
                 "unpresented": [i.as_dict() for i in figures["unpresented"]],
                 "lines": [_line(x, items, request.user) for x in lines[:3000]],
+                "changed_after": [
+                    {
+                        "entry": {"id": x.entry_id, "number": x.entry.number},
+                        "date": x.entry.entry_date,
+                        "narration": x.entry.narration,
+                        "posted_at": x.entry.posted_at,
+                        "amount": _money(x.debit - x.credit),
+                    }
+                    for x in later
+                ],
                 "done": [
                     {
                         "period_end": r.period_end,
@@ -271,3 +288,66 @@ class RuleDetailView(_Reconcile):
         except BankingError as error:
             return _error(error)
         return Response(_rule(saved))
+
+
+def _report(request, fmt, account, figures, done, later):
+    """The reconciliation as a report (QuickBooks' reconciliation report, previous
+    reconciliation and discrepancy): the balances, every item that explains the difference,
+    and anything posted into the month after it was finished."""
+    rows = [
+        {"label": "Balance per bank statement", "amount": figures["bank_balance"], STRONG: True},
+        {"label": "Balance per books", "amount": figures["book_balance"], STRONG: True},
+        {"label": "Less: in the books, not yet on the statement"},
+    ]
+    for i in figures["unpresented"]:
+        rows.append(
+            {
+                "date": i.entry.entry_date,
+                "ref": i.entry.number,
+                "label": f"  {i.entry.narration}",
+                "amount": -i.amount,
+            }
+        )
+    rows.append({"label": "Plus: on the statement, not yet in the books"})
+    for x in figures["not_in_books"]:
+        rows.append(
+            {
+                "date": x.date,
+                "ref": x.reference,
+                "label": f"  {x.description}",
+                "amount": reconcile.amount(x),
+            }
+        )
+    rows.append({"label": "Difference", "amount": figures["difference"], STRONG: True})
+    if later:
+        rows.append({"label": "Posted into this month after it was finished", STRONG: True})
+        for x in later:
+            rows.append(
+                {
+                    "date": x.entry.entry_date,
+                    "ref": x.entry.number,
+                    "label": f"  {x.entry.narration} "
+                    f"(posted {timezone.localtime(x.entry.posted_at):%d/%m/%Y})",
+                    "amount": x.debit - x.credit,
+                }
+            )
+    status_words = (
+        f"finished by {done.done_by.full_name} on {timezone.localtime(done.done_at):%d/%m/%Y}"
+        if done
+        else "not finished"
+    )
+    return exports.response(
+        fmt,
+        title=f"Bank reconciliation {account.code} {account.name}",
+        subtitle=f"To {figures['period_end']:%d/%m/%Y} · {status_words}",
+        columns=[
+            Column("date", "Date", "date"),
+            Column("ref", "Reference", width=1.0),
+            Column("label", "", width=3.0),
+            Column("amount", "Amount (LKR)", "money"),
+        ],
+        rows=rows,
+        filename=f"reconciliation-{account.code}-{figures['period_end']}",
+        user=request.user,
+        totals=False,
+    )

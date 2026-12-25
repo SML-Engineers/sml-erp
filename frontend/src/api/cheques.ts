@@ -68,3 +68,12 @@ export const returnReceived = (id: number, on: string, reason: string) =>
 export const listDeposits = () => apiGet<DepositSlip[]>("/deposits/");
 export const makeDeposit = (input: { account: number; deposit_date: string; slip_no: string; receipts: number[] }) =>
   apiSend<DepositSlip>("POST", "/deposits/", input);
+
+/** Cheque numbers skipped or spoiled in each cheque book (QuickBooks' missing cheques). */
+export interface MissingCheque {
+  account: string;
+  number: string;
+  status: string;
+  reason: string;
+}
+export const listMissing = () => apiGet<MissingCheque[]>("/cheques/missing/");

@@ -601,6 +601,60 @@ Status: `[ ]` to do · `[x]` done
     the owner under the form. Nothing is sent, or marked sent, while the mailbox is not set
     up. Every email is kept in the insert-only record of emails sent.
 
+- [x] **P2-26c Accountant reports from the QuickBooks lists** (spec 7A; owner, 25 Dec 2026)
+  The owner sent the QuickBooks report lists and asked to "include everything" the ERP has
+  data for, in groups; this is group 1, financial statements and the Accountant's reports.
+  - Done: profit and loss in columns (by month, by financial quarter, by division, or
+    compared with the period before and the same dates last year), with "% of income" and a
+    chart of each column's profit; statement of changes in equity; general ledger summary;
+    adjusted trial balance (manual journals of the period as the adjustments). All on a new
+    "Accountant reports" page, in Excel and PDF.
+  - Control reports: entries posted into a month after it had been closed; documents
+    cancelled, rejected, reversed or returned and drafts deleted, from the audit log (needs
+    Audit logs: View); invoice lines with no tax code; realised and unrealised exchange gains
+    and losses.
+  - Report packs: a named set of reports for one moving period, emailed together as Excel or
+    PDF files with the owner's note on top, daily, weekly or monthly at 6:30; each recipient
+    gets only the reports their own access allows, and is told about the rest.
+  - Bank reconciliation report in Excel and PDF for the current and earlier months, with
+    entries posted into a reconciled month after it was finished flagged; missing and
+    spoiled cheque numbers per cheque book.
+  - Charts above the balance sheet, profit and loss against budget, and the receivables and
+    payables ageing; delivery note lines in the report builder show the delivery address.
+
+- [x] **P2-26d Receivables and sales reports from the QuickBooks lists** (spec 7A; owner, 25 Dec 2026)
+  Group 2 of "include everything", on a new "Receivables and sales reports" page (Sales or
+  Accounting: View; each reads only the documents the person may see), in Excel and PDF:
+  open invoices by age (ageing detail, with a chart of the age bands); collections (overdue
+  only, with phone and email); invoices with the receipts, credit notes and advances set off
+  against each; delivered but not yet invoiced, at the order price; sales by salesperson
+  (the maker of the quotation, before tax, in LKR); average days to pay and days late per
+  customer, weighted by amount; the customer price list (last price invoiced). The report
+  builder gains customer invoice lines (sales by item and customer in detail) and supplier
+  invoice lines (purchases by item and supplier in detail).
+
+- [x] **P2-26e Payables reports and contact lists from the QuickBooks lists** (spec 7A; owner, 25 Dec 2026)
+  Group 3 of "include everything", on a new "Payables reports and contact lists" page, in
+  Excel and PDF: bills owed by age (ageing detail: matched supplier invoices and invoices on
+  vouchers, in LKR, with a chart of the age bands); bills of a period with their share of
+  each payment of the voucher, debit notes and advances set off; the supplier contact list
+  (Payees: View, no bank details) and the customer contact list (Sales: View). Payables
+  reports need Vouchers or Accounting: View, and the Admin stays kept from money.
+
+- [x] **P2-26f Inventory status from the QuickBooks lists** (spec 7A; owner, 25 Dec 2026)
+  Group 4 of "include everything", on the stock page, in Excel and PDF: per item, on hand
+  in the person's divisions, still to come on approved purchase orders, the two together,
+  and the supplier and price of the last order; grouped by that supplier on request. Values
+  only for the people who may see costs (Stores: View).
+
+- [x] **P2-26g Payroll reports from the QuickBooks lists** (spec 7A; owner, 25 Dec 2026)
+  Group 5 of "include everything", on a new "Payroll reports" page, in Excel and PDF: time
+  summary by pay type for a division's pay month (days and hours worked, normal hours,
+  overtime on working days, Sundays and holidays, leave, absent and no-pay time, from the
+  attendance and the work rule as the payroll uses them; HR and payroll: View, through the
+  overtime visibility); the employee list for HR without NIC, date of birth, address or
+  bank details, which leave only through the personal data export.
+
 - [x] **P2-27 Pay Now and invoice tracking** (spec 7A)
   The emailed invoice links to a customer page with the PDF, a Pay Now button through a Sri
   Lankan gateway (e.g. PayHere) and the bank transfer details; the invoice history shows sent,

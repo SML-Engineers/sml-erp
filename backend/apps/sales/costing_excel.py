@@ -14,6 +14,7 @@ cell is taken by its shortest decimal form and must fit the places allowed.
 
 import io
 import zipfile
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from django.utils import timezone
@@ -44,9 +45,39 @@ ITEM_COLUMNS = [
     ("Unit", ("unit",)),
     ("Unit cost (LKR)", ("unit cost", "rate", "price", "cost")),
     ("Per order (Y/N)", ("per order", "whole order")),
+    # Owner, 25 Dec 2026: the price comes from a supplier's quotation for this enquiry, per
+    # unit or as one total for the order.
+    ("Price basis (Unit/Total)", ("price basis", "basis")),
+    ("Supplier", ("supplier",)),
+    ("Supplier quote no.", ("quote no", "quotation no", "ref")),
+    ("Supplier quote date", ("quote date", "quotation date")),
 ]
-FIELDS = ["description", "specification", "quantity", "unit", "unit_cost", "per_order"]
-MATCH_ORDER = ["description", "specification", "quantity", "unit_cost", "per_order", "unit"]
+FIELDS = [
+    "description",
+    "specification",
+    "quantity",
+    "unit",
+    "unit_cost",
+    "per_order",
+    "price_basis",
+    "supplier_name",
+    "supplier_ref",
+    "supplier_quote_date",
+]
+# "Price basis" before the cost (it holds "price"), "Unit cost" before "Unit", and the
+# supplier's quote number and date before the supplier's name.
+MATCH_ORDER = [
+    "price_basis",
+    "supplier_ref",
+    "supplier_quote_date",
+    "supplier_name",
+    "description",
+    "specification",
+    "quantity",
+    "unit_cost",
+    "per_order",
+    "unit",
+]
 
 
 # --- The material list -------------------------------------------------------------------
@@ -60,14 +91,42 @@ def material_template() -> bytes:
     for cell in sheet[1]:
         cell.font = BOLD
         cell.fill = HEADER_FILL
-    sheet.append(["MS round bar EN8", "Dia 60 x 120 mm", 1.5, "kg", 450, "N"])
-    sheet.append(["Hex bolt", "M10 x 40, grade 8.8", 4, "nos", 35, "N"])
-    sheet.append(["Cutting and transport of plate", "", 1, "lot", 5000, "Y"])
-    for n, width in enumerate((34, 26, 10, 8, 16, 16), start=1):
+    sheet.append(
+        [
+            "MS round bar EN8",
+            "Dia 60 x 120 mm",
+            1.5,
+            "kg",
+            450,
+            "N",
+            "Unit",
+            "Lanka Steel",
+            "Q-881",
+            "24/12/2026",
+        ]
+    )
+    sheet.append(["Hex bolt", "M10 x 40, grade 8.8", 4, "nos", 35, "N", "Unit", "", "", ""])
+    sheet.append(
+        [
+            "MS plate 10 mm, cut to size",
+            "",
+            26,
+            "kg",
+            18500,
+            "Y",
+            "Total",
+            "Lanka Steel",
+            "Q-882",
+            "24/12/2026",
+        ]
+    )
+    for n, width in enumerate((34, 26, 10, 8, 16, 16, 16, 22, 16, 16), start=1):
         sheet.column_dimensions[get_column_letter(n)].width = width
-    sheet["H1"] = (
-        "Quantity is per piece made. Y in the last column means the cost is for the whole "
-        "order and is shared over the quantity."
+    sheet["L1"] = (
+        "Quantity is per piece made. Y under Per order means the quantity is for the whole "
+        "order and the cost is shared over the quantity. Price basis Total: the Unit cost "
+        "column holds the supplier's total for the whole order. Supplier, quote no. and date "
+        "are optional."
     )
     out = io.BytesIO()
     workbook.save(out)
@@ -90,6 +149,23 @@ def _cell_decimal(value, what: str, places: int, row: int) -> str:
     if rounded < 0:
         raise SalesError(f"Row {row}: the {what} cannot be negative.")
     return f"{rounded:f}"
+
+
+def _cell_date(value, row: int) -> str | None:
+    """A date cell, or a date typed as 24/12/2026 or 2026-12-24; empty is no date."""
+    if value is None or str(value).strip() == "":
+        return None
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    text = str(value).strip()
+    for pattern in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%d.%m.%Y"):
+        try:
+            return datetime.strptime(text, pattern).date().isoformat()
+        except ValueError:
+            continue
+    raise SalesError(f'Row {row}: the supplier\'s quote date "{text}" is not a date (dd/mm/yyyy).')
 
 
 def _column_map(header: tuple) -> dict:
@@ -142,14 +218,29 @@ def read_material_list(content: bytes) -> list[dict]:
         if not description:
             raise SalesError(f"Row {number}: say what the item is.")
         flag = str(get("per_order") or "").strip().lower()
+        basis = str(get("price_basis") or "").strip().lower()
+        if basis not in ("", "unit", "per unit", "total", "total for the order"):
+            raise SalesError(f'Row {number}: the price basis is Unit or Total, not "{basis}".')
+        total = basis.startswith("total")
+        quantity = get("quantity")
         items.append(
             {
                 "description": description[:200],
                 "specification": str(get("specification") or "").strip()[:200],
-                "quantity": _cell_decimal(get("quantity"), "quantity", 3, number),
+                "quantity": (
+                    "1"
+                    if total and (quantity is None or str(quantity).strip() == "")
+                    else _cell_decimal(quantity, "quantity", 3, number)
+                ),
                 "unit": str(get("unit") or "").strip()[:20],
-                "unit_cost": _cell_decimal(get("unit_cost"), "unit cost", 2, number),
-                "per_order": flag in ("y", "yes", "true", "1", "order"),
+                "unit_cost": _cell_decimal(
+                    get("unit_cost"), "total" if total else "unit cost", 2, number
+                ),
+                "per_order": total or flag in ("y", "yes", "true", "1", "order"),
+                "price_basis": "total" if total else "unit",
+                "supplier_name": str(get("supplier_name") or "").strip()[:200],
+                "supplier_ref": str(get("supplier_ref") or "").strip()[:50],
+                "supplier_quote_date": _cell_date(get("supplier_quote_date"), number),
             }
         )
         if len(items) > MAX_ITEMS:
@@ -408,20 +499,40 @@ def _line_sheet(workbook, quotation: Quotation, line, saved: QuotationCosting, a
         sheet,
         row,
         "Material items",
-        ["Description", "Size or grade", "Quantity", "Unit cost", "Amount", "Per", "Unit"],
+        [
+            "Description",
+            "Size or grade",
+            "Quantity",
+            "Unit cost",
+            "Amount",
+            "Per",
+            "Unit",
+            "Price basis",
+            "Supplier",
+            "Supplier quote no.",
+            "Quote date",
+            "Supplier's quotation file",
+        ],
         [
             [
                 i.description,
                 i.specification,
                 i.quantity,
-                i.unit_cost,
-                costing._cent(i.quantity * i.unit_cost),
+                None if i.price_basis == "total" else i.unit_cost,
+                i.unit_cost
+                if i.price_basis == "total"
+                else costing._cent(i.quantity * i.unit_cost),
                 "order" if i.per_order else "piece",
                 i.unit,
+                i.get_price_basis_display(),
+                i.supplier_name,
+                i.supplier_ref,
+                i.supplier_quote_date,
+                i.supplier_file.file_name if i.supplier_file else "",
             ]
-            for i in saved.material_items.all()
+            for i in saved.material_items.select_related("supplier_file")
         ],
-        {3: QTY, 4: MONEY, 5: MONEY},
+        {3: QTY, 4: MONEY, 5: MONEY, 11: "dd/mm/yyyy"},
     )
     row = _table(
         sheet,

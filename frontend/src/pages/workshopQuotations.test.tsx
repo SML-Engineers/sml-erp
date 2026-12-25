@@ -57,7 +57,7 @@ const done: DrawingAnalysis = {
     setup_hours: "2.00",
     labour: [{ role: { id: 8, code: "FIT", name: "Fitter" }, description: "Deburr", hours: "0.200", per_order: false }],
     materials: [
-      { description: "EN8 EN8 steel bar", specification: "Round bar, 55 mm, 33 mm long per piece", quantity: "0.615", unit: "kg", unit_cost: "450.00", per_order: false, note: "Price per kg of EN8 from Costing rates." },
+      { description: "EN8 EN8 steel bar", specification: "Round bar, 55 mm, 33 mm long per piece", quantity: "0.615", unit: "kg", unit_cost: "", reference_cost: "450.00", per_order: false, note: "Enter the price from the supplier's quotation for this enquiry. For reference, Costing rates has LKR 450.00 per kg for EN8 (not a supplier quotation for this enquiry)." },
       { description: "MS pin bar dia 4", specification: "Round bar", quantity: "0.004", unit: "kg", unit_cost: "", per_order: false, note: "No matching material in Costing rates: enter the unit cost." },
     ],
     labour_without_role: ["Weld the pin to the head: about 3 min per piece"],
@@ -101,9 +101,12 @@ test("Claude's proposal from the drawing goes into the form, to be checked and s
   expect(within(form).getByLabelText("Minutes per piece, operation 2")).toHaveValue("6.250");
   expect(within(form).getByLabelText("Hours of labour 1")).toHaveValue("0.200");
   expect(within(form).getByLabelText("Setup hours (whole order)")).toHaveValue("2.00");
-  // Material: the ERP's own price where it has one; otherwise empty and said so.
-  expect(within(form).getByLabelText("Unit cost of item 1")).toHaveValue("450.00");
+  // Material (owner, 25 Dec 2026): the maker enters this enquiry's supplier price; Costing
+  // rates is only a reference.
+  expect(within(form).getByLabelText("Unit cost of item 1")).toHaveValue("");
+  expect(within(form).getByText(/EN8 EN8 steel bar: .*not a supplier quotation for this enquiry/)).toBeInTheDocument();
   expect(within(form).getByLabelText("Unit cost of item 2")).toHaveValue("");
+  fireEvent.change(within(form).getByLabelText("Unit cost of item 1"), { target: { value: "465" } });
   expect(within(form).getByText(/MS pin bar dia 4: No matching material/)).toBeInTheDocument();
   // Work with no labour role is named next to Labour.
   const labour = within(form).getByRole("group", { name: "Labour of line 1" });
@@ -122,7 +125,7 @@ test("Claude's proposal from the drawing goes into the form, to be checked and s
     labour: [{ role: 8, hours: "0.200", description: "Deburr", per_order: false }],
     setup_hours: "2.00",
     material_items: [
-      { description: "EN8 EN8 steel bar", quantity: "0.615", unit: "kg", unit_cost: "450.00" },
+      { description: "EN8 EN8 steel bar", quantity: "0.615", unit: "kg", unit_cost: "465" },
       { description: "MS pin bar dia 4", quantity: "0.004", unit: "kg", unit_cost: "500" },
     ],
   });
@@ -176,6 +179,45 @@ test("the material list is loaded from Excel and labour is typed, then saved wit
   expect(sent.material_items).toHaveLength(2);
   expect(sent.material_items[1]).toMatchObject({ description: "Plate cutting", per_order: true });
   expect(sent.labour).toEqual([{ role: 8, hours: "1.5", description: "", per_order: false }]);
+});
+
+test("an item is priced from the supplier's quotation for this enquiry, as a total for the order", async () => {
+  const withFile = { ...page, drawing_analysis: false, suppliers: ["Lanka Steel"], supplier_files: [] };
+  const calls = mockApi({
+    "GET /api/v1/quotations/12/costing/": { body: withFile },
+    "POST /api/v1/quotations/12/files/": {
+      status: 201,
+      body: { files: [{ id: 31, line_no: null, file_name: "Q-882.pdf", content_type: "application/pdf", size: 900, uploaded_at: "", is_supplier_quote: true }] },
+    },
+    "PUT /api/v1/quotations/12/costing/1/": { body: page },
+  });
+  renderAt("/quotations/12/costing", <QuotationCostingPage />, "/quotations/:id/costing");
+  const form = await screen.findByRole("form", { name: "Costing of line 1" });
+  const items = within(form).getByRole("group", { name: "Material items of line 1" });
+  fireEvent.click(within(items).getByRole("button", { name: "Add item" }));
+  fireEvent.change(within(items).getByLabelText("Item 1"), { target: { value: "MS plate 10 mm" } });
+  fireEvent.change(within(items).getByLabelText("Price basis of item 1"), { target: { value: "total" } });
+  fireEvent.change(within(items).getByLabelText("Total for the order of item 1"), { target: { value: "18500" } });
+  // A supplier not in the list yet is typed.
+  fireEvent.change(within(items).getByLabelText("Supplier of item 1"), { target: { value: "Colombo Metals" } });
+  fireEvent.change(within(items).getByLabelText("Supplier's quotation no."), { target: { value: "Q-882" } });
+  fireEvent.change(within(items).getByLabelText("Attach the supplier's quotation for item 1"), {
+    target: { files: [new File(["%PDF"], "Q-882.pdf")] },
+  });
+  await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/quotations/12/files/", expect.objectContaining({ method: "POST" })));
+  const [, upload] = calls.mock.calls.find(([url]) => url === "/api/v1/quotations/12/files/")!;
+  expect((upload!.body as FormData).get("supplier_quote")).toBe("true");
+  fireEvent.click(within(form).getByRole("button", { name: "Save costing" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/quotations/12/costing/1/", expect.objectContaining({ method: "PUT" })));
+  const [, init] = calls.mock.calls.find(([url]) => url === "/api/v1/quotations/12/costing/1/")!;
+  expect(JSON.parse(String(init!.body)).material_items[0]).toMatchObject({
+    description: "MS plate 10 mm",
+    price_basis: "total",
+    unit_cost: "18500",
+    supplier_name: "Colombo Metals",
+    supplier_ref: "Q-882",
+    supplier_file: 31,
+  });
 });
 
 test("the costing and offer can be downloaded as Excel", async () => {

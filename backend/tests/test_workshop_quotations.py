@@ -242,6 +242,93 @@ def test_a_copy_of_the_quotation_keeps_items_and_labour(costed, executive):
     assert [x.hours for x in saved.labour.all()] == [Decimal("0.500"), Decimal("2.000")]
 
 
+# --- Supplier prices for each enquiry (owner, 25 Dec 2026) --------------------------------
+# Raw material is priced from the suppliers' quotations for each customer enquiry: per unit,
+# or one total for the order, with who quoted, their number and date, and their quotation
+# attached as an internal file.
+
+
+def supplier_quote(executive, q, name="lanka-steel-Q882.pdf"):
+    record, _ = services.add_file(
+        executive, q, SimpleUploadedFile(name, PDF), supplier_quote=True
+    )
+    return record
+
+
+def test_a_supplier_total_for_the_order_is_shared_over_the_quantity(
+    executive, unilever, rates, lathe, mill
+):
+    q = quotation(executive, unilever)  # 10 pieces
+    file = supplier_quote(executive, q)
+    data = shaft(rates, lathe, mill)
+    data.material_items = [
+        MaterialItemInput(
+            "MS plate 10 mm, cut to size",
+            "",  # the quantity is information only for a total
+            "18500",
+            price_basis="total",
+            supplier_name="Lanka Steel (not in the supplier list yet)",
+            supplier_ref="Q-882",
+            supplier_quote_date="2026-12-24",
+            supplier_file=file.pk,
+        ),
+        MaterialItemInput("Bearing 6205", "2", "675", unit="nos", supplier_name="Bearing House"),
+    ]
+    costing.save(executive, q, 1, data)
+    # 18,500 ÷ 10 pieces + 2 × 675 a piece.
+    assert first(q)["material_items"] == Decimal("1850.00") + Decimal("1350.00")
+    item = q.lines.get().costing.material_items.get(seq=1)
+    assert (item.price_basis, item.quantity, item.per_order) == ("total", Decimal("1"), True)
+    assert (item.supplier_ref, str(item.supplier_quote_date)) == ("Q-882", "2026-12-24")
+    assert item.supplier_file == file
+    shown = as_user(executive).get(f"/api/v1/quotations/{q.pk}/costing/").json()
+    row = shown["lines"][0]["costing"]["material_items"][0]
+    assert row["supplier_file"] == {"id": file.pk, "name": "lanka-steel-Q882.pdf"}
+    assert row["price_basis"] == "total"
+
+
+def test_only_a_supplier_quotation_of_this_quotation_can_back_a_price(
+    executive, unilever, rates, lathe, mill
+):
+    q = quotation(executive, unilever)
+    drawing, _ = services.add_file(executive, q, SimpleUploadedFile("UL-1.pdf", PDF))
+    data = shaft(rates, lathe, mill)
+    data.material_items = [MaterialItemInput("Plate", "1", "100", supplier_file=drawing.pk)]
+    with pytest.raises(SalesError, match="not one of this quotation's"):
+        costing.save(executive, q, 1, data)
+
+
+def test_a_supplier_quotation_never_goes_to_the_customer_or_to_claude(
+    executive, unilever, claude, lathe, mill, fitter
+):
+    q = quotation(executive, unilever)
+    services.add_file(executive, q, SimpleUploadedFile("UL-1.pdf", PDF), line_no=1)
+    internal = supplier_quote(executive, q)
+    assert [f.file_name for f in drawing_analysis._line_files(q, 1)] == ["UL-1.pdf"]
+    from apps.sales import quotation_email
+
+    with pytest.raises(SalesError, match="never a supplier's quotation"):
+        quotation_email.chosen_files(q, [internal.pk])
+    shown = as_user(executive).get(f"/api/v1/quotations/{q.pk}/").json()
+    assert [f["is_supplier_quote"] for f in shown["files"]] == [False, True]
+
+
+def test_a_revision_keeps_the_supplier_prices_and_their_quotation(
+    executive, unilever, rates, lathe, mill
+):
+    q = quotation(executive, unilever)
+    file = supplier_quote(executive, q)
+    data = shaft(rates, lathe, mill)
+    data.material_items = [
+        MaterialItemInput("Plate", "1", "100", supplier_ref="Q-1", supplier_file=file.pk)
+    ]
+    costing.save(executive, q, 1, data)
+    copy = workflow.duplicate(executive, q)
+    item = copy.lines.get().costing.material_items.get()
+    assert item.supplier_ref == "Q-1"
+    assert item.supplier_file.quotation == copy and item.supplier_file.is_supplier_quote
+
+
 def test_the_costing_page_offers_the_labour_roles_and_shows_the_rows(costed, executive):
     page = as_user(executive).get(f"/api/v1/quotations/{costed.pk}/costing/").json()
     assert page["labour_roles"] == [
@@ -285,7 +372,7 @@ def test_the_template_reads_back_as_material_items():
     assert [i["description"] for i in items] == [
         "MS round bar EN8",
         "Hex bolt",
-        "Cutting and transport of plate",
+        "MS plate 10 mm, cut to size",
     ]
     assert items[0] == {
         "description": "MS round bar EN8",
@@ -294,8 +381,17 @@ def test_the_template_reads_back_as_material_items():
         "unit": "kg",
         "unit_cost": "450.00",
         "per_order": False,
+        "price_basis": "unit",
+        "supplier_name": "Lanka Steel",
+        "supplier_ref": "Q-881",
+        "supplier_quote_date": "2026-12-24",
     }
-    assert items[2]["per_order"] is True
+    # A supplier's total for the whole order is shared over the quantity.
+    assert (items[2]["price_basis"], items[2]["unit_cost"], items[2]["per_order"]) == (
+        "total",
+        "18500.00",
+        True,
+    )
 
 
 def workbook(rows) -> bytes:
@@ -580,7 +676,7 @@ STOCK = {
 }
 
 
-def test_the_material_is_weighed_by_the_erp_and_priced_only_from_its_own_rates(
+def test_the_material_is_weighed_by_the_erp_and_left_for_the_supplier_price(
     drawn, executive, rates, claude, django_capture_on_commit_callbacks, monkeypatch
 ):
     proposal = {
@@ -617,11 +713,14 @@ def test_the_material_is_weighed_by_the_erp_and_priced_only_from_its_own_rates(
     )
     # Weighed from the size, the density and the cutting allowance, not Claude's 9.9 kg.
     assert en8["quantity"] == str(kg.quantize(Decimal("0.001")))
-    assert (en8["unit"], en8["unit_cost"]) == ("kg", "450.00")
+    # Owner, 25 Dec 2026: the price comes from this enquiry's supplier quotation; Costing
+    # rates is only a reference.
+    assert (en8["unit"], en8["unit_cost"], en8["reference_cost"]) == ("kg", "", "450.00")
+    assert "not a supplier quotation for this enquiry" in en8["note"]
     assert en8["description"] == "EN8 EN8 steel bar"
     assert "33 mm long per piece (with 3 mm cutting allowance)" in en8["specification"]
     assert (pin["quantity"], pin["unit_cost"]) == ("0.004", "")
-    assert "enter the unit cost" in pin["note"] and "estimated by Claude" in pin["note"]
+    assert "supplier's quotation" in pin["note"] and "estimated by Claude" in pin["note"]
     assert (bolt["quantity"], bolt["unit"], bolt["unit_cost"]) == ("4.000", "nos", "")
     assert any("Mystery" in w for w in result["warnings"])
     assert result["labour_without_role"] == ["Weld the pin to the head: about 3 min per piece"]

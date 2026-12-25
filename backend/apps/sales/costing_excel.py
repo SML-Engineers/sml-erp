@@ -278,7 +278,13 @@ def _offer(workbook, quotation: Quotation) -> None:
     # the net amount, VAT on the net plus SSCL).
     taxes = [
         (f"{t['name']} {t['rate']}%", Decimal(t["amount"]))
-        for t in tax_rows(quotation.lines.select_related("tax_code"), quotation.quote_date)
+        for t in tax_rows(
+            quotation.lines.select_related("tax_code"),
+            quotation.quote_date,
+            # SSCL inside the customer's price (owner, 25 Dec 2026): worked out as priced.
+            inside=quotation.sscl_in_price,
+            discount_pct=quotation.discount_pct,
+        )
     ]
     totals = [
         (f"Discount {quotation.discount_pct.normalize():f}%", quotation.discount_total),

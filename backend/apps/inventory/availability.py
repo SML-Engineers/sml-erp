@@ -259,18 +259,31 @@ def being_made(items=None, divisions=None) -> dict[Key, Decimal]:
 
 
 def _sales_lines(items, divisions):
-    """(line, item, quantity still to deliver) of open sales orders."""
+    """(line, item, quantity still to deliver, pieces per line unit) of open sales orders. A
+    set line (PR 394) promises each of its parts, counted part by part as they are delivered."""
     from apps.production.orders import part_for_line
     from apps.sales import deliveries
     from apps.sales.models import SalesOrder
+
+    from .finished import part_for
 
     orders = SalesOrder.objects.filter(status__in=SALES_OPEN).prefetch_related("lines")
     if divisions is not None:
         orders = orders.filter(division_id__in=list(divisions))
     for order in orders:
         done = deliveries.delivered(order)
+        sets = deliveries.set_progress(order)
         for line in order.lines.all():
             if line.is_tooling:
+                continue
+            if line.pk in sets:
+                for row in sets[line.pk]:
+                    item = part_for(line, row["part"])
+                    if row["left"] <= 0 or item is None:
+                        continue
+                    if items is not None and item.pk not in items:
+                        continue
+                    yield line, item.pk, row["left"], row["part"].qty_per_set
                 continue
             left = line.quantity - done.get(line.pk, ZERO)
             if left <= 0:
@@ -278,12 +291,12 @@ def _sales_lines(items, divisions):
             part = part_for_line(line)
             if part is None or (items is not None and part.pk not in items):
                 continue
-            yield line, part.pk, left
+            yield line, part.pk, left, Decimal("1")
 
 
 def for_sales(items=None, divisions=None) -> dict[Key, Decimal]:
     out: dict[Key, Decimal] = defaultdict(lambda: ZERO)
-    for line, item_id, left in _sales_lines(items, divisions):
+    for line, item_id, left, _ in _sales_lines(items, divisions):
         out[(item_id, line.order.division_id)] += left
     return dict(out)
 
@@ -376,15 +389,17 @@ def timeline(item: Item, division) -> tuple[Figures, list[Event]]:
         )
     for job, _, left in _job_needs(items, divisions):
         events.append(Event(today, "for_job", -left, job.number, f"/job-orders/{job.pk}"))
-    for line, _, left in _sales_lines(items, divisions):
-        # Deliveries so far count against the earliest scheduled dates first.
-        done = line.quantity - left
+    for line, _, left, per in _sales_lines(items, divisions):
+        # Deliveries so far count against the earliest scheduled dates first (in pieces: a
+        # set's schedule is in sets, each needing `per` pieces of the part).
+        done = line.quantity * per - left
         scheduled = list(DeliverySchedule.objects.filter(line=line).order_by("due_date", "seq"))
         if not scheduled:
             scheduled = [DeliverySchedule(due_date=today, quantity=line.quantity)]
         for row in scheduled:
-            part = min(row.quantity, max(row.quantity - done, ZERO))
-            done = max(done - row.quantity, ZERO)
+            pieces = row.quantity * per
+            part = min(pieces, max(pieces - done, ZERO))
+            done = max(done - pieces, ZERO)
             if part > 0:
                 events.append(
                     Event(

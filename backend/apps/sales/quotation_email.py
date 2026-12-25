@@ -54,7 +54,7 @@ def draft(user: User, quotation: Quotation) -> dict:
             "images": [i.file_name for i in quotation.images.all()],
             "files": [
                 {"id": f.pk, "name": f.file_name, "line_no": f.line_no, "size": f.size}
-                for f in quotation.files.all()
+                for f in quotation.files.filter(is_supplier_quote=False)
             ],
         }
     except EmailError as error:
@@ -84,9 +84,13 @@ def pictures(quotation: Quotation) -> list[tuple[str, bytes, str]]:
 def chosen_files(quotation: Quotation, file_ids) -> list[tuple[str, bytes, str]]:
     """The quotation's own uploaded files the sender ticked, as attachments."""
     wanted = list(dict.fromkeys(file_ids or ()))
-    found = {f.pk: f for f in quotation.files.filter(pk__in=wanted)}
+    # A supplier's quotation is internal and never goes to the customer.
+    found = {f.pk: f for f in quotation.files.filter(pk__in=wanted, is_supplier_quote=False)}
     if len(found) != len(wanted):
-        raise SalesError("Only this quotation's own files can be attached.")
+        raise SalesError(
+            "Only this quotation's own drawings and files can be attached, "
+            "never a supplier's quotation."
+        )
     out = []
     for pk in wanted:
         record = found[pk]

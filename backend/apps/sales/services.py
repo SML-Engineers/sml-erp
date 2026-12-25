@@ -427,10 +427,18 @@ def _kind(head: bytes):
     return None
 
 
-def add_file(user: User, quotation: Quotation, uploaded, line_no: int | None = None):
+def add_file(
+    user: User,
+    quotation: Quotation,
+    uploaded,
+    line_no: int | None = None,
+    *,
+    supplier_quote: bool = False,
+):
     """Attach a drawing or other file: PDF, JPG, PNG, DWG or DXF (checked from the file
     itself), at most 20 MB, to a line of the draft or to the whole quotation. Returns (file,
-    warnings)."""
+    warnings). A supplier's quotation for the raw material (`supplier_quote`) is internal: it
+    is never offered with the customer email nor sent to Claude."""
     with audit_context("quotation_file_added"), transaction.atomic():
         quotation = Quotation.objects.select_for_update().get(pk=quotation.pk)
         if not can_edit(user, quotation):
@@ -468,6 +476,7 @@ def add_file(user: User, quotation: Quotation, uploaded, line_no: int | None = N
             size=len(content),
             sha256=digest,
             uploaded_by=user,
+            is_supplier_quote=supplier_quote,
         )
         record.file.save(f"{quotation.number}-{digest[:12]}{extension}", uploaded, save=False)
         record.save()

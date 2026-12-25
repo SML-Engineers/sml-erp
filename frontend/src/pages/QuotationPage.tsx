@@ -647,7 +647,9 @@ function Files({ quotation }: { quotation: QuotationDetail }) {
             <a href={quotationFileUrl(quotation.id, f.id)} target="_blank" rel="noreferrer">
               {f.file_name}
             </a>{" "}
-            <span className="muted">{f.line_no ? t("quotations.forLine", { n: String(f.line_no) }) : t("quotations.forQuotation")}</span>{" "}
+            <span className="muted">
+              {f.is_supplier_quote ? t("quotations.supplierQuote") : f.line_no ? t("quotations.forLine", { n: String(f.line_no) }) : t("quotations.forQuotation")}
+            </span>{" "}
             {quotation.can_edit && (
               <button type="button" className="small secondary" onClick={() => remove.mutate(f.id)}>
                 {t("vouchers.removeFile")}

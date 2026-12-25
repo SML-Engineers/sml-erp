@@ -169,5 +169,5 @@ def test_only_the_quotations_own_files_can_be_attached(draft, executive, directo
     q = workflow.approve(director, draft)
     response = email(executive, q, files=[999999])
     assert response.status_code == 400
-    assert "own files" in response.json()["detail"]
+    assert "own drawings and files" in response.json()["detail"]
     assert not mail.outbox

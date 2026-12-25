@@ -69,6 +69,8 @@ export interface QuotationFile {
   content_type: string;
   size: number;
   uploaded_at: string;
+  /** A supplier's quotation for the raw material: internal, never emailed (25 Dec 2026). */
+  is_supplier_quote?: boolean;
 }
 
 export interface QuotationDetail extends QuotationSummary {
@@ -187,10 +189,11 @@ export const getQuotation = (id: number) => apiGet<QuotationDetail>(`/quotations
 export const createQuotation = (input: QuotationInput) => apiSend<QuotationDetail>("POST", "/quotations/", input);
 export const updateQuotation = (id: number, input: QuotationInput) =>
   apiSend<QuotationDetail>("PUT", `/quotations/${id}/`, input);
-export function uploadQuotationFile(id: number, file: File, lineNo: number | null) {
+export function uploadQuotationFile(id: number, file: File, lineNo: number | null, supplierQuote = false) {
   const form = new FormData();
   form.append("file", file);
   if (lineNo !== null) form.append("line_no", String(lineNo));
+  if (supplierQuote) form.append("supplier_quote", "true");
   return apiUpload<QuotationDetail>(`/quotations/${id}/files/`, form, "POST");
 }
 export const removeQuotationFile = (id: number, fileId: number) =>
@@ -240,9 +243,20 @@ export interface CostingMaterialItem {
   specification: string;
   quantity: string;
   unit: string;
+  /** With price_basis "total": the supplier's total for the whole order. */
   unit_cost: string;
   per_order: boolean;
+  /** Owner, 25 Dec 2026: the supplier's price for this enquiry, per unit or one total. */
+  price_basis?: "unit" | "total";
+  supplier_name?: string;
+  supplier_ref?: string;
+  supplier_quote_date?: string | null;
+  /** The supplier's quotation, an internal file of this quotation. */
+  supplier_file?: number | null;
 }
+
+/** A saved material item: the supplier's quotation file comes with its name. */
+export type SavedMaterialItem = Omit<CostingMaterialItem, "supplier_file"> & { supplier_file?: { id: number; name: string } | null };
 
 export interface LineCosting {
   rates_date: string;
@@ -265,7 +279,7 @@ export interface LineCosting {
   operations: CostingOperation[];
   extras: CostingExtra[];
   labour: CostingLabour[];
-  material_items: CostingMaterialItem[];
+  material_items: SavedMaterialItem[];
   method: CostingMethod;
   masterbatch: { id: number; code: string; name: string } | null;
   masterbatch_rate: string | null;
@@ -349,6 +363,10 @@ export interface CostingPage {
   labour_roles: { id: number; code: string; name: string; rate: string }[];
   /** Claude is set up on the server: "Suggest from drawing" can be offered. */
   drawing_analysis: boolean;
+  /** The suppliers' quotations attached to this quotation (internal). */
+  supplier_files?: { id: number; name: string }[];
+  /** Supplier names to pick from; a name not in the list can be typed. */
+  suppliers?: string[];
   lines: CostingLine[];
 }
 
@@ -409,7 +427,7 @@ export interface DrawingProposal {
   setup_hours: string;
   labour: { role: { id: number; code: string; name: string }; description: string; hours: string; per_order: boolean }[];
   /** Raw stock (weighed by the ERP) and bought-in parts; the unit cost is only a price the ERP holds, else "". Absent in older readings. */
-  materials?: (CostingMaterialItem & { note: string })[];
+  materials?: (CostingMaterialItem & { note: string; reference_cost?: string })[];
   /** Work that needs labour but has no labour role with a rate. Absent in older readings. */
   labour_without_role?: string[];
   assumptions: string[];

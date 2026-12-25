@@ -189,8 +189,9 @@ def is_configured() -> bool:
 
 def _line_files(quotation: Quotation, line_no: int) -> list[QuotationFile]:
     """The line's own drawings, then the files attached to the whole quotation."""
-    files = list(quotation.files.filter(line_no=line_no))
-    files += list(quotation.files.filter(line_no__isnull=True))
+    drawings = quotation.files.filter(is_supplier_quote=False)  # never a supplier's quotation
+    files = list(drawings.filter(line_no=line_no))
+    files += list(drawings.filter(line_no__isnull=True))
     return files
 
 
@@ -500,10 +501,10 @@ def check(quotation: Quotation, proposal: dict) -> dict:
 
 def _materials(quotation: Quotation, proposed: list, warnings: list) -> list[dict]:
     """Material items for the costing. The weight of stock is worked out here from its size,
-    the material's density and the cutting allowance; the unit cost is only ever a price per kg
-    the ERP holds for that material on the quotation's date. Claude never sets a price: an item
-    without one comes with an empty unit cost and a note, and cannot be saved until it is
-    filled in."""
+    the material's density and the cutting allowance. The unit cost is left empty for the maker
+    to enter from the supplier's quotation for this enquiry (owner, 25 Dec 2026); a Costing
+    rates price per kg is given only as a reference. Claude never sets a price, and the costing
+    cannot be saved until every price is filled in."""
     on = quotation.quote_date
     known = {m.code: m for m in Material.objects.filter(is_active=True)}
     items = []
@@ -524,7 +525,8 @@ def _materials(quotation: Quotation, proposed: list, warnings: list) -> list[dic
                     "unit": str(row.get("unit", "")).strip()[:20] or "nos",
                     "unit_cost": "",
                     "per_order": per_order,
-                    "note": "No price in the ERP for bought-in parts: enter the unit cost.",
+                    "reference_cost": "",
+                    "note": "Enter the price from the supplier's quotation for this enquiry.",
                 }
             )
             continue
@@ -564,12 +566,15 @@ def _materials(quotation: Quotation, proposed: list, warnings: list) -> list[dic
             )
             if x
         )
+        # Owner, 25 Dec 2026: raw material is priced from the suppliers' quotations for each
+        # enquiry, so the maker enters that price. A Costing rates price is shown only as a
+        # reference, never filled in.
+        note = "Enter the price from the supplier's quotation for this enquiry."
         if rate is not None:
-            note = f"Price per kg of {material.code} from Costing rates."
-        elif material is not None:
-            note = f"{material.code} has no price per kg on this date: enter the unit cost."
-        else:
-            note = "No matching material in Costing rates: enter the unit cost."
+            note += (
+                f" For reference, Costing rates has LKR {rate:,.2f} per kg for {material.code}"
+                " (not a supplier quotation for this enquiry)."
+            )
         if not worked_out:
             note += " Weight estimated by Claude: check it."
         items.append(
@@ -580,7 +585,8 @@ def _materials(quotation: Quotation, proposed: list, warnings: list) -> list[dic
                 "specification": spec[:200],
                 "quantity": str(quantity),
                 "unit": "kg",
-                "unit_cost": str(rate) if rate is not None else "",
+                "unit_cost": "",
+                "reference_cost": str(rate) if rate is not None else "",
                 "per_order": per_order,
                 "note": note,
             }

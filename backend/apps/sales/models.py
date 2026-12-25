@@ -214,6 +214,9 @@ class QuotationFile(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
     )
     uploaded_at = models.DateTimeField(default=timezone.now)
+    # A supplier's quotation for the raw material of this enquiry (owner, 25 Dec 2026):
+    # internal, never emailed to the customer and never sent to Claude.
+    is_supplier_quote = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["line_no", "uploaded_at", "id"]
@@ -473,8 +476,24 @@ class QuotationCostingMaterialItem(models.Model):
     specification = models.CharField("Size or grade", max_length=200, blank=True)
     quantity = models.DecimalField(max_digits=14, decimal_places=3)
     unit = models.CharField(max_length=20, blank=True)
+    # With price_basis "total", unit_cost holds the supplier's total for the whole order,
+    # shared over the line's quantity; the quantity is then for information only.
     unit_cost = models.DecimalField("Unit cost (LKR)", max_digits=18, decimal_places=2)
     per_order = models.BooleanField(default=False)
+
+    class PriceBasis(models.TextChoices):
+        UNIT = "unit", "Price per unit"
+        TOTAL = "total", "Total for the order"
+
+    price_basis = models.CharField(max_length=10, choices=PriceBasis.choices, default="unit")
+    # Where the price comes from: a supplier's quotation for this enquiry (owner, 25 Dec 2026).
+    # The supplier may not be in the supplier list yet, so the name is typed.
+    supplier_name = models.CharField(max_length=200, blank=True)
+    supplier_ref = models.CharField("Supplier's quotation no.", max_length=50, blank=True)
+    supplier_quote_date = models.DateField(null=True, blank=True)
+    supplier_file = models.ForeignKey(
+        QuotationFile, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
 
     class Meta:
         ordering = ["costing", "seq"]
@@ -488,6 +507,13 @@ class QuotationCostingMaterialItem(models.Model):
 
     def __str__(self):
         return f"{self.description} {self.quantity} × {self.unit_cost}"
+
+    def per_piece(self, quantity):
+        """The item's cost for one piece made, with `quantity` the line's quantity."""
+        if self.price_basis == self.PriceBasis.TOTAL:
+            return self.unit_cost / quantity
+        cost = self.quantity * self.unit_cost
+        return cost / quantity if self.per_order else cost
 
 
 class DrawingAnalysis(models.Model):

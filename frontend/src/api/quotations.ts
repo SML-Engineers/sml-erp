@@ -408,6 +408,10 @@ export interface DrawingProposal {
   /** Total of the operations' setup hours. */
   setup_hours: string;
   labour: { role: { id: number; code: string; name: string }; description: string; hours: string; per_order: boolean }[];
+  /** Raw stock (weighed by the ERP) and bought-in parts; the unit cost is only a price the ERP holds, else "". Absent in older readings. */
+  materials?: (CostingMaterialItem & { note: string })[];
+  /** Work that needs labour but has no labour role with a rate. Absent in older readings. */
+  labour_without_role?: string[];
   assumptions: string[];
   questions: string[];
   warnings: string[];
@@ -478,13 +482,15 @@ export interface EmailDraft {
   body: string;
   /** The names of the pictures that can go with the email. */
   images?: string[];
+  /** The files under "Drawings and files"; none goes unless ticked. */
+  files?: { id: number; name: string; line_no: number | null; size: number }[];
 }
 
 export const quotationPdfUrl = (id: number) => `${API_BASE}/quotations/${id}/pdf/`;
 export const getQuotationEmail = (id: number) => apiGet<EmailDraft>(`/quotations/${id}/email/`);
 export const sendQuotationEmail = (
   id: number,
-  message: { to: string[]; cc: string[]; subject: string; body: string; include_images?: boolean },
+  message: { to: string[]; cc: string[]; subject: string; body: string; include_images?: boolean; files?: number[] },
 ) =>
   apiSend<QuotationDetail>("POST", `/quotations/${id}/email/`, message);
 

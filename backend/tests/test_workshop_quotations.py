@@ -45,6 +45,7 @@ from .test_quotation_costing import (  # noqa: F401 - fixtures
     shaft,
     unilever,
 )
+from .test_quotations import vat  # noqa: F401 - fixture
 
 pytestmark = pytest.mark.django_db
 
@@ -369,18 +370,50 @@ def test_the_costing_workbook_has_the_offer_and_every_line(costed, executive):
     assert "INTERNAL" in offer["A2"].value
     values = [c for row in offer.iter_rows(values_only=True) for c in row if c is not None]
     assert "Shaft, EN8, turned and milled" in values
-    summary = [
-        row for row in book["Costing summary"].iter_rows(values_only=True) if row[0] == 1
-    ]
+    summary = [row for row in book["Costing summary"].iter_rows(values_only=True) if row[0] == 1]
     assert len(summary) == 2  # the line's quantity and its quantity break
     line = [c for row in book["Line 1"].iter_rows(values_only=True) for c in row if c]
     assert "Bearing 6205" in line and "FIT Fitter" in line
 
 
-def test_only_those_who_see_the_costing_get_the_workbook(costed, other_executive):
-    response = as_user(other_executive).get(
-        f"/api/v1/quotations/{costed.pk}/costing/excel/"
+def test_the_offer_sheet_reads_like_the_quotation(executive, unilever, rates, lathe, mill, vat):
+    """Owner's test, 25 Dec 2026: taxes one by one as on the quotation page, one total for an
+    LKR quotation and no exchange rate, "40" not "40.", and "Markup" as on the page."""
+    from apps.accounting.models import TaxCode
+
+    q = services.save(
+        executive,
+        None,
+        customer=unilever,
+        division=Division.objects.get(code="WS"),
+        lines=[
+            LineInput(
+                description="Knob",
+                quantity="40",
+                unit_price="1000",
+                tax_code=TaxCode.objects.get(code="VAT-SSCL"),
+            )
+        ],
     )
+    costing.save(executive, q, 1, shaft(rates, lathe, mill))
+    book = load_workbook(io.BytesIO(costing_excel.costing_workbook(q)))
+    offer = book["Offer"]
+    labels = {row[8]: row[9] for row in offer.iter_rows(values_only=True) if row[8]}
+    assert labels["SSCL 2.5%"] == 1000 and labels["VAT 18%"] == 7380
+    assert "Taxes" not in labels and "Total in LKR" not in labels
+    assert labels["Total (LKR)"] == 48380
+    firsts = [row[0] for row in offer.iter_rows(values_only=True)]
+    assert "Exchange rate" not in firsts
+    quantity = next(c for row in offer.iter_rows() for c in row if c.value == 40)
+    assert quantity.number_format == "#,##0"
+    summary = [c for row in book["Costing summary"].iter_rows(values_only=True) for c in row]
+    assert "Markup" in summary and "Margin" not in summary
+    line = [c for row in book["Line 1"].iter_rows(values_only=True) for c in row]
+    assert "Markup % on cost" in line
+
+
+def test_only_those_who_see_the_costing_get_the_workbook(costed, other_executive):
+    response = as_user(other_executive).get(f"/api/v1/quotations/{costed.pk}/costing/excel/")
     assert response.status_code in (403, 404)
 
 
@@ -523,11 +556,85 @@ def test_claude_proposes_operations_and_labour_that_the_costing_can_use(
     assert facts["labour_roles"][0]["code"] == "FIT"
     # The costing is not touched: a person loads the proposal and saves it.
     assert not hasattr(drawn.lines.get(), "costing")
-    shown = as_user(executive).get(
-        f"/api/v1/quotations/{drawn.pk}/costing/1/drawing-analysis/"
-    ).json()
+    shown = (
+        as_user(executive).get(f"/api/v1/quotations/{drawn.pk}/costing/1/drawing-analysis/").json()
+    )
     assert shown["analysis"]["result"]["questions"] == ["Is heat treatment needed?"]
     assert shown["analysis"]["instructions"] == "Customer supplies the bar."
+
+
+STOCK = {
+    "kind": "stock",
+    "material_code": "EN8",
+    "description": "Round bar for the head",
+    "grade": "",
+    "stock_form": "round_bar",
+    "size_a_mm": "55",
+    "size_b_mm": "",
+    "length_mm": "30",
+    "cutting_allowance_mm": "3",
+    "weight_kg": "9.9",
+    "quantity": "",
+    "unit": "",
+    "per_order": False,
+}
+
+
+def test_the_material_is_weighed_by_the_erp_and_priced_only_from_its_own_rates(
+    drawn, executive, rates, claude, django_capture_on_commit_callbacks, monkeypatch
+):
+    proposal = {
+        **PROPOSAL,
+        "materials": [
+            STOCK,
+            # Not in Costing rates: Claude's weight is kept, the price is left to the maker.
+            {**STOCK, "material_code": "", "description": "MS pin bar dia 4", "weight_kg": "0.004"},
+            {
+                **STOCK,
+                "kind": "part",
+                "material_code": "",
+                "description": "Bolt M10",
+                "quantity": "4",
+                "unit": "nos",
+            },
+            {
+                **STOCK,
+                "material_code": "",
+                "description": "Mystery",
+                "size_a_mm": "",
+                "weight_kg": "",
+            },
+        ],
+        "labour_without_role": ["Weld the pin to the head: about 3 min per piece"],
+    }
+    monkeypatch.setattr(drawing_analysis, "call_claude", lambda a, f: (proposal, 1, 1))
+    with django_capture_on_commit_callbacks(execute=True):
+        ask(executive, drawn)
+    result = DrawingAnalysis.objects.get().result
+    en8, pin, bolt = result["materials"]
+    kg = costing.stock_weight(
+        "round_bar", Decimal("7.850"), Decimal(55), None, Decimal(30), Decimal(3)
+    )
+    # Weighed from the size, the density and the cutting allowance, not Claude's 9.9 kg.
+    assert en8["quantity"] == str(kg.quantize(Decimal("0.001")))
+    assert (en8["unit"], en8["unit_cost"]) == ("kg", "450.00")
+    assert en8["description"] == "EN8 EN8 steel bar"
+    assert "33 mm long per piece (with 3 mm cutting allowance)" in en8["specification"]
+    assert (pin["quantity"], pin["unit_cost"]) == ("0.004", "")
+    assert "enter the unit cost" in pin["note"] and "estimated by Claude" in pin["note"]
+    assert (bolt["quantity"], bolt["unit"], bolt["unit_cost"]) == ("4.000", "nos", "")
+    assert any("Mystery" in w for w in result["warnings"])
+    assert result["labour_without_role"] == ["Weld the pin to the head: about 3 min per piece"]
+
+
+def test_claude_is_told_the_priced_materials_but_not_their_prices(
+    drawn, executive, rates, claude, django_capture_on_commit_callbacks
+):
+    with django_capture_on_commit_callbacks(execute=True):
+        ask(executive, drawn)
+    assert claude[0]["materials"] == [
+        {"code": "EN8", "name": "EN8 steel bar", "form": "Round bar", "grade": ""}
+    ]
 
 
 def test_a_long_description_is_cut_at_a_word_and_kept_whole_in_the_reason(

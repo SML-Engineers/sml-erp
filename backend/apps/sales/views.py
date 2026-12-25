@@ -888,6 +888,10 @@ class EmailInput(serializers.Serializer):
     subject = serializers.CharField(max_length=200)
     body = serializers.CharField(max_length=20000)
     include_images = serializers.BooleanField(required=False, default=True)
+    # Uploaded files under "Drawings and files" to attach: none unless ticked.
+    files = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), max_length=50, required=False
+    )
 
 
 class QuotationEmailView(_Sales):
@@ -915,6 +919,7 @@ class QuotationEmailView(_Sales):
                 subject=values["subject"],
                 body=values["body"],
                 include_images=values.get("include_images", True),
+                file_ids=values.get("files", []),
             )
         except SalesError as error:
             return _error(error)

@@ -30,6 +30,7 @@ import {
   quotationImageUrl,
   MAX_QUOTATION_IMAGES,
   MAX_QUOTATION_IMAGE_BYTES,
+  type EmailDraft,
   type LineInput,
   type QuotationDetail,
   quotationStatus,
@@ -967,12 +968,16 @@ function EmailPanel({ quotation }: { quotation: QuotationDetail }) {
   const [from, setFrom] = useState("");
   const [pictures, setPictures] = useState<string[]>([]);
   const [withPictures, setWithPictures] = useState(true);
+  const [files, setFiles] = useState<NonNullable<EmailDraft["files"]>>([]);
+  const [ticked, setTicked] = useState<number[]>([]);
   const load = useMutation({
     mutationFn: () => getQuotationEmail(quotation.id),
     onSuccess: (draft) => {
       setMessage({ to: draft.to.join(", "), cc: draft.cc.join(", "), subject: draft.subject, body: draft.body });
       setPictures(draft.images ?? []);
       setWithPictures(true);
+      setFiles(draft.files ?? []);
+      setTicked([]);
       setFrom(draft.ready ? draft.from : "");
       setOpen(true);
     },
@@ -990,6 +995,7 @@ function EmailPanel({ quotation }: { quotation: QuotationDetail }) {
         subject: message.subject,
         body: message.body,
         ...(pictures.length > 0 ? { include_images: withPictures } : {}),
+        ...(files.length > 0 ? { files: ticked } : {}),
       }),
     onSuccess: (latest) => {
       queryClient.setQueryData([...quotationsKey, "one", String(latest.id)], latest);
@@ -1039,6 +1045,22 @@ function EmailPanel({ quotation }: { quotation: QuotationDetail }) {
               <input type="checkbox" checked={withPictures} onChange={(e) => setWithPictures(e.target.checked)} />{" "}
               {t("quotations.attachPictures", { count: pictures.length, names: pictures.join(", ") })}
             </label>
+          )}
+          {files.length > 0 && (
+            <fieldset className="wide">
+              <legend>{t("quotations.attachFiles")}</legend>
+              <p className="muted">{t("quotations.attachFilesHelp")}</p>
+              {files.map((f) => (
+                <label key={f.id} className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={ticked.includes(f.id)}
+                    onChange={(e) => setTicked((now) => (e.target.checked ? [...now, f.id] : now.filter((x) => x !== f.id)))}
+                  />{" "}
+                  {f.line_no ? t("quotations.fileOfLine", { name: f.name, n: f.line_no }) : f.name}
+                </label>
+              ))}
+            </fieldset>
           )}
           <div className="wide">
             <button type="submit" disabled={send.isPending || !from}>

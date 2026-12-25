@@ -9,6 +9,8 @@ The packing list (owner, 31 Oct 2026) follows on its own page: per line the cart
 quantity per carton, net and gross weight and the carton size, with totals and the volume.
 """
 
+from decimal import Decimal
+
 from reportlab.lib.units import mm
 from reportlab.platypus import Spacer
 
@@ -22,6 +24,7 @@ from .document_pdf import (
     Document,
     Line,
     build,
+    customer_lines,
     drawing_rev,
     heading,
     money,
@@ -113,7 +116,17 @@ def document(proforma: ProformaInvoice) -> Document:
     currency = proforma.currency.code
     customer = proforma.customer
     lines = []
-    for line in proforma.lines.select_related("tax_code"):
+    inside = proforma.sscl_in_price
+    shown = customer_lines(
+        proforma.lines.select_related("tax_code"),
+        proforma.issue_date,
+        inside=inside,
+        discount_pct=proforma.discount_pct,
+    )
+    discount_total = net_total = Decimal("0")
+    for line, unit_price, amount, discount in shown:
+        discount_total += discount
+        net_total += amount - discount
         text = line.description
         if line.drawing_no:
             text += f"\nDrawing {line.drawing_no}" + (
@@ -121,10 +134,15 @@ def document(proforma: ProformaInvoice) -> Document:
             )
         if line.is_tooling:
             text += "\n(Tooling – charged once)"
-        shown = qty(line.quantity) + ("" if line.unit == "pcs" else f" {line.unit}")
-        lines.append(Line(text, shown, line.unit_price, line.amount))
+        how_many = qty(line.quantity) + ("" if line.unit == "pcs" else f" {line.unit}")
+        lines.append(Line(text, how_many, unit_price, amount))
+    # With SSCL inside the customer's price (owner, 25 Dec 2026) only VAT is printed.
     before, after = taxes_by_component(
-        proforma.lines.select_related("tax_code"), proforma.issue_date
+        proforma.lines.select_related("tax_code"),
+        proforma.issue_date,
+        inside=inside,
+        discount_pct=proforma.discount_pct,
+        hide_inside=True,
     )
     after_totals = []
     if proforma.advance_pct:
@@ -173,8 +191,8 @@ def document(proforma: ProformaInvoice) -> Document:
         currency=currency,
         lines=lines,
         discount_pct=proforma.discount_pct,
-        discount_total=proforma.discount_total,
-        net_total=proforma.subtotal,
+        discount_total=discount_total,
+        net_total=net_total,
         taxes_before=before,
         taxes_after=after,
         total=proforma.total_amount,

@@ -15,11 +15,15 @@ type Props = {
   taxes: TaxRow[];
   beforeVat: string;
   total: string;
+  /** Owner, 25 Dec 2026: SSCL inside the customer's unit price; each line's price as the
+   * customer reads it ("1" → "1092.41"). */
+  ssclInPrice?: boolean;
+  customerPrices?: { line: string; price: string }[];
 };
 
 /** The totals of a quotation, proforma or sales order in the usual order (testing T6): lines
  * total, discount, subtotal before tax, each tax on its own line, total. */
-export default function TaxTotals({ currency, linesTotal, discountPct, discountTotal, subtotal, taxes, beforeVat, total }: Props) {
+export default function TaxTotals({ currency, linesTotal, discountPct, discountTotal, subtotal, taxes, beforeVat, total, ssclInPrice, customerPrices }: Props) {
   const { t } = useTranslation();
   const before = taxes.filter((x) => !x.on_tax);
   const after = taxes.filter((x) => x.on_tax);
@@ -67,6 +71,16 @@ export default function TaxTotals({ currency, linesTotal, discountPct, discountT
           </tr>
         </tbody>
       </table>
+      {ssclInPrice && (
+        <p className="muted" role="note">
+          {t("totals.ssclInPrice", { amount: `${currency} ${formatDecimal(beforeVat)}` })}
+          {(customerPrices ?? []).length > 0 &&
+            " " +
+              t("totals.customerPrices", {
+                prices: (customerPrices ?? []).map((x) => t("totals.customerPrice", { line: x.line, price: formatDecimal(x.price) })).join(", "),
+              })}
+        </p>
+      )}
     </div>
   );
 }

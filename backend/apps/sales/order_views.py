@@ -17,7 +17,7 @@ from apps.masters.models import Customer, CustomerContact
 from apps.production import links as production_links
 
 from . import deliveries, invoices, orders, proformas
-from .document_pdf import before_vat, tax_rows
+from .document_pdf import screen_taxes
 from .models import QuotationLine, SalesOrder
 from .services import SalesError
 from .services import visible as visible_quotations
@@ -150,9 +150,12 @@ def _detail(o: SalesOrder, user) -> dict:
         "subtotal": str(o.subtotal),
         "tax_total": str(o.tax_total),
         "lines_total": str(sum((line.amount for line in o.lines.all()), Decimal("0"))),
-        "taxes": tax_rows(o.lines.select_related("tax_code"), o.order_date),
-        "before_vat": before_vat(
-            o.subtotal, tax_rows(o.lines.select_related("tax_code"), o.order_date)
+        **screen_taxes(
+            o.lines.select_related("tax_code"),
+            o.order_date,
+            o.subtotal,
+            inside=o.sscl_in_price,
+            discount_pct=o.discount_pct,
         ),
         "cancel_reason": o.cancel_reason,
         "cancelled_at": o.cancelled_at,
@@ -258,6 +261,8 @@ class OrderInput(serializers.Serializer):
     delivery_address = serializers.CharField(required=False, allow_blank=True)
     notes = serializers.CharField(required=False, allow_blank=True)
     discount_pct = serializers.CharField(max_length=10, required=False, allow_blank=True)
+    # Repeat orders only: SSCL inside the customer's unit price (owner, 25 Dec 2026).
+    sscl_in_price = serializers.BooleanField(required=False, allow_null=True)
     # Repeat orders only: the earlier quotation it repeats (owner, 16 Nov 2026).
     linked_quotation = serializers.IntegerField(required=False, allow_null=True)
     lines = OrderLineInput(many=True)

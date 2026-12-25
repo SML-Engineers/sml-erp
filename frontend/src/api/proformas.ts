@@ -86,6 +86,10 @@ export interface ProformaDetail extends ProformaSummary {
   lines_total: string;
   taxes: TaxRow[];
   before_vat: string;
+  /** Owner, 25 Dec 2026: SSCL inside the customer's unit price; by line number, the price the
+   * customer reads. */
+  sscl_in_price?: boolean;
+  customer_prices?: Record<string, string>;
   cancel_reason: string;
   /** When it was cancelled (owner, 16 Nov 2026); who is on the summary. */
   cancelled_at?: string | null;

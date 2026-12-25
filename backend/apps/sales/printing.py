@@ -18,8 +18,10 @@ quotation replaced by a revision, lost or expired says so instead. The layout it
 shared with the proforma (document_pdf.py).
 """
 
+from decimal import Decimal
+
 from . import workflow
-from .document_pdf import Document, Line, build, money, qty, taxes_by_component
+from .document_pdf import Document, Line, build, customer_lines, money, qty, taxes_by_component
 from .models import Quotation
 
 S = Quotation.Status
@@ -40,7 +42,14 @@ def mark_for(quotation: Quotation) -> str:
 
 
 def tax_summary(quotation: Quotation):
-    return taxes_by_component(quotation.lines.select_related("tax_code"), quotation.quote_date)
+    """The taxes as printed: with SSCL inside the customer's price, VAT alone."""
+    return taxes_by_component(
+        quotation.lines.select_related("tax_code"),
+        quotation.quote_date,
+        inside=quotation.sscl_in_price,
+        discount_pct=quotation.discount_pct,
+        hide_inside=True,
+    )
 
 
 def document(quotation: Quotation) -> Document:
@@ -48,7 +57,17 @@ def document(quotation: Quotation) -> Document:
     customer = quotation.customer
     reference = quotation.number + (f" Rev {quotation.revision}" if quotation.revision else "")
     lines = []
-    for line in quotation.lines.prefetch_related("breaks"):
+    inside = quotation.sscl_in_price
+    shown = customer_lines(
+        quotation.lines.prefetch_related("breaks").select_related("tax_code"),
+        quotation.quote_date,
+        inside=inside,
+        discount_pct=quotation.discount_pct,
+    )
+    discount_total = net_total = Decimal("0")
+    for line, unit_price, amount, discount in shown:
+        discount_total += discount
+        net_total += amount - discount
         text = line.description
         if line.drawing_no:
             text += f"\nDrawing {line.drawing_no}" + (
@@ -60,8 +79,8 @@ def document(quotation: Quotation) -> Document:
             text += f"\nFor {qty(b.quantity)} {line.unit}: {currency} {money(b.unit_price)} each"
         if line.min_order_qty:
             text += f"\nMinimum order: {qty(line.min_order_qty)} {line.unit}"
-        shown = qty(line.quantity) + ("" if line.unit == "pcs" else f" {line.unit}")
-        lines.append(Line(text, shown, line.unit_price, line.amount))
+        how_many = qty(line.quantity) + ("" if line.unit == "pcs" else f" {line.unit}")
+        lines.append(Line(text, how_many, unit_price, amount))
     before, after = tax_summary(quotation)
     validity = (quotation.valid_until - quotation.quote_date).days
     terms = [
@@ -83,8 +102,8 @@ def document(quotation: Quotation) -> Document:
         currency=currency,
         lines=lines,
         discount_pct=quotation.discount_pct,
-        discount_total=quotation.discount_total,
-        net_total=quotation.subtotal,
+        discount_total=discount_total,
+        net_total=net_total,
         taxes_before=before,
         taxes_after=after,
         total=quotation.total_amount,

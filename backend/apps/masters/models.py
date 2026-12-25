@@ -755,6 +755,10 @@ class Customer(models.Model):
         "Credit limit", max_digits=18, decimal_places=2, null=True, blank=True
     )
     is_export = models.BooleanField("Export customer", default=False)
+    # Owner, 25 Dec 2026: some customers see SSCL inside the unit price, with no SSCL line, on
+    # quotations, proformas, sales orders and tax invoices. Copied to each new quotation and
+    # repeat order, where it can be changed. The books keep SSCL apart either way.
+    sscl_in_price = models.BooleanField("SSCL inside the unit price", default=False)
     country = models.CharField(max_length=60, blank=True)
     # Owner, 19 Nov 2026: EXW for every customer unless changed (migration 0012).
     incoterm = models.CharField(

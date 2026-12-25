@@ -21,6 +21,7 @@ import {
 } from "../api/items";
 import DataTable from "../components/DataTable";
 import FileInput from "../components/FileInput";
+import DetailArrow from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -122,9 +123,12 @@ export default function ItemsPage() {
               header: t("items.name"),
               value: (i) => i.name,
               cell: (i) => (
-                <button type="button" className="link-button" onClick={() => setSelected(i.id)}>
-                  {i.name}
-                </button>
+                <span className="with-arrow">
+                  <button type="button" className="link-button" onClick={() => setSelected(i.id)}>
+                    {i.name}
+                  </button>
+                  <DetailArrow kind="item" id={i.id} label={i.name} />
+                </span>
               ),
             },
             { id: "category", header: t("items.category"), value: (i) => label(o?.categories, i.category) },

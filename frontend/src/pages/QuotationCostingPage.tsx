@@ -26,6 +26,8 @@ import {
   type CostingMaterialItem,
   type CostingPage,
   type CostingResult,
+  type DrawingAnalysis,
+  type DrawingAnalysisState,
   type DrawingProposal,
   type PackingPer,
   type ToolingMode,
@@ -122,6 +124,7 @@ function LineSection({ page, line }: { page: CostingPage; line: CostingLine }) {
       ) : (
         <p className="muted">{t("quoteCosting.notCosted")}</p>
       )}
+      {!page.can_edit && <SavedReadings page={page} line={line} />}
       {line.results && <Results page={page} line={line} results={line.results} />}
     </section>
   );
@@ -1042,8 +1045,76 @@ function DrawingPanel({ page, line, onUse }: { page: CostingPage; line: CostingL
               )}
             </div>
           )}
+          <EarlierReadings state={state.data} />
         </>
       )}
+    </section>
+  );
+}
+
+/** One of Claude's readings as it was recorded: who asked, when, their notes and the answer. */
+function Reading({ analysis }: { analysis: DrawingAnalysis }) {
+  const { t } = useTranslation();
+  return (
+    <div>
+      <p className="muted">
+        {t("quoteCosting.drawing.by", { name: analysis.requested_by, when: formatDateTime(analysis.requested_at) })}
+        {analysis.files.length > 0 && ` · ${t("quoteCosting.drawing.read", { files: analysis.files.join(", ") })}`}
+      </p>
+      {analysis.instructions && <p className="muted">{t("quoteCosting.drawing.notesWere", { notes: analysis.instructions })}</p>}
+      {analysis.status === "failed" && <p className="form-error">{t("quoteCosting.drawing.failed", { error: analysis.error })}</p>}
+      {analysis.status === "pending" && <p role="status">{t("quoteCosting.drawing.working")}</p>}
+      {analysis.status === "done" && analysis.result && <Proposal result={analysis.result} />}
+    </div>
+  );
+}
+
+/** Earlier readings, kept as they were, and for a revision or copy a link back to the
+ * readings of the quotation it came from (owner, 25 Dec 2026). */
+function EarlierReadings({ state }: { state: DrawingAnalysisState | undefined }) {
+  const { t } = useTranslation();
+  const earlier = state?.earlier ?? [];
+  return (
+    <>
+      {earlier.length > 0 && (
+        <>
+          <h4>{t("quoteCosting.drawing.earlier", { count: earlier.length })}</h4>
+          {earlier.map((a) => (
+            <details key={a.id}>
+              <summary>
+                {formatDateTime(a.requested_at)} · {a.requested_by}
+                {a.instructions && ` · ${a.instructions}`}
+                {a.status === "failed" && ` · ${t("quoteCosting.drawing.failedShort")}`}
+              </summary>
+              <Reading analysis={a} />
+            </details>
+          ))}
+        </>
+      )}
+      {state?.original && (
+        <p className="muted">
+          {t("quoteCosting.drawing.originalBefore")} <Link to={`/quotations/${state.original.id}/costing`}>{t("quoteCosting.drawing.original", { label: state.original.label })}</Link>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** After the draft (submitted, approved or sent): Claude's readings, read-only. */
+function SavedReadings({ page, line }: { page: CostingPage; line: CostingLine }) {
+  const { t } = useTranslation();
+  const state = useQuery({
+    queryKey: [...quotationsKey, "drawing", String(page.quotation_id), line.line_no],
+    queryFn: () => getDrawingAnalysis(page.quotation_id, line.line_no),
+  });
+  const data = state.data;
+  if (!data || (!data.analysis && !(data.earlier ?? []).length && !data.original)) return null;
+  return (
+    <section className="wide panel" aria-label={t("quoteCosting.drawing.savedTitle")}>
+      <h3>{t("quoteCosting.drawing.savedTitle")}</h3>
+      <p className="muted">{t("quoteCosting.drawing.savedHelp")}</p>
+      {data.analysis && <Reading analysis={data.analysis} />}
+      <EarlierReadings state={data} />
     </section>
   );
 }

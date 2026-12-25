@@ -728,6 +728,8 @@ class DrawingAnalysisView(_Sales):
             {
                 "configured": drawing_analysis.is_configured(),
                 "analysis": None if latest is None else drawing_analysis.body(latest),
+                "earlier": drawing_analysis.earlier(quotation, line_no),
+                "original": drawing_analysis.original(quotation, line_no),
             }
         )
 

@@ -2002,7 +2002,15 @@
       "noPrice": "no price in the ERP: enter it",
       "labourGapsTitle": "Labour with no labour role (not included)",
       "labourGaps": "From the drawing, this work needs labour that has no labour role with a rate, so it is not included. Ask the Accountant to add the role, or add a subcontract cost:",
-      "unpriced": "From the drawing, these items have no price in the ERP. Enter the unit cost before saving:"
+      "unpriced": "From the drawing, these items have no price in the ERP. Enter the unit cost before saving:",
+      "notesWere": "Notes for Claude: {{notes}}",
+      "earlier_one": "Earlier reading ({{count}})",
+      "earlier_other": "Earlier readings ({{count}})",
+      "failedShort": "could not finish",
+      "originalBefore": "Readings made before this revision or copy:",
+      "original": "quotation {{label}}",
+      "savedTitle": "Claude's readings of the drawing",
+      "savedHelp": "As Claude read the drawing at the time; the costing above may have changed since."
     },
     "enterPrice": "Enter the price",
     "itemNo": "Item {{r}}",

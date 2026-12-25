@@ -89,6 +89,10 @@ export interface QuotationDetail extends QuotationSummary {
   lines_total: string;
   taxes: TaxRow[];
   before_vat: string;
+  /** Owner, 25 Dec 2026: SSCL inside the customer's unit price; by line number, the price the
+   * customer reads. */
+  sscl_in_price?: boolean;
+  customer_prices?: Record<string, string>;
   created_by_id: number;
   created_at: string;
   lines: QuotationLine[];
@@ -169,6 +173,7 @@ export interface QuotationInput {
   incoterm?: string;
   notes?: string;
   discount_pct?: string;
+  sscl_in_price?: boolean;
   lines: LineInput[];
 }
 

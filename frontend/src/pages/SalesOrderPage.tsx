@@ -136,6 +136,7 @@ function OrderForm({ order }: { order: SalesOrderDetail }) {
     discount_pct: Number(order.discount_pct) ? order.discount_pct : "",
     linked_quotation: order.quotation ? String(order.quotation.id) : "",
   });
+  const [ssclInPrice, setSsclInPrice] = useState<boolean>(order.sscl_in_price ?? false);
   const sentQuotations = useQuery({
     queryKey: ["quotations", "list", "customer", order.customer.id],
     queryFn: () => listQuotations({ customer: String(order.customer.id), status: LINKABLE }),
@@ -168,7 +169,9 @@ function OrderForm({ order }: { order: SalesOrderDetail }) {
         incoterm: values.incoterm,
         delivery_address: values.delivery_address,
         notes: values.notes,
-        ...(direct ? { discount_pct: values.discount_pct, linked_quotation: values.linked_quotation ? Number(values.linked_quotation) : null } : {}),
+        ...(direct
+          ? { discount_pct: values.discount_pct, sscl_in_price: ssclInPrice, linked_quotation: values.linked_quotation ? Number(values.linked_quotation) : null }
+          : {}),
         lines: lines.map((l) =>
           direct
             ? {
@@ -224,6 +227,13 @@ function OrderForm({ order }: { order: SalesOrderDetail }) {
           <input inputMode="decimal" className="num" value={values.discount_pct} placeholder="0" onChange={(e) => set("discount_pct")(e.target.value)} />
         </label>
       )}
+      {direct && (
+        <label className="check">
+          <input type="checkbox" checked={ssclInPrice} onChange={(e) => setSsclInPrice(e.target.checked)} />
+          {t("customers.ssclInPrice")}
+        </label>
+      )}
+      {direct && ssclInPrice && <p className="muted wide">{t("customers.ssclInPriceTyped")}</p>}
       {direct && (
         <label>
           {t("salesOrders.linkQuotation")}
@@ -421,6 +431,10 @@ function Totals({ order }: { order: SalesOrderDetail }) {
       taxes={order.taxes}
       beforeVat={order.before_vat}
       total={order.total_amount}
+      ssclInPrice={order.sscl_in_price}
+      customerPrices={order.lines
+        .filter((l) => order.customer_prices?.[l.line_no])
+        .map((l) => ({ line: String(l.line_no), price: order.customer_prices?.[l.line_no] ?? "" }))}
     />
   );
 }

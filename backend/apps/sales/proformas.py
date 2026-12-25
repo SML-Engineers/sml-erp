@@ -22,7 +22,6 @@ from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
-from apps.accounting import taxes
 from apps.core.access import division_scope, effective_access
 from apps.core.audit import audit_context
 from apps.core.models import User
@@ -31,6 +30,7 @@ from apps.masters import currencies, customers
 from apps.masters.models import CompanyAccount, Customer
 from apps.masters.services import MastersError, mark_used
 
+from . import pricing
 from .models import CustomerAdvance, ProformaInvoice, ProformaLine, Quotation, QuotationLine
 from .services import SalesError, _decimal, can_enter, sales_tax_code, sees_all
 from .services import visible as visible_quotations
@@ -193,12 +193,15 @@ def _fill(proforma: ProformaInvoice, checked: list[dict]) -> None:
     proforma.lines.all().delete()
     subtotal = tax_total = discount_total = Decimal("0")
     for n, line in enumerate(checked, start=1):
-        amount = (line["quantity"] * line["unit_price"]).quantize(CENT, ROUND_HALF_UP)
-        discount = (amount * proforma.discount_pct / 100).quantize(CENT, ROUND_HALF_UP)
-        net = amount - discount
-        tax = Decimal("0")
-        if line["tax_code"] is not None:
-            tax = taxes.calculate(line["tax_code"], net, proforma.issue_date).tax
+        priced = pricing.price(
+            line["tax_code"],
+            line["quantity"],
+            line["unit_price"],
+            proforma.discount_pct,
+            proforma.issue_date,
+            inside=proforma.sscl_in_price,
+        )
+        amount, discount, net, tax = priced.amount, priced.discount, priced.net, priced.tax
         ProformaLine.objects.create(
             proforma=proforma,
             line_no=n,
@@ -279,6 +282,7 @@ def create(user: User, quotation: Quotation, *, again: bool = False) -> Proforma
             port_of_destination=customer.port_of_destination if customer.is_export else "",
             notes=quotation.notes,
             discount_pct=quotation.discount_pct,
+            sscl_in_price=quotation.sscl_in_price,
             created_by=user,
         )
         checked = [

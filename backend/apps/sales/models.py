@@ -74,6 +74,9 @@ class Quotation(models.Model):
     # A discount on every line, before taxes (owner, 31 Oct 2026; P15-07b). The subtotal is
     # after the discount.
     discount_pct = models.DecimalField("Discount %", max_digits=5, decimal_places=2, default=0)
+    # SSCL inside the unit price the customer reads, with no SSCL line (owner, 25 Dec 2026;
+    # pricing.py). The books keep SSCL apart either way.
+    sscl_in_price = models.BooleanField("SSCL inside the unit price", default=False)
     discount_total = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     subtotal = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     tax_total = models.DecimalField(max_digits=18, decimal_places=2, default=0)
@@ -706,6 +709,9 @@ class ProformaInvoice(models.Model):
     advance_before_vat = models.BooleanField("Advance on the amount before VAT", default=True)
     notes = models.TextField(blank=True)
     discount_pct = models.DecimalField("Discount %", max_digits=5, decimal_places=2, default=0)
+    # SSCL inside the unit price the customer reads, with no SSCL line (owner, 25 Dec 2026;
+    # pricing.py). The books keep SSCL apart either way.
+    sscl_in_price = models.BooleanField("SSCL inside the unit price", default=False)
     discount_total = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     subtotal = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     tax_total = models.DecimalField(max_digits=18, decimal_places=2, default=0)
@@ -743,16 +749,16 @@ class ProformaInvoice(models.Model):
     @property
     def vat_amount(self) -> Decimal:
         """The VAT on the proforma's lines, at the rates of its date (only VAT: SSCL is not)."""
-        from apps.accounting import taxes
 
-        total = Decimal("0")
-        for line in self.lines.select_related("tax_code"):
-            if line.tax_code is None:
-                continue
-            for part in taxes.calculate(line.tax_code, line.net, self.issue_date).lines:
-                if part.component.code == "VAT":
-                    total += part.amount
-        return total
+        from .document_pdf import taxes_by_component
+
+        _, after = taxes_by_component(
+            self.lines.select_related("tax_code"),
+            self.issue_date,
+            inside=self.sscl_in_price,
+            discount_pct=self.discount_pct,
+        )
+        return sum((amount for (label, _), amount in after.items() if label == "VAT"), Decimal("0"))
 
     @property
     def advance_base(self) -> Decimal:
@@ -875,6 +881,9 @@ class SalesOrder(models.Model):
     delivery_address = models.TextField(blank=True)
     notes = models.TextField(blank=True)
     discount_pct = models.DecimalField("Discount %", max_digits=5, decimal_places=2, default=0)
+    # SSCL inside the unit price the customer reads, with no SSCL line (owner, 25 Dec 2026;
+    # pricing.py). The books keep SSCL apart either way.
+    sscl_in_price = models.BooleanField("SSCL inside the unit price", default=False)
     discount_total = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     subtotal = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     tax_total = models.DecimalField(max_digits=18, decimal_places=2, default=0)
@@ -1144,6 +1153,9 @@ class TaxInvoice(models.Model):
     # What the receivable is booked at in LKR (the sum of the converted sales and taxes).
     total_lkr = models.DecimalField("Total (LKR)", max_digits=18, decimal_places=2, default=0)
     amount_in_words = models.CharField(max_length=400, blank=True)
+    # SSCL inside the unit price the customer reads, with no SSCL line (owner, 25 Dec 2026;
+    # pricing.py). The books keep SSCL apart either way.
+    sscl_in_price = models.BooleanField("SSCL inside the unit price", default=False)
     journal_entry = models.OneToOneField(
         "accounting.JournalEntry",
         null=True,

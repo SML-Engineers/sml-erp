@@ -155,6 +155,7 @@ function CustomerForm(props: { me: CurrentUser; customer?: Customer; onDone: (id
     return start;
   });
   const [isExport, setIsExport] = useState(customer?.is_export ?? false);
+  const [ssclInPrice, setSsclInPrice] = useState(customer?.sscl_in_price ?? false);
   const [reason, setReason] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const set = (field: string) => (value: string) => {
@@ -166,6 +167,7 @@ function CustomerForm(props: { me: CurrentUser; customer?: Customer; onDone: (id
     payment_terms_days: Number(values.payment_terms_days),
     credit_limit: values.credit_limit.trim() === "" ? null : values.credit_limit.trim(),
     is_export: isExport,
+    sscl_in_price: ssclInPrice,
     reason,
     confirm_duplicates: confirmed,
   });
@@ -261,6 +263,11 @@ function CustomerForm(props: { me: CurrentUser; customer?: Customer; onDone: (id
           <input type="checkbox" checked={isExport} disabled={!canEnter} onChange={(e) => setIsExport(e.target.checked)} />
           {t("customers.exportCustomer")}
         </label>
+        <label className="check wide">
+          <input type="checkbox" checked={ssclInPrice} disabled={!canEnter} onChange={(e) => setSsclInPrice(e.target.checked)} />
+          {t("customers.ssclInPrice")}
+        </label>
+        {ssclInPrice && <p className="muted wide">{t("customers.ssclInPriceHelp")}</p>}
         {isExport && (
           <>
             <label>

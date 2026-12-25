@@ -56,6 +56,7 @@ from apps.masters import costing_rates
 from apps.masters import services as masters
 from apps.masters.models import LabourRole, Machine, Material, Supplier
 
+from . import pricing
 from .models import (
     Quotation,
     QuotationCosting,
@@ -325,10 +326,15 @@ def figures(costing: QuotationCosting, quantity: Decimal, unit_price, exchange_r
 def results(costing: QuotationCosting, line: QuotationLine, exchange_rate) -> list[dict]:
     """The figures for the line's quantity, then for each quantity break, at the prices
     after the quotation's discount."""
-    keep = 1 - line.quotation.discount_pct / 100
+    quotation = line.quotation
+    keep = 1 - quotation.discount_pct / 100
 
     def after(price):
-        return (Decimal(price) * keep).quantize(CENT, ROUND_HALF_UP)
+        price = (Decimal(price) * keep).quantize(CENT, ROUND_HALF_UP)
+        # SSCL inside the customer's price (owner, 25 Dec 2026) is not margin.
+        if quotation.sscl_in_price:
+            price = pricing.without_sscl(line.tax_code, price, quotation.quote_date)
+        return price
 
     rows = [figures(costing, line.quantity, after(line.unit_price), exchange_rate)]
     rows += [
@@ -828,6 +834,9 @@ def _use_price(services, user: User, quotation: Quotation, line_no: int, quantit
     if quantity != line.quantity and quantity not in {b.quantity for b in line.breaks.all()}:
         raise SalesError(f"Line {line_no} has no price for {quantity.normalize():f} pieces.")
     suggested = figures(saved, quantity, 0, quotation.exchange_rate)["suggested_price"]
+    if quotation.sscl_in_price:
+        # The customer's price has SSCL in it (owner, 25 Dec 2026): 1,069.68 → 1,092.41.
+        suggested = pricing.with_sscl(line.tax_code, suggested, quotation.quote_date)
     keep = 1 - quotation.discount_pct / HUNDRED
     price = (suggested / keep).quantize(CENT, ROUND_HALF_UP) if keep > 0 else suggested
 

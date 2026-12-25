@@ -43,6 +43,7 @@ class CustomerSerializer(serializers.ModelSerializer):
             "payment_terms_days",
             "credit_limit",
             "is_export",
+            "sscl_in_price",
             "country",
             "incoterm",
             "port_of_destination",
@@ -72,6 +73,7 @@ class CustomerInput(serializers.Serializer):
     payment_terms_days = serializers.IntegerField(required=False)
     credit_limit = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     is_export = serializers.BooleanField(required=False)
+    sscl_in_price = serializers.BooleanField(required=False)
     country = serializers.CharField(max_length=60, required=False, allow_blank=True)
     incoterm = serializers.CharField(max_length=3, required=False, allow_blank=True)
     port_of_destination = serializers.CharField(max_length=100, required=False, allow_blank=True)

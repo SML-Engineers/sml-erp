@@ -65,7 +65,14 @@ def _paid_states(rows) -> dict[int, str]:
 def _detail(i: TaxInvoice, user) -> dict:
     body = _summary(i, _paid_states([i]))
     lines = list(i.lines.select_related("delivery_line__note", "tax_code", "account"))
+    # SSCL inside the customer's price (owner, 25 Dec 2026): the rate as printed.
+    printed = (
+        {x.pk: rate for x, rate, _, _ in invoice_printing.printed_lines(i)}
+        if i.sscl_in_price
+        else {}
+    )
     body |= {
+        "sscl_in_price": i.sscl_in_price,
         "supply_date": i.supply_date,
         "place_of_supply": i.place_of_supply,
         "terms": i.terms,
@@ -92,6 +99,7 @@ def _detail(i: TaxInvoice, user) -> dict:
                 "unit": x.unit,
                 "quantity": f"{x.quantity:.3f}",
                 "rate": f"{x.rate:.2f}",
+                "customer_rate": f"{printed[x.pk]:.2f}" if x.pk in printed else None,
                 "amount": f"{x.amount:.2f}",
                 "discount": f"{x.discount:.2f}",
                 "tax_code": x.tax_code.code if x.tax_code else None,

@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("sales", "0028_supplier_prices_per_enquiry"),
+        ("sales", "0029_sscl_in_price"),
     ]
 
     operations = [

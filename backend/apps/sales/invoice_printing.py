@@ -22,6 +22,7 @@ from reportlab.platypus import KeepTogether, SimpleDocTemplate, Spacer
 from apps.core.models import Company
 from apps.vouchers.printing import Table, _logo
 
+from . import pricing
 from .document_pdf import GRID, MARGIN, MARK_COLOUR, SHADE, WIDTH, Styles, money, qty
 from .models import TaxInvoice
 
@@ -63,17 +64,40 @@ def currency_unit(invoice: TaxInvoice) -> str:
     return "Rs" if invoice.currency.code == "LKR" else invoice.currency.code
 
 
+def printed_lines(invoice: TaxInvoice) -> list[tuple]:
+    """Each line as printed: (line, rate, amount, discount). With SSCL inside the customer's
+    price (owner, 25 Dec 2026) the rate and amount include it (pricing.py)."""
+    lines = invoice.lines.select_related("tax_code")
+    if not invoice.sscl_in_price:
+        return [(line, line.rate, line.amount, line.discount) for line in lines]
+    pct = invoice.order.discount_pct if invoice.order_id else Decimal("0")
+    out = []
+    for line in lines:
+        priced = pricing.line_price(line, invoice.invoice_date, inside=True, discount_pct=pct)
+        out.append((line, priced.shown_unit_price, priced.shown_amount, priced.shown_discount))
+    return out
+
+
 def total_rows(invoice: TaxInvoice) -> list[tuple]:
     """The rows under the lines: (label, amount, strong, tax code, rate), in the Inland
     Revenue's order: subtotal, discount, each tax on the net amount, subtotal, each tax on
-    net plus tax, total including VAT."""
+    net plus tax, total including VAT. With SSCL inside the customer's price there is no
+    SSCL row: the subtotal already holds it, and VAT follows."""
     out = []
-    net = invoice.subtotal - invoice.discount_total
-    out.append(("Subtotal", money(invoice.subtotal), True, "", ""))
-    if invoice.discount_total:
-        out.append(("Discount", f"-{money(invoice.discount_total)}", False, "", ""))
+    inside = getattr(invoice, "sscl_in_price", False)
+    subtotal, discount = invoice.subtotal, invoice.discount_total
+    if inside:
+        shown = printed_lines(invoice)
+        subtotal = sum((amount for _, _, amount, _ in shown), Decimal("0"))
+        discount = sum((d for _, _, _, d in shown), Decimal("0"))
+    net = subtotal - discount
+    out.append(("Subtotal", money(subtotal), True, "", ""))
+    if discount:
+        out.append(("Discount", f"-{money(discount)}", False, "", ""))
         out.append(("Subtotal after discount", money(net), True, "", ""))
     taxes = list(invoice.taxes.all())
+    if inside:
+        taxes = [t for t in taxes if t.on_tax or not pricing.goes_inside(t.component)]
     before = [t for t in taxes if not t.on_tax]
     after = [t for t in taxes if t.on_tax]
     for t in before:
@@ -228,16 +252,16 @@ def _standard(invoice: TaxInvoice, *, compress: bool = True) -> bytes:
             p(f"Amount ({unit})", s.head),
         ]
     ]
-    for line in invoice.lines.all():
+    for line, rate, amount, _ in printed_lines(invoice):
         unit = "" if line.unit == "pcs" else f" {line.unit}"
         rows.append(
             [
                 p(line.product_code),
                 p(line.description),
                 p(line.po_no),
-                p(money(line.rate), s.right),
+                p(money(rate), s.right),
                 p(qty(line.quantity) + unit, s.right),
-                p(money(line.amount), s.right),
+                p(money(amount), s.right),
             ]
         )
 

@@ -16,7 +16,7 @@ from apps.core.print_layout import ALIGN
 from apps.vouchers.printing import Table, _logo
 
 from .document_pdf import GRID, SHADE, money, qty
-from .invoice_printing import _day, currency_unit, exchange_text, parties, total_rows
+from .invoice_printing import _day, currency_unit, exchange_text, parties, printed_lines, total_rows
 from .models import TaxInvoice
 
 # key, label shown in the designer, may it be hidden?
@@ -179,17 +179,17 @@ def contents(invoice: TaxInvoice, widths: dict[str, float]) -> dict:
                 _p(f"Amount ({unit})", head),
             ]
         ]
-        items = list(invoice.lines.all())
-        for line in items:
+        items = printed_lines(invoice)
+        for line, line_rate, amount, _ in items:
             per = "" if line.unit == "pcs" else f" {line.unit}"
             rows.append(
                 [
                     _p(line.product_code, body),
                     _p(line.description, body),
                     _p(line.po_no, body),
-                    _p(money(line.rate), right),
+                    _p(money(line_rate), right),
                     _p(qty(line.quantity) + per, right),
-                    _p(money(line.amount), right),
+                    _p(money(amount), right),
                 ]
             )
         for label, value, strong, code, rate in total_rows(invoice):

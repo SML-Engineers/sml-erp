@@ -175,6 +175,8 @@ function QuotationForm({ quotation }: { quotation?: QuotationDetail }) {
     notes: quotation?.notes ?? "",
     discount_pct: quotation && Number(quotation.discount_pct) !== 0 ? quotation.discount_pct : "",
   });
+  // Owner, 25 Dec 2026: SSCL inside the unit price, from the customer unless changed here.
+  const [ssclInPrice, setSsclInPrice] = useState<boolean>(quotation?.sscl_in_price ?? false);
   const [lines, setLines] = useState<LineInput[]>(
     quotation?.lines.map((l) => ({
       id: l.id,
@@ -236,6 +238,7 @@ function QuotationForm({ quotation }: { quotation?: QuotationDetail }) {
         payment_terms: chosen.payment_terms_days ? `${chosen.payment_terms_days} days` : t("quotations.onReceipt"),
       }));
     }
+    if (chosen && (!quotation || chosen.id !== quotation.customer.id)) setSsclInPrice(chosen.sscl_in_price ?? false);
   }
 
   const save = useMutation({
@@ -252,6 +255,7 @@ function QuotationForm({ quotation }: { quotation?: QuotationDetail }) {
         incoterm: values.incoterm,
         notes: values.notes,
         discount_pct: values.discount_pct.trim(),
+        sscl_in_price: ssclInPrice,
         lines: lines.map((l) => ({ ...l, min_order_qty: l.min_order_qty?.trim() ? l.min_order_qty : null })),
       };
       return quotation ? updateQuotation(quotation.id, input) : createQuotation(input);
@@ -375,6 +379,11 @@ function QuotationForm({ quotation }: { quotation?: QuotationDetail }) {
         {t("quotations.discountPct")}
         <input inputMode="decimal" className="num" value={values.discount_pct} placeholder="0" onChange={(e) => set("discount_pct")(e.target.value)} />
       </label>
+      <label className="check wide">
+        <input type="checkbox" checked={ssclInPrice} onChange={(e) => setSsclInPrice(e.target.checked)} />
+        {t("customers.ssclInPrice")}
+      </label>
+      {ssclInPrice && <p className="muted wide">{t("customers.ssclInPriceTyped")}</p>}
       <label className="wide">
         {t("customers.field.notes")}
         <textarea rows={2} value={values.notes} onChange={(e) => set("notes")(e.target.value)} />
@@ -534,6 +543,10 @@ function Totals({ quotation }: { quotation: QuotationDetail }) {
         taxes={quotation.taxes}
         beforeVat={quotation.before_vat}
         total={quotation.total_amount}
+        ssclInPrice={quotation.sscl_in_price}
+        customerPrices={quotation.lines
+          .filter((l) => quotation.customer_prices?.[l.line_no])
+          .map((l) => ({ line: String(l.line_no), price: quotation.customer_prices?.[l.line_no] ?? "" }))}
       />
       {quotation.currency !== "LKR" && (
         <p className="muted">

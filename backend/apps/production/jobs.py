@@ -95,7 +95,14 @@ def _check(user: User) -> None:
 
 def visible(user: User) -> QuerySet[JobOrder]:
     return JobOrder.objects.filter(division__in=division_scope(user)).select_related(
-        "item", "division", "mould", "sales_line__order__customer", "created_by", "routing", "bom"
+        "item",
+        "division",
+        "mould",
+        "sales_line__order__customer",
+        "created_by",
+        "routing",
+        "bom",
+        "set_part",
     )
 
 
@@ -171,6 +178,27 @@ def _sales_line(user: User, value) -> SalesOrderLine:
     return line
 
 
+def _set_part(line: SalesOrderLine, value):
+    """The part of the set a job makes (owner, 25 Dec 2026): needed for a set line, and only
+    for one."""
+    parts = orders.set_parts(line)
+    if not parts:
+        if _text(value):
+            raise JobError(f"Sales order {line.order.number} line {line.line_no} is not a set.")
+        return None
+    try:
+        pk = int(_text(value))
+    except ValueError:
+        pk = None
+    part = next((p for p in parts if p.pk == pk), None)
+    if part is None:
+        raise JobError(
+            f"Sales order {line.order.number} line {line.line_no} is a set: choose which of its "
+            "parts this job makes."
+        )
+    return part
+
+
 def work_divisions(user: User) -> list[Division]:
     """The divisions a job can be made in: the user's production divisions, those with
     machining sections first (the workshop makes tools, moulds and repairs). Head Office has
@@ -214,14 +242,15 @@ def _fields(user: User, values: dict, current: JobOrder | None) -> dict:
     purpose = _text(get("purpose", P.SALES)).lower()
     if purpose not in P.values:
         raise JobError("Say what the job is for: a sales order, a mould, tools or other work.")
-    line = mould = None
+    line = mould = part = None
     item_value = values.get("item", current.item.code if current and current.item_id else "")
     if purpose == P.SALES:
         line = _sales_line(user, values.get("sales_line", current.sales_line_id if current else ""))
         division = line.order.division
+        part = _set_part(line, values.get("set_part", current.set_part_id if current else ""))
         if not _text(item_value):
             # Retest round 3: the part of the sales line, when it can be told.
-            found = orders.part_for_line(line)
+            found = orders.part_for_line(line, part)
             item_value = found.code if found is not None else ""
             if not item_value:
                 raise JobError("Enter the part code: the sales order line does not say which part.")
@@ -243,7 +272,16 @@ def _fields(user: User, values: dict, current: JobOrder | None) -> dict:
     if current is not None and division.pk != current.division_id:
         raise JobError("A job keeps its division: cancel it and make a new one.")
     quantity = _decimal(get("quantity"), "quantity", 3)
-    if line is not None:
+    if part is not None:
+        left = line.quantity * part.qty_per_set - orders.planned_for(
+            line, but_job=current, part=part
+        )
+        if quantity > left:
+            raise JobError(
+                f"Sales order {line.order.number} line {line.line_no}, part {part.description}: "
+                f"{_n(max(left, ZERO))} {part.unit} left to make."
+            )
+    elif line is not None:
         left = line.quantity - orders.planned_for(line, but_job=current)
         if quantity > left:
             raise JobError(
@@ -252,21 +290,26 @@ def _fields(user: User, values: dict, current: JobOrder | None) -> dict:
             )
     description = _text(values.get("description", current.description if current else ""))[:200]
     if not description:
-        description = (line.description if line else (item.name if item else ""))[:200]
+        source = part or line
+        description = (source.description if source else (item.name if item else ""))[:200]
     if not description:
         raise JobError("Describe the job, e.g. New mould for the 38 mm cap.")
     drawing_no = _text(values.get("drawing_no", current.drawing_no if current else ""))[:50]
     if not drawing_no and line is not None:
-        drawing_no = line.drawing_no
+        drawing_no = (part or line).drawing_no
+    revision = _text(get("drawing_revision"))[:20]
+    if not revision and part is not None:
+        revision = part.drawing_rev
     return {
         "purpose": purpose,
         "sales_line": line,
+        "set_part": part,
         "division": division,
         "item": item,
         "mould": mould,
         "description": description,
         "drawing_no": drawing_no,
-        "drawing_revision": _text(get("drawing_revision"))[:20],
+        "drawing_revision": revision,
         "quantity": quantity,
         "due_date": _date(get("due_date"), "due date"),
         "notes": str(values.get("notes", current.notes if current else ""))[:2000],
@@ -924,6 +967,7 @@ def payload(job: JobOrder, user: User) -> dict:
     stores = can_issue(user)
     return row(job) | {
         "sales_line": orders._sales(job.sales_line),
+        "set_part": orders._set_part(job.set_part),
         "item_name": job.item.name if job.item_id else "",
         "drawing_no": job.drawing_no,
         "drawing_revision": job.drawing_revision,

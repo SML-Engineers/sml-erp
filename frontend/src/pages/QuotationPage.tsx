@@ -59,6 +59,18 @@ function ErrorLine({ error }: { error: unknown }) {
   );
 }
 
+const isPart = (l: LineInput) => l.qty_per_set !== null && l.qty_per_set !== undefined;
+
+/** A part inside a set (owner, 25 Dec 2026): what it is, its drawing, how many per set. */
+const emptyPart = (): LineInput => ({ ...emptyLine(), quantity: "", unit_price: "", qty_per_set: "1" });
+
+/** The set line and where its parts end (the index after its last part). */
+function setEnd(lines: LineInput[], index: number): number {
+  let end = index + 1;
+  while (end < lines.length && isPart(lines[end])) end += 1;
+  return end;
+}
+
 const emptyLine = (): LineInput => ({
   description: "",
   drawing_no: "",
@@ -189,6 +201,8 @@ function QuotationForm({ quotation }: { quotation?: QuotationDetail }) {
       min_order_qty: l.min_order_qty,
       unit_price: l.unit_price,
       is_tooling: l.is_tooling,
+      is_set: l.is_set ?? false,
+      qty_per_set: l.qty_per_set ?? null,
       tax_code: l.tax_code,
       breaks: l.breaks,
     })) ?? [emptyLine()],
@@ -394,9 +408,62 @@ function QuotationForm({ quotation }: { quotation?: QuotationDetail }) {
         <h2>{t("quotations.lines")}</h2>
         {lines.map((l, index) => {
           const n = String(index + 1);
+          if (isPart(l)) {
+            let owner = index - 1;
+            while (owner > 0 && isPart(lines[owner])) owner -= 1;
+            return (
+              <fieldset key={index} className="quote-line set-part">
+                <legend>{t("quotations.partN", { n, set: String(owner + 1) })}</legend>
+                <div className="form-grid">
+                  <label className="wide">
+                    {t("quotations.description")}
+                    <input aria-label={t("quotations.descriptionOf", { n })} value={l.description} required onChange={(e) => setLine(index, { description: e.target.value })} />
+                  </label>
+                  <label>
+                    {t("quotations.drawingNo")}
+                    <input aria-label={t("quotations.drawingNoOf", { n })} value={l.drawing_no} maxLength={50} onChange={(e) => setLine(index, { drawing_no: e.target.value })} />
+                  </label>
+                  <label>
+                    {t("quotations.drawingRev")}
+                    <input aria-label={t("quotations.drawingRevOf", { n })} value={l.drawing_rev} maxLength={20} onChange={(e) => setLine(index, { drawing_rev: e.target.value })} />
+                  </label>
+                  <label>
+                    {t("quotations.qtyPerSet")}
+                    <input
+                      inputMode="decimal"
+                      className="num"
+                      aria-label={t("quotations.qtyPerSetOf", { n })}
+                      value={l.qty_per_set ?? ""}
+                      required
+                      onChange={(e) => setLine(index, { qty_per_set: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    {t("quotations.unit")}
+                    <input aria-label={t("quotations.unitOf", { n })} value={l.unit} maxLength={20} onChange={(e) => setLine(index, { unit: e.target.value })} />
+                  </label>
+                </div>
+                {setEnd(lines, owner) - owner > 2 && (
+                  <button type="button" className="small secondary" onClick={() => setLines((now) => now.filter((_, i) => i !== index))}>
+                    {t("quotations.removePart")}
+                  </button>
+                )}
+                {index === setEnd(lines, owner) - 1 && (
+                  <button
+                    type="button"
+                    className="small secondary"
+                    onClick={() => setLines((now) => [...now.slice(0, index + 1), emptyPart(), ...now.slice(index + 1)])}
+                  >
+                    {t("quotations.addPart")}
+                  </button>
+                )}
+              </fieldset>
+            );
+          }
           return (
             <fieldset key={index} className="quote-line">
-              <legend>{t("quotations.lineN", { n })}</legend>
+              <legend>{t(l.is_set ? "quotations.setN" : "quotations.lineN", { n })}</legend>
+              {l.is_set && <p className="muted">{t("quotations.setHelp")}</p>}
               <label className="wide">
                 {t("quotations.description")}
                 <textarea
@@ -452,15 +519,17 @@ function QuotationForm({ quotation }: { quotation?: QuotationDetail }) {
                     onChange={(e) => setLine(index, { min_order_qty: e.target.value })}
                   />
                 </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    aria-label={t("quotations.toolingOf", { n })}
-                    checked={l.is_tooling ?? false}
-                    onChange={(e) => setLine(index, { is_tooling: e.target.checked })}
-                  />{" "}
-                  {t("quotations.tooling")}
-                </label>
+                {!l.is_set && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      aria-label={t("quotations.toolingOf", { n })}
+                      checked={l.is_tooling ?? false}
+                      onChange={(e) => setLine(index, { is_tooling: e.target.checked })}
+                    />{" "}
+                    {t("quotations.tooling")}
+                  </label>
+                )}
                 <label>
                   {t("vouchers.taxCode")}
                   <select aria-label={t("quotations.taxCodeOf", { n })} value={l.tax_code ?? ""} onChange={(e) => setLine(index, { tax_code: e.target.value || null })}>
@@ -504,17 +573,38 @@ function QuotationForm({ quotation }: { quotation?: QuotationDetail }) {
                   {t("quotations.addBreak")}
                 </button>
               </div>
-              {lines.length > 1 && (
-                <button type="button" className="small secondary" onClick={() => setLines((now) => now.filter((_, i) => i !== index))}>
-                  {t("quotations.removeLine")}
+              {setEnd(lines, index) - index < lines.length && (
+                <button
+                  type="button"
+                  className="small secondary"
+                  onClick={() => setLines((now) => now.filter((_, i) => i < index || i >= setEnd(now, index)))}
+                >
+                  {t(l.is_set ? "quotations.removeSet" : "quotations.removeLine")}
                 </button>
               )}
             </fieldset>
           );
         })}
-        <button type="button" className="secondary" onClick={() => setLines((now) => [...now, { ...emptyLine(), tax_code: defaultCode(division, false) }])}>
-          {t("quotations.addLine")}
-        </button>
+        <div className="toolbar">
+          <button type="button" className="secondary" onClick={() => setLines((now) => [...now, { ...emptyLine(), tax_code: defaultCode(division, false) }])}>
+            {t("quotations.addLine")}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() =>
+              setLines((now) => [
+                ...now,
+                { ...emptyLine(), is_set: true, unit: "set", quantity: "1", tax_code: defaultCode(division, false) },
+                emptyPart(),
+                emptyPart(),
+              ])
+            }
+          >
+            {t("quotations.addSet")}
+          </button>
+        </div>
+        <p className="muted">{t("quotations.addSetHelp")}</p>
       </div>
 
       {quotation && <Totals quotation={quotation} />}
@@ -591,7 +681,24 @@ function ReadOnly({ quotation }: { quotation: QuotationDetail }) {
             </tr>
           </thead>
           <tbody>
-            {quotation.lines.map((l) => (
+            {quotation.lines.map((l) =>
+              l.set_line_no ? (
+                <tr key={l.line_no} className="set-part-row">
+                  <td>{l.line_no}</td>
+                  <td>
+                    <span className="muted">{t("quotations.inSet", { n: String(l.set_line_no) })}</span> {l.description}
+                  </td>
+                  <td>
+                    {l.drawing_no}
+                    {l.drawing_rev && ` rev ${l.drawing_rev}`}
+                  </td>
+                  <td className="num">
+                    {t("quotations.perSet", { qty: formatQuantity(l.qty_per_set ?? "0"), unit: l.unit })}
+                  </td>
+                  <td />
+                  <td />
+                </tr>
+              ) : (
               <tr key={l.line_no}>
                 <td>{l.line_no}</td>
                 <td>
@@ -613,7 +720,8 @@ function ReadOnly({ quotation }: { quotation: QuotationDetail }) {
                 <td className="num">{formatDecimal(l.unit_price)}</td>
                 <td className="num">{formatDecimal(l.amount)}</td>
               </tr>
-            ))}
+              ),
+            )}
           </tbody>
         </table>
       </div>

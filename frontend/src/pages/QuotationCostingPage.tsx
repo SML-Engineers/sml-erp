@@ -120,11 +120,20 @@ function LineSection({ page, line }: { page: CostingPage; line: CostingLine }) {
       <h2>
         {t("quotations.lineN", { n })}: {line.description}
       </h2>
-      <p className="muted">
-        {line.drawing_no && `${line.drawing_no} · `}
-        {formatQuantity(line.quantity)} {line.unit} @ {page.currency} {formatDecimal(line.unit_price)}
-      </p>
-      {page.can_edit ? (
+      {line.set_line_no ? (
+        <p className="muted">
+          {line.drawing_no && `${line.drawing_no} · `}
+          {t("quoteCosting.partOfSet", { n: String(line.set_line_no), per: formatQuantity(line.qty_per_set ?? "0"), unit: line.unit, total: formatQuantity(line.quantity) })}
+        </p>
+      ) : (
+        <p className="muted">
+          {line.drawing_no && `${line.drawing_no} · `}
+          {formatQuantity(line.quantity)} {line.unit} @ {page.currency} {formatDecimal(line.unit_price)}
+        </p>
+      )}
+      {line.is_set ? (
+        <SetNote page={page} line={line} />
+      ) : page.can_edit ? (
         <CostingForm key={line.costing?.updated_at ?? "none"} page={page} line={line} />
       ) : line.costing ? (
         <CostingSummary line={line} />
@@ -134,6 +143,23 @@ function LineSection({ page, line }: { page: CostingPage; line: CostingLine }) {
       {!page.can_edit && <SavedReadings page={page} line={line} />}
       {line.results && <Results page={page} line={line} results={line.results} />}
     </section>
+  );
+}
+
+/** A set (owner, 25 Dec 2026) is costed through its parts, added up for one set. */
+function SetNote({ page, line }: { page: CostingPage; line: CostingLine }) {
+  const { t } = useTranslation();
+  const parts = page.lines.filter((l) => l.set_line_no === line.line_no);
+  const missing = line.results?.[0]?.uncosted_parts ?? [];
+  return (
+    <>
+      <p className="muted">{t("quoteCosting.setFromParts", { lines: parts.map((p) => p.line_no).join(", ") })}</p>
+      {missing.length > 0 && (
+        <p className="form-error" role="status">
+          {t("quoteCosting.setPartsUncosted", { lines: missing.join(", ") })}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -692,8 +718,10 @@ function Results({ page, line, results }: { page: CostingPage; line: CostingLine
   if (someNonZero((r) => r.tooling)) rows.push(["tooling", (r) => formatDecimal(r.tooling)]);
   rows.push(["suggested", (r) => formatDecimal(r.suggested_price_lkr), true]);
   if (foreign) rows.push(["suggestedIn", (r) => `${page.currency} ${formatDecimal(r.suggested_price)}`, true]);
-  rows.push(["quoted", (r) => (foreign ? `${page.currency} ${formatDecimal(r.quoted_price)} = ${formatDecimal(r.quoted_price_lkr)}` : formatDecimal(r.quoted_price_lkr))]);
-  rows.push(["quotedMargin", (r) => (r.quoted_margin_pct === null ? "—" : `${r.quoted_margin_pct}%`), true]);
+  const part = Boolean(line.set_line_no);
+  const priced = (line.is_set ? (results[0]?.uncosted_parts ?? []).length === 0 : Boolean(line.costing)) && !part;
+  if (!part) rows.push(["quoted", (r) => (foreign ? `${page.currency} ${formatDecimal(r.quoted_price)} = ${formatDecimal(r.quoted_price_lkr)}` : formatDecimal(r.quoted_price_lkr))]);
+  if (!part) rows.push(["quotedMargin", (r) => (r.quoted_margin_pct === null ? "—" : `${r.quoted_margin_pct}%`), true]);
 
   // "Use this price" (owner, 19 Nov 2026): the suggested price goes on the quotation line, or
   // on that quantity break, and the quotation is saved again.
@@ -716,7 +744,7 @@ function Results({ page, line, results }: { page: CostingPage; line: CostingLine
       <table aria-label={t("quoteCosting.resultsOf", { n: String(line.line_no) })}>
         <thead>
           <tr>
-            <th>{t("quoteCosting.perPiece")}</th>
+            <th>{t(line.is_set ? "quoteCosting.perSet" : "quoteCosting.perPiece")}</th>
             {results.map((r) => (
               <th key={r.quantity} className="num">
                 {formatQuantity(r.quantity)} {line.unit}
@@ -736,7 +764,7 @@ function Results({ page, line, results }: { page: CostingPage; line: CostingLine
             </tr>
           ))}
         </tbody>
-        {page.can_edit && line.costing && (
+        {page.can_edit && priced && (
           <tfoot>
             <tr>
               <th scope="row" />
@@ -757,7 +785,7 @@ function Results({ page, line, results }: { page: CostingPage; line: CostingLine
           </tfoot>
         )}
       </table>
-      {page.can_edit && line.costing && (
+      {page.can_edit && priced && (
         <div className="toolbar">
           <label>
             {t("quoteCosting.roundTo")}

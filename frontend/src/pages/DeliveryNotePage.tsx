@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { Fragment, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -19,6 +19,7 @@ import {
   deliveryNoteStatus,
   type DNDetail,
   type DNOrderLine,
+  type DNSetPart,
 } from "../api/deliveryNotes";
 import { compareDecimal, formatDecimal, formatQuantity } from "../lib/decimal";
 import { factoryToday } from "../lib/time";
@@ -107,12 +108,25 @@ function NoteForm({ note, orderId, lines, address }: { note?: DNDetail; orderId?
     Object.fromEntries(lines.map((l) => [l.id, l.quantity ? formatQuantity(l.quantity).replace(/,/g, "") : ""])),
   );
   const [items, setItems] = useState<Record<number, string>>(Object.fromEntries(lines.map((l) => [l.id, l.item ?? ""])));
+  // A set (owner, 25 Dec 2026): pieces of each part, keyed "line:part".
+  const partKey = (l: DNOrderLine, p: DNSetPart) => `${l.id}:${p.id}`;
+  const [pieces, setPieces] = useState<Record<string, string>>(
+    Object.fromEntries(lines.flatMap((l) => (l.set_parts ?? []).map((p) => [partKey(l, p), p.quantity ? formatQuantity(p.quantity).replace(/,/g, "") : ""]))),
+  );
+  const [partItems, setPartItems] = useState<Record<string, string>>(
+    Object.fromEntries(lines.flatMap((l) => (l.set_parts ?? []).map((p) => [partKey(l, p), p.item ?? ""]))),
+  );
   const save = useMutation({
     mutationFn: () => {
       const input = {
         ...values,
         order: orderId,
-        lines: lines.map((l) => ({ order_line: l.id, quantity: quantities[l.id] ?? "", item: items[l.id] ?? "" })),
+        lines: lines.map((l) => ({
+          order_line: l.id,
+          quantity: quantities[l.id] ?? "",
+          item: items[l.id] ?? "",
+          parts: (l.set_parts ?? []).map((p) => ({ part: p.id, quantity: pieces[partKey(l, p)] ?? "", item: partItems[partKey(l, p)] ?? "" })),
+        })),
       };
       return note ? updateDeliveryNote(note.id, input) : createDeliveryNote(input);
     },
@@ -161,10 +175,12 @@ function NoteForm({ note, orderId, lines, address }: { note?: DNDetail; orderId?
           </thead>
           <tbody>
             {lines.map((l) => (
-              <tr key={l.id}>
+              <Fragment key={l.id}>
+              <tr>
                 <td>{l.line_no}</td>
                 <td>
                   {l.description}
+                  {(l.set_parts ?? []).length > 0 && <div className="muted">{t("dn.setHelp")}</div>}
                   {l.drawing_no && (
                     <div className="muted">{l.drawing_rev ? t("dn.drawingRev", { no: l.drawing_no, rev: l.drawing_rev }) : l.drawing_no}</div>
                   )}
@@ -188,15 +204,51 @@ function NoteForm({ note, orderId, lines, address }: { note?: DNDetail; orderId?
                   />
                 </td>
                 <td>
-                  <input
-                    size={12}
-                    maxLength={30}
-                    aria-label={t("dn.partOf", { n: l.line_no })}
-                    value={items[l.id] ?? ""}
-                    onChange={(e) => setItems((now) => ({ ...now, [l.id]: e.target.value }))}
-                  />
+                  {(l.set_parts ?? []).length === 0 && (
+                    <input
+                      size={12}
+                      maxLength={30}
+                      aria-label={t("dn.partOf", { n: l.line_no })}
+                      value={items[l.id] ?? ""}
+                      onChange={(e) => setItems((now) => ({ ...now, [l.id]: e.target.value }))}
+                    />
+                  )}
                 </td>
               </tr>
+              {(l.set_parts ?? []).map((p) => (
+                <tr key={partKey(l, p)} className="set-part-row">
+                  <td />
+                  <td>
+                    {t("dn.setPart", { part: p.description, per: formatQuantity(p.qty_per_set), unit: p.unit })}
+                    {p.drawing_no && <div className="muted">{p.drawing_rev ? t("dn.drawingRev", { no: p.drawing_no, rev: p.drawing_rev }) : p.drawing_no}</div>}
+                  </td>
+                  <td className="num">
+                    {formatQuantity(p.ordered)} {p.unit}
+                  </td>
+                  <td className="num">{formatQuantity(p.delivered_before)}</td>
+                  <td className="num">{formatQuantity(p.to_deliver)}</td>
+                  <td className="num">
+                    <input
+                      inputMode="decimal"
+                      className="num"
+                      size={10}
+                      aria-label={t("dn.piecesOf", { n: l.line_no, part: p.description })}
+                      value={pieces[partKey(l, p)] ?? ""}
+                      onChange={(e) => setPieces((now) => ({ ...now, [partKey(l, p)]: e.target.value }))}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      size={12}
+                      maxLength={30}
+                      aria-label={t("dn.stockPartOf", { n: l.line_no, part: p.description })}
+                      value={partItems[partKey(l, p)] ?? ""}
+                      onChange={(e) => setPartItems((now) => ({ ...now, [partKey(l, p)]: e.target.value }))}
+                    />
+                  </td>
+                </tr>
+              ))}
+              </Fragment>
             ))}
           </tbody>
         </table>
@@ -265,16 +317,32 @@ function ReadOnly({ note }: { note: DNDetail }) {
           </thead>
           <tbody>
             {on.map((l) => (
-              <tr key={l.id}>
-                <td>{l.line_no}</td>
-                <td>{l.description}</td>
-                <td className="num">
-                  {formatQuantity(l.ordered)} {l.unit}
-                </td>
-                <td className="num">{formatQuantity(l.quantity ?? "0")}</td>
-                <td>{l.item || "–"}</td>
-                <td className="num">{l.cost && compareDecimal(l.cost, "0") !== 0 ? formatDecimal(l.cost) : "–"}</td>
-              </tr>
+              <Fragment key={l.id}>
+                <tr>
+                  <td>{l.line_no}</td>
+                  <td>{l.description}</td>
+                  <td className="num">
+                    {formatQuantity(l.ordered)} {l.unit}
+                  </td>
+                  <td className="num">{formatQuantity(l.quantity ?? "0")}</td>
+                  <td>{l.item || "–"}</td>
+                  <td className="num">{l.cost && compareDecimal(l.cost, "0") !== 0 ? formatDecimal(l.cost) : "–"}</td>
+                </tr>
+                {(l.set_parts ?? [])
+                  .filter((p) => p.quantity)
+                  .map((p) => (
+                    <tr key={p.id} className="set-part-row">
+                      <td />
+                      <td>{t("dn.setPart", { part: p.description, per: formatQuantity(p.qty_per_set), unit: p.unit })}</td>
+                      <td className="num">
+                        {formatQuantity(p.ordered)} {p.unit}
+                      </td>
+                      <td className="num">{formatQuantity(p.quantity ?? "0")}</td>
+                      <td>{p.item || "–"}</td>
+                      <td className="num">{compareDecimal(p.cost, "0") !== 0 ? formatDecimal(p.cost) : "–"}</td>
+                    </tr>
+                  ))}
+              </Fragment>
             ))}
           </tbody>
         </table>

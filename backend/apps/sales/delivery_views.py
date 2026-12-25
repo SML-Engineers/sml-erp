@@ -60,9 +60,15 @@ def _order_lines(order: SalesOrder, note: DeliveryNote | None) -> list[dict]:
     quantity on this note."""
     done = deliveries.delivered(order, besides=note)
     here = {} if note is None else {x.order_line_id: x for x in note.lines.select_related("item")}
+    progress = deliveries.set_progress(order, besides=note)
     rows = []
-    for line in order.lines.prefetch_related("schedule"):
+    for line in order.lines.prefetch_related("schedule").select_related("quotation_line"):
         before = done.get(line.pk, 0)
+        on_note = (
+            {x.part_id: x for x in here[line.pk].set_parts.select_related("item")}
+            if line.pk in here
+            else {}
+        )
         rows.append(
             {
                 "id": line.pk,
@@ -83,6 +89,32 @@ def _order_lines(order: SalesOrder, note: DeliveryNote | None) -> list[dict]:
                 "schedule": [
                     {"due_date": d.due_date, "quantity": str(d.quantity)}
                     for d in line.schedule.all()
+                ],
+                # A set (owner, 25 Dec 2026): each part, which may go before the others.
+                "set_parts": [
+                    {
+                        "id": x["part"].pk,
+                        "description": x["part"].description,
+                        "drawing_no": x["part"].drawing_no,
+                        "drawing_rev": x["part"].drawing_rev,
+                        "unit": x["part"].unit,
+                        "qty_per_set": str(x["part"].qty_per_set),
+                        "ordered": f"{x['ordered']:.3f}",
+                        "delivered_before": f"{x['delivered']:.3f}",
+                        "to_deliver": f"{x['left']:.3f}",
+                        "quantity": f"{on_note[x['part'].pk].quantity:.3f}"
+                        if x["part"].pk in on_note
+                        else None,
+                        "item": (
+                            getattr(on_note[x["part"].pk].item, "code", "")
+                            if x["part"].pk in on_note
+                            else getattr(finished.part_for(line, x["part"]), "code", "")
+                        ),
+                        "cost": str(on_note[x["part"].pk].cost)
+                        if x["part"].pk in on_note
+                        else "0.00",
+                    }
+                    for x in progress.get(line.pk, [])
                 ],
             }
         )
@@ -113,6 +145,12 @@ def _detail(n: DeliveryNote, user) -> dict:
     return body
 
 
+class PartIn(serializers.Serializer):
+    part = serializers.IntegerField()
+    quantity = serializers.CharField(max_length=30, allow_blank=True)
+    item = serializers.CharField(max_length=30, allow_blank=True, required=False)
+
+
 class LineIn(serializers.Serializer):
     order_line = serializers.IntegerField()
     # Empty for a line that is not on this note (the screen lists every order line).
@@ -120,6 +158,8 @@ class LineIn(serializers.Serializer):
     # P3-16: the finished part leaving stock: its code, "" for none; left out, the part of
     # the line's job or production order.
     item = serializers.CharField(max_length=30, allow_blank=True, required=False)
+    # A set (owner, 25 Dec 2026): the pieces of each of its parts.
+    parts = PartIn(many=True, required=False)
 
 
 class NoteIn(serializers.Serializer):
@@ -137,11 +177,25 @@ def _lines(order: SalesOrder, rows) -> list[deliveries.LineInput]:
     result = []
     for row in rows:
         quantity = str(row["quantity"]).strip()
-        if quantity in ("", "0"):
+        parts = [p for p in row.get("parts") or [] if str(p["quantity"]).strip() not in ("", "0")]
+        if quantity in ("", "0") and not parts:
             continue  # nothing of this line on the note
         line = by_id.get(row["order_line"])
         if line is None:
             raise SalesError("A line is not on this sales order.")
+        if parts:
+            known = {p.pk: p for p in deliveries.set_parts(line)}
+            given = []
+            for x in parts:
+                part_item = deliveries.DEFAULT
+                if "item" in x:
+                    code = (x["item"] or "").strip().upper()
+                    part_item = Item.objects.filter(code=code).first() if code else None
+                    if code and part_item is None:
+                        raise SalesError(f"Line {line.line_no}: there is no item {code}.")
+                given.append(deliveries.PartInput(known.get(x["part"]), x["quantity"], part_item))
+            result.append(deliveries.LineInput(line, "", None, parts=given))
+            continue
         item = deliveries.DEFAULT
         if "item" in row:
             code = (row["item"] or "").strip().upper()

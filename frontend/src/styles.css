@@ -1487,6 +1487,16 @@ fieldset.quote-line legend {
   padding: 0 6px;
 }
 
+/* A part inside a set (owner, 25 Dec 2026): set in under its set line. */
+fieldset.quote-line.set-part {
+  margin-left: 24px;
+  border-style: dashed;
+}
+
+tr.set-part-row td:nth-child(2) {
+  padding-left: 24px;
+}
+
 fieldset.quote-line textarea {
   width: 100%;
 }

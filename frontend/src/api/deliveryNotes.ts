@@ -58,6 +58,23 @@ export interface DNOrderLine {
   /** Stock value taken out when the note was issued, "0.00" before. */
   cost: string;
   schedule: { due_date: string; quantity: string }[];
+  /** A set (owner, 25 Dec 2026): each part, which may be delivered before the others. */
+  set_parts?: DNSetPart[];
+}
+
+export interface DNSetPart {
+  id: number;
+  description: string;
+  drawing_no: string;
+  drawing_rev: string;
+  unit: string;
+  qty_per_set: string;
+  ordered: string;
+  delivered_before: string;
+  to_deliver: string;
+  quantity: string | null;
+  item: string;
+  cost: string;
 }
 
 export interface DNDetail extends DNSummary {
@@ -104,7 +121,7 @@ export interface DNInput {
   driver: string;
   delivery_address: string;
   notes: string;
-  lines: { order_line: number; quantity: string; item?: string }[];
+  lines: { order_line: number; quantity: string; item?: string; parts?: { part: number; quantity: string; item?: string }[] }[];
 }
 
 export const dnKey = ["delivery-notes"];

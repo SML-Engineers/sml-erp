@@ -53,7 +53,7 @@ from .models import (
     TaxInvoiceLine,
     TaxInvoiceTax,
 )
-from .services import SalesError, sales_tax_code
+from .services import SalesError, sales_tax_code, set_contents
 
 DOC = "tax_invoice"
 CENT = Decimal("0.01")
@@ -99,8 +99,10 @@ def orders_to_invoice(user: User) -> QuerySet[SalesOrder]:
     """Orders with delivered quantities not yet on an invoice."""
     if not can_prepare(user):
         return SalesOrder.objects.none()
+    # A note that delivered only some parts of a set completes no set: nothing to invoice
+    # (the set is invoiced once it is whole).
     waiting = DeliveryNoteLine.objects.filter(
-        note__status__in=DELIVERED, invoice_line__isnull=True
+        note__status__in=DELIVERED, invoice_line__isnull=True, quantity__gt=0
     ).values("note__order_id")
     rows = SalesOrder.objects.filter(pk__in=waiting, division__in=division_scope(user)).exclude(
         status=OS.CANCELLED
@@ -344,7 +346,10 @@ def create(user: User, order: SalesOrder, notes: list[DeliveryNote] | None = Non
         if not orders_to_invoice(user).filter(pk=order.pk).exists():
             raise SalesError("The order has no delivered quantities waiting to be invoiced.")
         waiting = DeliveryNoteLine.objects.filter(
-            note__order=order, note__status__in=DELIVERED, invoice_line__isnull=True
+            note__order=order,
+            note__status__in=DELIVERED,
+            invoice_line__isnull=True,
+            quantity__gt=0,
         ).select_related("note", "order_line__tax_code", "item")
         if notes:
             waiting = waiting.filter(note__in=[n.pk for n in notes])
@@ -388,7 +393,10 @@ def create(user: User, order: SalesOrder, notes: list[DeliveryNote] | None = Non
                 # The customer's drawing number; without one, the part delivered from stock
                 # (owner's retest, 15 Dec 2026: the column was empty).
                 product_code=ol.drawing_no or (row.item.code if row.item_id else ""),
-                description=ol.description,
+                # A set (owner, 25 Dec 2026): "1 set = 3 pcs: …" under its description.
+                description="\n".join(
+                    x for x in (ol.description, set_contents(ol.quotation_line)) if x
+                ),
                 po_no=order.customer_po,
                 unit=ol.unit,
                 quantity=row.quantity,

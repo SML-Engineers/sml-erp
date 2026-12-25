@@ -156,6 +156,17 @@ class QuotationLine(models.Model):
     discount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     tax_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=18, decimal_places=2)
+    # A set (owner, 25 Dec 2026: "1 set = 3 pcs, quantity 1"): the customer is offered the
+    # set line, with one price; its parts are the lines that follow it, each with its own
+    # drawing, costing and quantity per set. A part carries no price or tax of its own; its
+    # quantity is the set's quantity × its quantity per set.
+    is_set = models.BooleanField("Set of parts", default=False)
+    set_line = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.CASCADE, related_name="set_parts"
+    )
+    qty_per_set = models.DecimalField(
+        "Quantity per set", max_digits=18, decimal_places=3, null=True, blank=True
+    )
 
     class Meta:
         ordering = ["quotation", "line_no"]
@@ -165,10 +176,33 @@ class QuotationLine(models.Model):
                 condition=models.Q(quantity__gt=0) & models.Q(unit_price__gte=0),
                 name="sales_line_quantity_price",
             ),
+            models.CheckConstraint(
+                condition=models.Q(set_line__isnull=True, qty_per_set__isnull=True)
+                | models.Q(
+                    set_line__isnull=False,
+                    qty_per_set__gt=0,
+                    is_set=False,
+                    is_tooling=False,
+                    unit_price=0,
+                    amount=0,
+                    discount=0,
+                    tax_amount=0,
+                    total=0,
+                    tax_code__isnull=True,
+                ),
+                name="sales_line_set_part",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(is_set=True, is_tooling=True), name="sales_line_set_not_tooling"
+            ),
         ]
 
     def __str__(self):
         return f"{self.quotation.number} line {self.line_no}"
+
+    @property
+    def is_part(self) -> bool:
+        return self.set_line_id is not None
 
     @property
     def net(self):
@@ -1063,11 +1097,39 @@ class DeliveryNoteLine(models.Model):
         ordering = ["note", "order_line__line_no"]
         constraints = [
             models.UniqueConstraint(fields=["note", "order_line"], name="sales_dn_line_once"),
-            models.CheckConstraint(condition=models.Q(quantity__gt=0), name="sales_dn_line_qty"),
+            # A set may go in parts (owner, 25 Dec 2026): the line then counts the sets this
+            # note makes complete, which may be none; its parts say what leaves.
+            models.CheckConstraint(condition=models.Q(quantity__gte=0), name="sales_dn_line_qty"),
         ]
 
     def __str__(self):
         return f"{self.note.number}: {self.quantity}"
+
+
+class DeliveryNoteSetPart(models.Model):
+    """The pieces of one part of a set that leave on a delivery note line (owner, 25 Dec 2026:
+    "sometimes we deliver it partially"). The line itself counts only the sets completed."""
+
+    line = models.ForeignKey(DeliveryNoteLine, on_delete=models.CASCADE, related_name="set_parts")
+    part = models.ForeignKey(QuotationLine, on_delete=models.PROTECT, related_name="+")
+    quantity = models.DecimalField(max_digits=18, decimal_places=3)
+    # The finished part leaving stock, as for a whole line (P3-16); none if not held in stock.
+    item = models.ForeignKey(
+        "inventory.Item", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    cost = models.DecimalField(max_digits=18, decimal_places=2, default=0)
+
+    class Meta:
+        ordering = ["line", "part__line_no"]
+        constraints = [
+            models.UniqueConstraint(fields=["line", "part"], name="sales_dn_set_part_once"),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0), name="sales_dn_set_part_qty"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.line}: part {self.part.line_no} × {self.quantity}"
 
 
 # --- Tax invoices (P2-05, spec 6.1) ----------------------------------------------------------

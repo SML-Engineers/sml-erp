@@ -16,9 +16,9 @@
 """
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 
 from django.db import transaction
 from django.db.models import Q, QuerySet, Sum
@@ -31,7 +31,14 @@ from apps.core.numbering import NumberSeriesError, allocate
 from apps.inventory import finished
 from apps.inventory.stock import StockError
 
-from .models import DeliveryNote, DeliveryNoteLine, SalesOrder, SalesOrderLine
+from .models import (
+    DeliveryNote,
+    DeliveryNoteLine,
+    DeliveryNoteSetPart,
+    QuotationLine,
+    SalesOrder,
+    SalesOrderLine,
+)
 from .services import SalesError, _decimal
 
 DOC = "delivery_note"
@@ -52,10 +59,22 @@ DEFAULT = object()  # the part of the line's job or production order
 
 
 @dataclass
+class PartInput:
+    """Pieces of one part of a set on the note (owner, 25 Dec 2026)."""
+
+    part: QuotationLine
+    quantity: object
+    item: object = DEFAULT
+
+
+@dataclass
 class LineInput:
     order_line: SalesOrderLine
     quantity: object
     item: object = DEFAULT  # an Item, None for no part, or DEFAULT
+    # For a set: the pieces of each of its parts. Left empty with a quantity of sets, every
+    # part goes in full for that many sets.
+    parts: list[PartInput] = field(default_factory=list)
 
 
 # --- Who may do what ---------------------------------------------------------------------
@@ -163,6 +182,78 @@ def delivered(order: SalesOrder, *, besides: DeliveryNote | None = None) -> dict
     }
 
 
+def set_parts(line: SalesOrderLine) -> list[QuotationLine]:
+    """The parts of the set an order line is for; [] for a line that is not a set."""
+    source = line.quotation_line
+    if source is None or not source.is_set:
+        return []
+    return list(source.set_parts.order_by("line_no"))
+
+
+def pieces_delivered(
+    order: SalesOrder, *, besides: DeliveryNote | None = None
+) -> dict[tuple[int, int], Decimal]:
+    """Pieces of each part of each set delivered so far, by (order line, part)."""
+    rows = DeliveryNoteSetPart.objects.filter(
+        line__note__order=order, line__note__status__in=COUNTED
+    )
+    if besides is not None:
+        rows = rows.exclude(line__note=besides)
+    return {
+        (r["line__order_line"], r["part"]): r["total"]
+        for r in rows.values("line__order_line", "part").annotate(total=Sum("quantity"))
+    }
+
+
+def complete_sets(line: SalesOrderLine, parts, pieces: dict[int, Decimal]) -> Decimal:
+    """Whole sets made up by the pieces delivered of each part (by part id): all of them once
+    every part is in full, else the whole sets every part has reached."""
+    if all(pieces.get(p.pk, 0) >= line.quantity * p.qty_per_set for p in parts):
+        return line.quantity
+    whole = min(
+        (Decimal(pieces.get(p.pk, 0)) / p.qty_per_set).to_integral_value(ROUND_FLOOR) for p in parts
+    )
+    return min(whole, line.quantity)
+
+
+def set_progress(order: SalesOrder, *, besides: DeliveryNote | None = None) -> dict:
+    """For each set line of the order: each part's pieces ordered, delivered and still to
+    deliver (the order shows which parts are still to come)."""
+    done = pieces_delivered(order, besides=besides)
+    out = {}
+    for line in order.lines.select_related("quotation_line"):
+        parts = set_parts(line)
+        if not parts:
+            continue
+        out[line.pk] = [
+            {
+                "part": p,
+                "ordered": line.quantity * p.qty_per_set,
+                "delivered": done.get((line.pk, p.pk), Decimal("0")),
+                "left": line.quantity * p.qty_per_set - done.get((line.pk, p.pk), Decimal("0")),
+            }
+            for p in parts
+        ]
+    return out
+
+
+def set_text(row: DeliveryNoteLine) -> str:
+    """For the printed note: what a set holds and the pieces of each part on this note."""
+    from .services import set_contents
+
+    source = row.order_line.quotation_line
+    if source is None or not source.is_set:
+        return ""
+    text = "\n" + set_contents(source)
+    here = list(row.set_parts.select_related("part"))
+    if here:
+        text += "\nOn this note: " + "; ".join(
+            f"{x.quantity.normalize():f} {x.part.unit} {x.part.description.splitlines()[0]}"
+            for x in here
+        )
+    return text
+
+
 def remaining(order: SalesOrder) -> dict[int, Decimal]:
     done = delivered(order)
     return {line.pk: line.quantity - done.get(line.pk, Decimal("0")) for line in order.lines.all()}
@@ -226,13 +317,65 @@ def _require_part(order_line, item) -> None:
         )
 
 
+def _set_rows(note: DeliveryNote, line: SalesOrderLine, g: LineInput, parts) -> tuple:
+    """The pieces of each part of a set on the note, checked; and the whole sets they make
+    up with what other notes delivered (only whole sets are invoiced)."""
+    where = f"Line {line.line_no}"
+    given = list(g.parts)
+    if not given:
+        if g.quantity in (None, ""):
+            raise SalesError(f"{where} is a set: give the pieces of each part delivered.")
+        sets = _decimal(g.quantity, f"quantity on line {line.line_no}", QTY, positive=True)
+        given = [PartInput(p, sets * p.qty_per_set) for p in parts]
+    by_id = {p.pk: p for p in parts}
+    before = pieces_delivered(note.order, besides=note)
+    rows, seen = [], set()
+    for x in given:
+        part = by_id.get(getattr(x.part, "pk", None))
+        if part is None:
+            raise SalesError(f"{where}: a part is not in this set.")
+        if part.pk in seen:
+            raise SalesError(f"{where}: {part.description} appears twice.")
+        seen.add(part.pk)
+        what = f"{where}, {part.description}"
+        quantity = _decimal(x.quantity, f"quantity of {part.description}", QTY, positive=False)
+        if quantity == 0:
+            continue
+        left = line.quantity * part.qty_per_set - before.get((line.pk, part.pk), Decimal("0"))
+        if quantity > left:
+            raise SalesError(
+                f"{what}: only {max(left, Decimal('0')).normalize():f} {part.unit} is still to "
+                "deliver."
+            )
+        item = finished.part_for(line, part) if x.item is DEFAULT else x.item
+        made = finished.part_for(line, part)
+        if item is None and made is not None:
+            raise SalesError(
+                f"{what}: {made.code} is made for it on a job, so it must leave from stock: "
+                f"give {made.code} as the part from stock."
+            )
+        if item is not None:
+            try:
+                finished.check_part(item, what)
+            except StockError as error:
+                raise SalesError(str(error)) from None
+        rows.append((part, quantity, item))
+    if not rows:
+        raise SalesError(f"{where}: give the pieces of at least one part of the set.")
+    had = {p.pk: before.get((line.pk, p.pk), Decimal("0")) for p in parts}
+    now = dict(had)
+    for part, quantity, _ in rows:
+        now[part.pk] += quantity
+    return rows, complete_sets(line, parts, now) - complete_sets(line, parts, had)
+
+
 def _fill(note: DeliveryNote, given: list[LineInput], *, check_remaining: bool) -> None:
     if not given:
         raise SalesError("Enter the quantity delivered on at least one line.")
     order = note.order
     left = remaining(order) if check_remaining else {}
     seen = set()
-    rows = []
+    rows, set_rows = [], {}
     for g in given:
         line = g.order_line
         if line.order_id != order.pk:
@@ -240,6 +383,13 @@ def _fill(note: DeliveryNote, given: list[LineInput], *, check_remaining: bool) 
         if line.pk in seen:
             raise SalesError(f"Line {line.line_no} appears twice.")
         seen.add(line.pk)
+        parts = set_parts(line)
+        if parts:
+            # A set may go part by part (owner, 25 Dec 2026).
+            pieces, sets = _set_rows(note, line, g, parts)
+            set_rows[line.pk] = pieces
+            rows.append(DeliveryNoteLine(note=note, order_line=line, quantity=sets, item=None))
+            continue
         quantity = _decimal(g.quantity, f"quantity on line {line.line_no}", QTY, positive=True)
         if check_remaining and quantity > left[line.pk]:
             raise SalesError(
@@ -255,7 +405,37 @@ def _fill(note: DeliveryNote, given: list[LineInput], *, check_remaining: bool) 
                 raise SalesError(str(error)) from None
         rows.append(DeliveryNoteLine(note=note, order_line=line, quantity=quantity, item=item))
     note.lines.all().delete()
-    DeliveryNoteLine.objects.bulk_create(rows)
+    for row in DeliveryNoteLine.objects.bulk_create(rows):
+        for part, quantity, item in set_rows.get(row.order_line_id, []):
+            DeliveryNoteSetPart.objects.create(line=row, part=part, quantity=quantity, item=item)
+
+
+def _recheck_sets(note: DeliveryNote) -> None:
+    """On issue: the pieces of each set are checked again against what other notes issued
+    since the draft, and the whole sets this note completes are worked out again."""
+    before = pieces_delivered(note.order, besides=note)
+    for row in note.lines.select_related("order_line__quotation_line"):
+        here = list(row.set_parts.select_related("part"))
+        if not here:
+            continue
+        line = row.order_line
+        parts = set_parts(line)
+        for x in here:
+            left = line.quantity * x.part.qty_per_set - before.get((line.pk, x.part_id), 0)
+            if x.quantity > left:
+                raise SalesError(
+                    f"Line {line.line_no}, {x.part.description}: only "
+                    f"{max(left, Decimal('0')).normalize():f} {x.part.unit} is still to deliver. "
+                    "Change the draft."
+                )
+        had = {p.pk: before.get((line.pk, p.pk), Decimal("0")) for p in parts}
+        now = dict(had)
+        for x in here:
+            now[x.part_id] += x.quantity
+        sets = complete_sets(line, parts, now) - complete_sets(line, parts, had)
+        if sets != row.quantity:
+            row.quantity = sets
+            row.save(update_fields=["quantity"])
 
 
 def create(user: User, order: SalesOrder, *, lines: list[LineInput], **values) -> DeliveryNote:
@@ -352,8 +532,11 @@ def _issue(user: User, note: DeliveryNote) -> DeliveryNote:
         order = SalesOrder.objects.select_for_update().get(pk=note.order_id)
         if order.status not in DELIVERABLE:
             raise SalesError(f"Sales order {order.number} is {order.get_status_display().lower()}.")
+        _recheck_sets(note)
         left = remaining(order)
         for line in note.lines.select_related("order_line"):
+            if line.set_parts.exists():
+                continue  # checked part by part above
             _require_part(line.order_line, line.item)
             if line.quantity > left[line.order_line_id]:
                 ol = line.order_line
@@ -447,6 +630,7 @@ def cancel(user: User, note: DeliveryNote, reason: str) -> DeliveryNote:
             )
         order = SalesOrder.objects.select_for_update().get(pk=note.order_id)
         if note.status in COUNTED:
+            _no_later_set_notes(note)
             try:
                 finished.undeliver(user, note, reason)
             except StockError as error:
@@ -461,6 +645,28 @@ def cancel(user: User, note: DeliveryNote, reason: str) -> DeliveryNote:
         )
         _move_order(order)
         return note
+
+
+def _no_later_set_notes(note: DeliveryNote) -> None:
+    """The sets a later note completed rest on this note's pieces: that note goes first."""
+    lines = note.lines.filter(set_parts__isnull=False).values_list("order_line", flat=True)
+    later = (
+        DeliveryNote.objects.filter(
+            order=note.order_id,
+            status__in=COUNTED,
+            lines__order_line__in=list(lines),
+            lines__set_parts__isnull=False,
+        )
+        .filter(Q(issued_at__gt=note.issued_at) if note.issued_at else Q(pk__gt=note.pk))
+        .exclude(pk=note.pk)
+        .order_by("issued_at")
+        .first()
+    )
+    if later is not None:
+        raise SalesError(
+            f"Delivery note {later.number} delivered more of the same set after this one: "
+            "cancel it first."
+        )
 
 
 def has_open_notes(order: SalesOrder) -> bool:

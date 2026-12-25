@@ -382,6 +382,7 @@ function QuotationForm({ quotation }: { quotation?: QuotationDetail }) {
         <input type="checkbox" checked={ssclInPrice} onChange={(e) => setSsclInPrice(e.target.checked)} />
         {t("customers.ssclInPrice")}
       </label>
+      {ssclInPrice && <p className="muted wide">{t("customers.ssclInPriceTyped")}</p>}
       <label className="wide">
         {t("customers.field.notes")}
         <textarea rows={2} value={values.notes} onChange={(e) => set("notes")(e.target.value)} />

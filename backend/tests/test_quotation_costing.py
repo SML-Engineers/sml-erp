@@ -536,6 +536,45 @@ def test_use_this_price_allows_for_the_quotation_discount(executive, unilever, r
     assert results(q)[0]["quoted_price"] == Decimal("2971.52")  # after the discount
 
 
+def test_with_sscl_inside_the_price_the_customer_s_price_carries_it_and_the_margin_not(
+    executive, accountant, unilever, rates, lathe, mill
+):
+    """Owner, 25 Dec 2026: for a customer with SSCL inside the unit price, "Use this price"
+    puts the price with SSCL on the line (the one the customer reads), and the margin is
+    worked out on the price without it."""
+    from apps.accounting import taxes
+    from apps.accounting.models import TaxCode, TaxComponent
+
+    for code, rate in (("SSCL", "2.125"), ("VAT", "18")):
+        taxes.add_rate(
+            accountant,
+            TaxComponent.objects.get(code=code),
+            effective_from=TODAY - timedelta(days=1),
+            rate=rate,
+        )
+    q = services.save(
+        executive,
+        None,
+        customer=unilever,
+        division=Division.objects.get(code="WS"),
+        sscl_in_price=True,
+        lines=[
+            LineInput(
+                description="Shaft, EN8, turned and milled",
+                quantity="10",
+                unit_price="3000",
+                tax_code=TaxCode.objects.get(code="VAT-SSCL"),
+            )
+        ],
+    )
+    costing.save(executive, q, 1, shaft(rates, lathe, mill))
+    costing.use_price(executive, q, 1, "10")
+    assert q.lines.get().unit_price == Decimal("3034.66")  # 2,971.52 × 1.02125
+    row = results(q)[0]
+    assert row["quoted_price"] == row["suggested_price"] == Decimal("2971.52")
+    assert row["quoted_margin_pct"] == Decimal("16.67")  # as without SSCL
+
+
 def test_use_this_price_is_refused_when_it_cannot_apply(
     costed, executive, other_executive, unilever, rates
 ):

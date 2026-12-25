@@ -1,23 +1,25 @@
 """SSCL inside the unit price (owner, 25 Dec 2026): for some customers the quotation,
-proforma, sales order and tax invoice show a unit price with SSCL already in it, and no SSCL
-line. VAT is still shown on its own. The books keep SSCL apart as before: the sale is
-recorded without it and the SSCL goes to SSCL payable, so the SSCL report and the ledger
-are unchanged.
+proforma, sales order, tax invoice and credit note show a unit price with SSCL already in
+it, and no SSCL line. VAT is still shown on its own. The books keep SSCL apart as before: the
+sale is recorded without it and the SSCL goes to SSCL payable, so the SSCL report and the
+ledger are unchanged.
 
-How the figures are made, so that what the customer reads adds up exactly:
+On such a document the unit price saved on each line is the one the customer reads, SSCL
+included, so a round price stays round (owner: "the unit price should be able to round
+off"). The figures, so that what the customer reads adds up exactly:
 
-1. The customer's unit price is the price without SSCL times (1 + the SSCL rate), rounded
-   to the cent: 1,069.68 at 2.125% gives 1,092.41.
-2. The customer's line amount is quantity × that price (40 × 1,092.41 = 43,696.40), less the
+1. The customer's line amount is quantity × that price (40 × 1,092.41 = 43,696.40), less the
    document's discount % of it. This is the amount VAT is charged on.
-3. The sale recorded (the net amount) is that amount less the SSCL inside it, chosen so that
+2. The sale recorded (the net amount) is that amount less the SSCL inside it, chosen so that
    net + SSCL on the net = the customer's amount: 42,787.17 + 909.23 = 43,696.40. SSCL thus
-   stays the rate × the net amount. The cents the rounding of step 1 adds or takes away
-   fall in the sale, not in the tax.
-4. In the rare case no net amount gives exactly the customer's amount (the SSCL on the net
-   jumps by a cent), SSCL takes the one cent left over.
+   stays the rate × the net amount; any rounding cents fall in the sale, not in the tax.
+3. In the rare case no net amount gives exactly the customer's amount (the SSCL on the net
+   jumps by a cent, about 2 lines in 100), SSCL takes the one cent left over.
 
-Every document works its lines out here, so the quotation, the order and the invoice agree.
+A price worked out without SSCL (the costing's suggestion, 1,069.68) becomes the customer's
+price by `with_sscl` (× 1.02125, rounded to the cent: 1,092.41), and back by `without_sscl`
+(for the margin). Every document works its lines out here, so the quotation, the order and
+the invoice agree.
 """
 
 from dataclasses import dataclass
@@ -86,10 +88,16 @@ def _inside_rate(tax_code: TaxCode | None, on_date: date) -> tuple[Decimal, set[
     return rate, ids
 
 
-def shown_price(tax_code: TaxCode | None, unit_price: Decimal, on_date: date) -> Decimal:
-    """The unit price the customer reads, with SSCL inside (step 1)."""
+def with_sscl(tax_code: TaxCode | None, unit_price: Decimal, on_date: date) -> Decimal:
+    """A price without SSCL as the customer's price with it: 1,069.68 → 1,092.41."""
     rate, _ = _inside_rate(tax_code, on_date)
-    return _round(unit_price * (1 + rate / HUNDRED))
+    return _round(Decimal(unit_price) * (1 + rate / HUNDRED))
+
+
+def without_sscl(tax_code: TaxCode | None, unit_price: Decimal, on_date: date) -> Decimal:
+    """The customer's price less the SSCL in it, for the margin: 1,092.41 → 1,069.68."""
+    rate, _ = _inside_rate(tax_code, on_date)
+    return _round(Decimal(unit_price) / (1 + rate / HUNDRED))
 
 
 def price(
@@ -101,9 +109,9 @@ def price(
     *,
     inside: bool = False,
 ) -> Priced:
-    """A line of `quantity` at `unit_price` (without SSCL), with the document's discount %,
-    and its taxes at the rates of `on_date`. With `inside`, SSCL goes inside the price the
-    customer reads (see the module's notes); a line without SSCL is worked out as usual."""
+    """A line of `quantity` at `unit_price`, with the document's discount %, and its taxes at
+    the rates of `on_date`. With `inside`, `unit_price` is the customer's price with SSCL in
+    it (see the module's notes); a line without SSCL is worked out as usual."""
     pct = Decimal(discount_pct or 0)
     rate, ids = _inside_rate(tax_code, on_date) if inside else (Decimal("0"), set())
     if not rate:
@@ -113,7 +121,7 @@ def price(
         return Priced(amount, discount, result, unit_price, amount, discount)
 
     factor = 1 + rate / HUNDRED
-    shown_unit = _round(unit_price * factor)
+    shown_unit = Decimal(unit_price)
     shown_amount = _round(quantity * shown_unit)
     shown_discount = _round(shown_amount * pct / HUNDRED)
     gross = shown_amount - shown_discount  # what VAT is charged on
@@ -130,7 +138,7 @@ def price(
             found = net, result
             break
     if found is None:
-        # Step 4: SSCL takes the cent that no net amount can give.
+        # Step 3: SSCL takes the cent that no net amount can give.
         net = start
         result = taxes.calculate(tax_code, net, on_date)
         last = [p for p in result.lines if p.component.pk in ids][-1]

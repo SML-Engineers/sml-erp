@@ -23,7 +23,6 @@ from decimal import Decimal
 from . import workflow
 from .document_pdf import Document, Line, build, customer_lines, money, qty, taxes_by_component
 from .models import Quotation
-from .pricing import shown_price
 
 S = Quotation.Status
 MARKS = {
@@ -77,12 +76,7 @@ def document(quotation: Quotation) -> Document:
         if line.is_tooling:
             text += "\n(Tooling – charged once)"
         for b in line.breaks.all():
-            each = (
-                shown_price(line.tax_code, b.unit_price, quotation.quote_date)
-                if inside
-                else b.unit_price
-            )
-            text += f"\nFor {qty(b.quantity)} {line.unit}: {currency} {money(each)} each"
+            text += f"\nFor {qty(b.quantity)} {line.unit}: {currency} {money(b.unit_price)} each"
         if line.min_order_qty:
             text += f"\nMinimum order: {qty(line.min_order_qty)} {line.unit}"
         how_many = qty(line.quantity) + ("" if line.unit == "pcs" else f" {line.unit}")

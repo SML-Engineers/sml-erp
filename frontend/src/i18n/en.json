@@ -1560,6 +1560,7 @@
     "exportCustomer": "Export customer",
     "ssclInPrice": "SSCL inside the unit price",
     "ssclInPriceHelp": "This customer's quotations, proformas, sales orders and tax invoices show unit prices with SSCL already in them and no SSCL line; VAT is still shown on its own. Your books still record SSCL separately.",
+    "ssclInPriceTyped": "Type unit prices with SSCL already in them: the customer sees them as typed, so a round price stays round. \"Use this price\" on the costing adds the SSCL for you, and the margin leaves it out.",
     "noLimit": "No limit",
     "sameAsBilling": "Leave empty if the same as the billing address",
     "creditLimitShown": "Credit limit {{currency}} {{amount}}.",

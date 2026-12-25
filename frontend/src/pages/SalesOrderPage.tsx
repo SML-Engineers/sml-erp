@@ -233,6 +233,7 @@ function OrderForm({ order }: { order: SalesOrderDetail }) {
           {t("customers.ssclInPrice")}
         </label>
       )}
+      {direct && ssclInPrice && <p className="muted wide">{t("customers.ssclInPriceTyped")}</p>}
       {direct && (
         <label>
           {t("salesOrders.linkQuotation")}

@@ -2,8 +2,9 @@
 
 The owner's case: 40 pieces at 1,069.68 with SSCL 2.125% and VAT 18%. Shown with SSCL apart
 it is 42,787.20 + SSCL 909.23 = 43,696.43, VAT 7,865.36, total 51,561.79. With SSCL inside the
-price the customer reads 40 × 1,092.41 = 43,696.40, VAT 7,865.35, total 51,561.75, and the
-books record a sale of 42,787.17 and SSCL of 909.23 (2.125% of 42,787.17)."""
+price (1,092.41, the price typed on the quotation) the customer reads 40 × 1,092.41 =
+43,696.40, VAT 7,865.35, total 51,561.75, and the books record a sale of 42,787.17 and SSCL
+of 909.23 (2.125% of 42,787.17)."""
 
 import random
 from datetime import date
@@ -90,7 +91,7 @@ def customer(executive):
     )
 
 
-def quote(executive, customer, code, **values):
+def quote(executive, customer, code, price="1092.41", **values):
     return services.save(
         executive,
         None,
@@ -100,9 +101,9 @@ def quote(executive, customer, code, **values):
             QuoteLine(
                 description="Drive shaft, EN8",
                 quantity="40",
-                unit_price="1069.68",
+                unit_price=price,
                 tax_code=code,
-                breaks=[BreakInput("100", "1000.00")],
+                breaks=[BreakInput("100", "1021.25")],
             )
         ],
         **values,
@@ -152,7 +153,7 @@ def test_the_owners_line_adds_up_and_ssc_l_stays_the_rate_of_the_sale(code):
         D("909.23"),
         D("909.23") + D("7865.36"),
     )
-    inside = pricing.price(code, D("40"), D("1069.68"), 0, TODAY, inside=True)
+    inside = pricing.price(code, D("40"), D("1092.41"), 0, TODAY, inside=True)
     assert (inside.shown_unit_price, inside.shown_amount, inside.shown_net) == (
         D("1092.41"),
         D("43696.40"),
@@ -165,7 +166,7 @@ def test_the_owners_line_adds_up_and_ssc_l_stays_the_rate_of_the_sale(code):
 
 
 def test_a_discount_comes_off_the_customers_figures(code):
-    p = pricing.price(code, D("40"), D("1069.68"), D("5"), TODAY, inside=True)
+    p = pricing.price(code, D("40"), D("1092.41"), D("5"), TODAY, inside=True)
     assert (p.shown_amount, p.shown_discount, p.shown_net) == (
         D("43696.40"),
         D("2184.82"),
@@ -222,7 +223,7 @@ def test_the_customer_s_setting_goes_on_each_new_quotation_and_can_be_changed(
     )
     assert (q.sscl_in_price, q.subtotal, q.total_amount) == (False, D("42787.20"), D("51561.79"))
     other = customers.create_customer(executive, {"name": "Hayleys"}, confirmed=True)
-    assert quote(executive, other, code).sscl_in_price is False
+    assert quote(executive, other, code, "1069.68").sscl_in_price is False
 
 
 def test_the_printed_quotation_shows_ssc_l_inside_and_vat_alone(executive, customer, code):
@@ -236,7 +237,7 @@ def test_the_printed_quotation_shows_ssc_l_inside_and_vat_alone(executive, custo
 
 def test_a_customer_without_the_setting_still_sees_ssc_l(executive, code):
     other = customers.create_customer(executive, {"name": "Hayleys"}, confirmed=True)
-    text = printing.render(quote(executive, other, code), compress=False)
+    text = printing.render(quote(executive, other, code, "1069.68"), compress=False)
     for expected in (b"SSCL", b"909.23", b"1,069.68", b"43,696.43", b"51,561.79"):
         assert expected in text, expected
 
@@ -338,7 +339,7 @@ def test_a_repeat_order_typed_in_takes_the_customer_s_setting(executive, custome
             OrderLine(
                 quantity="40",
                 description="Drive shaft, EN8",
-                unit_price="1069.68",
+                unit_price="1092.41",
                 tax_code=code,
                 schedule=[Delivery(TODAY, "40")],
             )

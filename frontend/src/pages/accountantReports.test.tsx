@@ -142,3 +142,18 @@ test("a report pack is made with its reports, period, note and people", async ()
     recipients: [5],
   });
 });
+
+test("fixed asset balances end with class and overall totals", async () => {
+  const money = { cost_start: "0.00", additions: "1200000.00", disposals: "0.00", cost_end: "1200000.00", dep_start: "0.00", charge: "12000.00", dep_disposed: "0.00", dep_end: "12000.00", book_end: "1188000.00" };
+  mockApi({
+    ...divisions,
+    [`GET /api/v1/fixed-assets/balances/?${range}`]: {
+      body: { rows: [{ code: "FA0001", name: "CNC lathe", class: "Plant", division: "WS", ...money }], classes: [{ class: "Plant", ...money }], totals: money },
+    },
+  });
+  renderAt(`/reports/accountant?tab=fa&${range}`, <AccountantReportsPage />, "/reports/accountant");
+  const table = await screen.findByRole("table", { name: "Fixed asset balances" });
+  expect(within(table).getByText("CNC lathe")).toBeInTheDocument();
+  expect(within(table).getByText("Total Plant")).toBeInTheDocument();
+  expect(within(table).getAllByText("1,188,000.00")).toHaveLength(3);
+});

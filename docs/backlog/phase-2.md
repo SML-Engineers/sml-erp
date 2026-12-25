@@ -654,6 +654,17 @@ Status: `[ ]` to do · `[x]` done
   attendance and the work rule as the payroll uses them; HR and payroll: View, through the
   overtime visibility); the employee list for HR without NIC, date of birth, address or
   bank details, which leave only through the personal data export.
+- [x] **P2-26h Reports from SAP's standard list** (spec 7A; owner, 25 Dec 2026)
+  Compared SAP's 30 standard reports with the ERP; about two thirds were already there. Added:
+  stock on hand at the end of a past day (MB5B); stock against what released production
+  orders still need, with what is coming and the orders behind it (MD04); capacity load of
+  each moulding machine per day from the plan against the crewed shifts (CM01); fixed asset
+  balances for a period per asset and class (AR01); pay items totalled by month (wage type
+  reporter; totals only); leave balances for every active employee (absence quota); purchase
+  request lines and production orders in the report builder, with ready-made reports for
+  purchase orders by item and by supplier, requests not yet ordered and orders still to make
+  (ME2M, ME2L, ME5A, COOIS). New "Planning reports" page; the rest join the stock, accountant
+  and payroll report pages. All in Excel and PDF.
 
 - [x] **P2-27 Pay Now and invoice tracking** (spec 7A)
   The emailed invoice links to a customer page with the PDF, a Pay Now button through a Sri

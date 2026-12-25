@@ -1134,3 +1134,49 @@ test("Use this price can round the price off, only when asked", async () => {
     ),
   );
 });
+
+// --- Sets of parts (owner, 25 Dec 2026: "1 set = 3 pcs, quantity 1") -----------------------
+
+test("a set is added with its parts, which carry a quantity per set and no price", async () => {
+  const calls = mockApi(formApi({ "GET /api/v1/quotations/12/": { body: saved }, "PUT /api/v1/quotations/12/": { body: saved } }));
+  renderAt("/quotations/12", <QuotationPage />, "/quotations/:id");
+  const form = await screen.findByRole("form", { name: "Quotation details" });
+  fireEvent.click(within(form).getByRole("button", { name: "Add a set of parts" }));
+  fireEvent.change(within(form).getByLabelText("Description, line 2"), { target: { value: "Spacer ring set" } });
+  fireEvent.change(within(form).getByLabelText("Unit price, line 2"), { target: { value: "9000" } });
+  fireEvent.change(within(form).getByLabelText("Description, line 3"), { target: { value: "Ring ID 100" } });
+  fireEvent.change(within(form).getByLabelText("Description, line 4"), { target: { value: "Ring ID 104" } });
+  fireEvent.change(within(form).getByLabelText("Quantity per set, line 4"), { target: { value: "2" } });
+  expect(within(form).queryByLabelText("Tooling, line 2")).not.toBeInTheDocument();
+  expect(within(form).queryByLabelText("Unit price, line 3")).not.toBeInTheDocument();
+  fireEvent.click(within(form).getByRole("button", { name: "Add a part to this set" }));
+  expect(within(form).getByLabelText("Description, line 5")).toBeInTheDocument();
+  fireEvent.click(within(form).getAllByRole("button", { name: "Remove this part" })[2]);
+  fireEvent.click(within(form).getByRole("button", { name: "Save draft" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/quotations/12/", expect.objectContaining({ method: "PUT" })));
+  const [, init] = calls.mock.calls.find(([url, i]) => url === "/api/v1/quotations/12/" && i?.method === "PUT")!;
+  const lines = JSON.parse(String(init!.body)).lines;
+  expect(lines).toHaveLength(4);
+  expect(lines[1]).toMatchObject({ is_set: true, unit: "set", quantity: "1", unit_price: "9000" });
+  expect(lines[2]).toMatchObject({ description: "Ring ID 100", qty_per_set: "1" });
+  expect(lines[3]).toMatchObject({ description: "Ring ID 104", qty_per_set: "2" });
+});
+
+test("the costing page adds up a set from its parts", async () => {
+  const part: CostingLine = { ...costedLine, line_no: 2, set_line_no: 1, qty_per_set: "2.000", quantity: "4.000" };
+  const set: CostingLine = {
+    ...costingPage.lines[0],
+    description: "Spacer ring set",
+    unit: "set",
+    quantity: "2.000",
+    is_set: true,
+    results: costedLine.results!.map((r) => ({ ...r, uncosted_parts: [3] })),
+  };
+  mockApi({ "GET /api/v1/quotations/12/costing/": { body: { ...costingPage, lines: [set, part] } } });
+  renderAt("/quotations/12/costing", <QuotationCostingPage />, "/quotations/:id/costing");
+  expect(await screen.findByText(/costed from its parts \(lines 2\)/)).toBeInTheDocument();
+  expect(screen.getByText(/lines 3 have no costing yet/)).toBeInTheDocument();
+  expect(screen.getByText(/Part of the set on line 1: 2 pcs per set, 4 pcs for the order/)).toBeInTheDocument();
+  // No price until every part is costed, and a part has no price of its own.
+  expect(screen.queryByRole("button", { name: /Use this price/ })).not.toBeInTheDocument();
+});

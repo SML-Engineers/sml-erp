@@ -302,3 +302,16 @@ class CreditHoldAllowView(_Receivables):
         except SalesError as error:
             return _error(error)
         return Response(_hold(CreditHold.objects.get(pk=credit_hold.pk), request.user))
+
+
+class CustomerGlanceView(_Receivables):
+    """One customer at a glance: what it owes, open orders, deliveries, last prices. Each
+    part follows the person's own rights (customer_glance.py)."""
+
+    def get(self, request, pk):
+        from . import customer_glance
+
+        try:
+            return Response(customer_glance.glance(request.user, pk))
+        except customer_glance.GlanceError as error:
+            return Response({"detail": str(error)}, status=status.HTTP_404_NOT_FOUND)

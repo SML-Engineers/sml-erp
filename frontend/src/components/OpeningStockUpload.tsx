@@ -6,6 +6,7 @@ import { ApiError } from "../api/client";
 import { openingTemplateUrl, type OSCheck, type OSDetail } from "../api/openingStock";
 import { formatDecimal } from "../lib/decimal";
 import { factoryToday } from "../lib/time";
+import FileInput from "./FileInput";
 
 function today() {
   return factoryToday();
@@ -55,8 +56,7 @@ export default function OpeningStockUpload({
       </label>
       <label>
         {t("os.file")}
-        <input
-          type="file"
+        <FileInput
           accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           onChange={(e) => {
             setFile(e.target.files?.[0] ?? null);

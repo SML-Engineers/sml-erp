@@ -21,6 +21,8 @@ import {
 import { formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import FileInput from "../components/FileInput";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -51,6 +53,7 @@ export default function InspectionPage() {
     <main className="page">
       <p>
         <Link to="/inspections">{t("qc.backToList")}</Link>
+        <RelationshipMapLink kind="inspection" id={Number(id)} />
       </p>
       <h1>{data ? t("qc.oneTitle", { item: data.item.code, grn: data.grn.number }) : t("qc.title")}</h1>
       {data && (
@@ -370,8 +373,7 @@ function Files({ data }: { data: InspectionDetail }) {
       {data.can_attach && (
         <label>
           {t("qc.addFile")}
-          <input
-            type="file"
+          <FileInput
             accept="image/jpeg,image/png,application/pdf"
             onChange={(e) => {
               const file = e.target.files?.[0];

@@ -10,10 +10,17 @@ from . import (
     numbering_views,
     organisation_views,
     print_template_views,
+    relationship_views,
+    search_views,
     views,
 )
 
 urlpatterns = [
+    path(
+        "relationship-map/<str:kind>/<int:pk>/",
+        relationship_views.RelationshipMapView.as_view(),
+        name="relationship-map",
+    ),
     path(
         "settings/document-email/",
         document_email_views.AccountView.as_view(),
@@ -232,4 +239,5 @@ urlpatterns = [
         print_template_views.PrintTemplatePreviewView.as_view(),
         name="print-template-preview",
     ),
+    path("search/", search_views.SearchView.as_view(), name="search"),
 ]

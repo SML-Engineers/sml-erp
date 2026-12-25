@@ -1066,6 +1066,15 @@ class JobOrder(models.Model):
         on_delete=models.PROTECT,
         related_name="job_orders",
     )
+    # For a set (owner, 25 Dec 2026): the part of the set this job makes. Each part of a set
+    # has its own job, and its quantity is counted in pieces of that part.
+    set_part = models.ForeignKey(
+        "sales.QuotationLine",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="job_orders",
+    )
     item = models.ForeignKey(
         "inventory.Item", null=True, blank=True, on_delete=models.PROTECT, related_name="job_orders"
     )
@@ -1108,6 +1117,10 @@ class JobOrder(models.Model):
                 condition=models.Q(purpose="sales", sales_line__isnull=False, item__isnull=False)
                 | (~models.Q(purpose="sales") & models.Q(sales_line__isnull=True)),
                 name="production_job_purpose",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(set_part__isnull=True) | models.Q(sales_line__isnull=False),
+                name="production_job_set_part",
             ),
             models.CheckConstraint(
                 condition=~models.Q(purpose="mould_repair") | models.Q(mould__isnull=False),

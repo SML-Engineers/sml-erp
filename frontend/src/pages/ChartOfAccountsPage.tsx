@@ -27,6 +27,8 @@ import type { CurrentUser } from "../api/auth";
 import { ApiError } from "../api/client";
 import DataTable from "../components/DataTable";
 import { useSure } from "../components/ConfirmDialog";
+import FileInput from "../components/FileInput";
+import DetailArrow from "../components/DetailArrow";
 
 type Selection =
   | { kind: "account"; id: number }
@@ -144,6 +146,7 @@ export default function ChartOfAccountsPage({ me }: { me: CurrentUser }) {
                   <button type="button" className="link-button" onClick={() => setSelected({ kind: "account", id: a.id })}>
                     {a.name}
                   </button>
+                  <DetailArrow kind="account" id={a.id} label={a.name} />
                   {a.system_role && <span className="tag">{t("chart.system")}</span>}
                 </span>
               ),
@@ -606,8 +609,7 @@ function ImportPanel() {
       <div className="form-grid">
         <label>
           {t("factory.file")}
-          <input
-            type="file"
+          <FileInput
             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);

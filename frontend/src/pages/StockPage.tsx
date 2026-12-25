@@ -4,8 +4,10 @@ import { Link, useSearchParams } from "react-router";
 
 import { getStock, listMovements, stockKey, type StockRow } from "../api/stock";
 import DataTable from "../components/DataTable";
+import SimpleReport from "../components/SimpleReport";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import JournalLink from "../components/JournalLink";
+import DetailArrow from "../components/DetailArrow";
 
 /** Stock on hand (spec 5A.3): balances worked out from the stock movements, with their value
  * at the PO price, and the movements behind them. */
@@ -14,7 +16,10 @@ export default function StockPage() {
   const [params, setParams] = useSearchParams();
   const lots = params.get("lots") ?? "";
   const item = params.get("item") ?? "";
-  const stock = useQuery({ queryKey: [...stockKey, "on-hand", lots], queryFn: () => getStock({ lots }) });
+  // Stock at the end of a past day (owner, 25 Dec 2026, from SAP's MB5B).
+  const asAt = params.get("as_at") ?? "";
+  const stock = useQuery({ queryKey: [...stockKey, "on-hand", lots, asAt], queryFn: () => getStock({ lots, as_at: asAt }) });
+  const exportQuery = `${lots ? "&lots=1" : ""}${asAt ? `&as_at=${asAt}` : ""}`;
   const moves = useQuery({ queryKey: [...stockKey, "movements", item], queryFn: () => listMovements({ item }), enabled: Boolean(item) });
   const set = (name: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -31,9 +36,13 @@ export default function StockPage() {
         <label>
           <input type="checkbox" checked={lots === "1"} onChange={(e) => set("lots", e.target.checked ? "1" : "")} /> {t("stock.byLot")}
         </label>
+        <label>
+          {t("stock.asAt")}
+          <input type="date" value={asAt} onChange={(e) => set("as_at", e.target.value)} />
+        </label>
         {stock.data?.sees_values && <strong>{t("stock.totalValue", { value: formatDecimal(stock.data.total_value) })}</strong>}
         <span className="export-links">
-          <a href={`/api/v1/stock/?export=xlsx${lots ? "&lots=1" : ""}`}>Excel</a> · <a href={`/api/v1/stock/?export=pdf${lots ? "&lots=1" : ""}`}>PDF</a>
+          <a href={`/api/v1/stock/?export=xlsx${exportQuery}`}>Excel</a> · <a href={`/api/v1/stock/?export=pdf${exportQuery}`}>PDF</a>
         </span>
       </div>
       {stock.data && (
@@ -48,9 +57,12 @@ export default function StockPage() {
               header: t("po.item"),
               value: (r) => `${r.item.code} ${r.item.name}`,
               cell: (r) => (
-                <button type="button" className="link-button" onClick={() => set("item", String(r.item.id))}>
-                  <span className="mono">{r.item.code}</span> {r.item.name}
-                </button>
+                <span className="with-arrow">
+                  <button type="button" className="link-button" onClick={() => set("item", String(r.item.id))}>
+                    <span className="mono">{r.item.code}</span> {r.item.name}
+                  </button>
+                  <DetailArrow kind="item" id={r.item.id} label={r.item.name} />
+                </span>
               ),
             },
             { id: "store", header: t("stock.store"), value: (r) => `${r.store.code} · ${t(`stock.kinds.${r.store.kind}`)}` },
@@ -138,6 +150,30 @@ export default function StockPage() {
           </div>
         </section>
       )}
+      <h2>{t("istatus.title")}</h2>
+      <p className="muted">{t("istatus.help")}</p>
+      <div className="toolbar">
+        <label>
+          <input type="checkbox" checked={params.get("by") === "supplier"} onChange={(e) => set("by", e.target.checked ? "supplier" : "")} /> {t("istatus.bySupplier")}
+        </label>
+      </div>
+      <SimpleReport
+        path="/stock/status/"
+        params={{ by: params.get("by") ?? "" }}
+        label={t("istatus.title")}
+        columns={[
+          ...(params.get("by") === "supplier" ? [{ key: "supplier", label: t("istatus.supplier") }] : []),
+          { key: "code", label: t("istatus.code") },
+          { key: "name", label: t("istatus.item") },
+          { key: "unit", label: t("istatus.unit") },
+          { key: "on_hand", label: t("istatus.onHand"), kind: "number" as const },
+          { key: "on_order", label: t("istatus.onOrder"), kind: "number" as const },
+          { key: "available", label: t("istatus.available"), kind: "number" as const },
+          ...(params.get("by") === "supplier" ? [] : [{ key: "supplier", label: t("istatus.supplier") }]),
+          { key: "last_price", label: t("istatus.lastPrice") },
+          ...(stock.data?.sees_values ? [{ key: "value", label: t("istatus.value"), kind: "money" as const }] : []),
+        ]}
+      />
     </main>
   );
 }

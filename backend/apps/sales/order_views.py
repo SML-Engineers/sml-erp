@@ -125,6 +125,7 @@ def _detail(o: SalesOrder, user) -> dict:
     body = _summary(o, approvals.people_for(orders.DOC, [o.pk]))
     state = approvals.state_of(orders.DOC, o.pk)
     done = deliveries.delivered(o)
+    set_progress = deliveries.set_progress(o)
     body |= {
         "quotation": None
         if o.quotation_id is None
@@ -180,6 +181,20 @@ def _detail(o: SalesOrder, user) -> dict:
                 # Retest round 3 (owner): the orders and jobs making the line, and how many
                 # good pieces they have made.
                 "production": production_links.for_sales_line(line),
+                # A set (owner, 25 Dec 2026): each part, and how many are still to come.
+                "set_parts": [
+                    {
+                        "id": x["part"].pk,
+                        "description": x["part"].description,
+                        "drawing_no": x["part"].drawing_no,
+                        "qty_per_set": str(x["part"].qty_per_set),
+                        "unit": x["part"].unit,
+                        "ordered": f"{x['ordered']:.3f}",
+                        "delivered": f"{x['delivered']:.3f}",
+                        "to_deliver": f"{x['left']:.3f}",
+                    }
+                    for x in set_progress.get(line.pk, [])
+                ],
                 "schedule": [
                     {"due_date": d.due_date, "quantity": str(d.quantity)}
                     for d in line.schedule.all()
@@ -196,7 +211,7 @@ def _detail(o: SalesOrder, user) -> dict:
                 "description": q.description,
                 "quantity": str(q.quantity),
             }
-            for q in o.quotation.lines.all()
+            for q in o.quotation.lines.filter(set_line__isnull=True)
         ],
         "deliveries": [
             {

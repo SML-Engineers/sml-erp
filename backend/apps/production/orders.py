@@ -24,7 +24,7 @@ from datetime import date
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.db import transaction
-from django.db.models import F, Q, QuerySet, Sum
+from django.db.models import Q, QuerySet, Sum
 from django.utils import timezone
 
 from apps.core.access import division_scope, effective_access
@@ -32,8 +32,9 @@ from apps.core.audit import audit_context
 from apps.core.models import Division, User
 from apps.core.notifications import notify
 from apps.core.numbering import NumberSeriesError, allocate
+from apps.inventory import availability
 from apps.inventory import items as item_master
-from apps.inventory.models import Item, StockMovement, Store
+from apps.inventory.models import Item
 from apps.purchasing import requests as purchase_requests
 from apps.purchasing.models import (
     PurchaseOrder,
@@ -190,21 +191,30 @@ def _sales_line(user: User, value, division: Division) -> SalesOrderLine:
         raise OrderError(f"Sales order {line.order.number} is for division {line.order.division}.")
     if line.is_tooling:
         raise OrderError("A tooling line is not moulded.")
+    if set_parts(line):
+        raise OrderError(
+            f"Sales order {line.order.number} line {line.line_no} is a set: make each of its "
+            "parts on a job order."
+        )
     return line
 
 
 def planned_for(
-    line: SalesOrderLine, *, but: ProductionOrder | None = None, but_job=None
+    line: SalesOrderLine, *, but: ProductionOrder | None = None, but_job=None, part=None
 ) -> Decimal:
     """What the line's production orders and job orders (P3-11), not cancelled, already
     make. An order or job that was completed counts what it really made (retest round 3: a
-    job completed with 9 of 30 finished leaves 21 to make on a new job)."""
+    job completed with 9 of 30 finished leaves 21 to make on a new job). For a set, `part`
+    is the part of the set, counted in its own pieces."""
     from . import job_cards
 
     found = ProductionOrder.objects.filter(sales_line=line).exclude(status=St.CANCELLED)
     if but is not None:
         found = found.exclude(pk=but.pk)
     jobs = JobOrder.objects.filter(sales_line=line).exclude(status=JobOrder.Status.CANCELLED)
+    if part is not None:
+        found = found.none()
+        jobs = jobs.filter(set_part=part)
     if but_job is not None:
         jobs = jobs.exclude(pk=but_job.pk)
     ended = (St.COMPLETED, St.CLOSED)
@@ -493,8 +503,8 @@ def _lines(order: ProductionOrder) -> list[dict]:
 
 # Retest round 4: only what has been sent for approval counts as coming; a draft request or
 # purchase order nobody has sent must not hide a shortage.
-COMING = tuple(s for s in purchase_requests.COMING if s != PurchaseOrder.Status.DRAFT)
-REQUESTED = tuple(s for s in purchase_requests.REQUESTED if s != PurchaseRequest.Status.DRAFT)
+COMING = availability.PO_COMING
+REQUESTED = availability.REQUEST_SENT
 
 
 def requirements(order: ProductionOrder) -> list[dict]:
@@ -503,34 +513,10 @@ def requirements(order: ProductionOrder) -> list[dict]:
     lines = [x for x in _lines(order) if x["component"] is not None]
     items = {x["component"].pk for x in lines}
     division = order.division_id
-    stock = dict(
-        StockMovement.objects.filter(
-            item_id__in=items, store__kind=Store.Kind.MAIN, store__division_id=division
-        )
-        .values("item_id")
-        .annotate(total=Sum("quantity"))
-        .values_list("item_id", "total")
-    )
-    ordered = dict(
-        PurchaseOrderLine.objects.filter(
-            item_id__in=items,
-            order__division_id=division,
-            order__status__in=COMING,
-        )
-        .values("item_id")
-        .annotate(total=Sum(F("quantity") - F("received_quantity")))
-        .values_list("item_id", "total")
-    )
-    requested = dict(
-        PurchaseRequestLine.objects.filter(
-            item_id__in=items,
-            request__division_id=division,
-            request__status__in=REQUESTED,
-        )
-        .values("item_id")
-        .annotate(total=Sum("quantity"))
-        .values_list("item_id", "total")
-    )
+    # The shared stock figures (owner, 25 Dec 2026: one calculation for every stock page).
+    stock = {i: q for (i, _), q in availability.in_stock(items, {division}).items()}
+    ordered = {i: q for (i, _), q in availability.on_order(items, {division}).items()}
+    requested = {i: q for (i, _), q in availability.requested(items, {division}).items()}
     # Drafts nobody has sent yet are shown apart, as a reminder, but never cover a shortage.
     drafts = dict(
         PurchaseRequestLine.objects.filter(
@@ -671,6 +657,20 @@ def _n(value: Decimal | None) -> str:
     if value is None:
         return ""
     return f"{value.normalize():f}" if value else "0"
+
+
+def _set_part(part) -> dict | None:
+    if part is None:
+        return None
+    return {
+        "id": part.pk,
+        "line_no": part.line_no,
+        "description": part.description,
+        "drawing_no": part.drawing_no,
+        "drawing_rev": part.drawing_rev,
+        "qty_per_set": _n(part.qty_per_set),
+        "unit": part.unit,
+    }
 
 
 def _sales(line: SalesOrderLine | None) -> dict | None:
@@ -836,22 +836,37 @@ def where_used(user: User, item: Item) -> dict:
     }
 
 
-def part_for_line(line: SalesOrderLine) -> Item | None:
+def set_parts(line: SalesOrderLine) -> list:
+    """The parts of the set a sales order line is for (owner, 25 Dec 2026); [] for a line
+    that is not a set."""
+    source = line.quotation_line
+    if source is None or not source.is_set:
+        return []
+    return list(source.set_parts.order_by("line_no"))
+
+
+def part_for_line(line: SalesOrderLine, part=None) -> Item | None:
     """The finished part a sales line is for, when it can be told (retest round 3: the job
     form left the part code blank and said "There is no item (blank)"): the part of an earlier
     order or job for the line, else the one finished part whose name is the line's description
-    or whose code is a word of it."""
-    for model in (ProductionOrder, JobOrder):
-        earlier = (
-            model.objects.filter(sales_line=line, item__isnull=False)
-            .select_related("item")
-            .order_by("-pk")
-            .first()
-        )
+    or whose code is a word of it. For a part of a set, the same for that part."""
+    models_ = (JobOrder,) if part is not None else (ProductionOrder, JobOrder)
+    for model in models_:
+        earlier = model.objects.filter(sales_line=line, item__isnull=False)
+        if part is not None:
+            earlier = earlier.filter(set_part=part)
+        earlier = earlier.select_related("item").order_by("-pk").first()
         if earlier is not None:
             return earlier.item
     finished = Item.objects.filter(category=Item.Category.FINISHED, is_active=True)
-    text = " ".join(line.description.split())
+    if part is not None:
+        if part.drawing_no:
+            coded = list(finished.filter(code__iexact=part.drawing_no)[:2])
+            if len(coded) == 1:
+                return coded[0]
+        text = " ".join(part.description.split())
+    else:
+        text = " ".join(line.description.split())
     named = list(finished.filter(name__iexact=text)[:2])
     if len(named) == 1:
         return named[0]
@@ -868,7 +883,7 @@ def sales_lines(user: User, q: str = "") -> list[dict]:
             order__division__in=division_scope(user),
             is_tooling=False,
         )
-        .select_related("order", "order__customer", "order__division")
+        .select_related("order", "order__customer", "order__division", "quotation_line")
         .prefetch_related("schedule")
         .order_by("order__number", "line_no")
     )
@@ -880,6 +895,29 @@ def sales_lines(user: User, q: str = "") -> list[dict]:
         )
     out = []
     for line in found[:100]:
+        parts = set_parts(line)
+        if parts:
+            # A set (owner, 25 Dec 2026): each part is planned on its own job.
+            for part in parts:
+                need = line.quantity * part.qty_per_set
+                planned = planned_for(line, part=part)
+                if planned >= need:
+                    continue
+                out.append(
+                    _sales(line)
+                    | {
+                        "division": line.order.division.code,
+                        "set_part": _set_part(part),
+                        "part": getattr(part_for_line(line, part), "code", ""),
+                        "planned": _n(planned),
+                        "left": _n(max(need - planned, ZERO)),
+                        "schedule": [
+                            {"due_date": s.due_date, "quantity": _n(s.quantity * part.qty_per_set)}
+                            for s in line.schedule.all()
+                        ],
+                    }
+                )
+            continue
         planned = planned_for(line)
         if planned >= line.quantity:
             continue  # Retest round 6: nothing left to plan
@@ -887,6 +925,7 @@ def sales_lines(user: User, q: str = "") -> list[dict]:
             _sales(line)
             | {
                 "division": line.order.division.code,
+                "set_part": None,
                 "part": getattr(part_for_line(line), "code", ""),
                 "planned": _n(planned),
                 "left": _n(max(line.quantity - planned, ZERO)),

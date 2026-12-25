@@ -25,6 +25,7 @@ import JournalLines, { JournalTotals, linesFrom, toInputs, useJournalAccounts, t
 import { formatDecimal } from "../lib/decimal";
 import { factoryToday, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import FileInput from "../components/FileInput";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -234,8 +235,7 @@ function Files({ journal }: { journal: MJDetail }) {
       {journal.can_edit && (
         <label>
           {t("mj.addFile")}
-          <input
-            type="file"
+          <FileInput
             accept="image/jpeg,image/png,application/pdf"
             onChange={(e) => {
               const file = e.target.files?.[0];

@@ -18,7 +18,7 @@ export interface JournalLine {
   line_no: number;
   account: { id: number; number: string; name: string };
   division: string | null;
-  supplier: { code: string; name: string } | null;
+  supplier: { id: number; code: string; name: string } | null;
   description: string;
   debit: string;
   credit: string;
@@ -55,6 +55,8 @@ export interface JournalFilter {
   from?: string;
   to?: string;
   q?: string;
+  /** One ledger account's entries, from its detail arrow (owner, 25 Dec 2026). */
+  account?: string;
 }
 
 export const journalKey = ["journal"];

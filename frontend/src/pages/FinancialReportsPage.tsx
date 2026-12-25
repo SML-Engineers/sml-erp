@@ -6,6 +6,7 @@ import { chartKey, listLedgerAccounts } from "../api/accounts";
 import { listDivisions } from "../api/admin";
 import { ApiError } from "../api/client";
 import { balanceSheet, cashFlow, generalLedger, profitAndLoss, reportsKey, trialBalance } from "../api/financialReports";
+import BarChart from "../components/BarChart";
 import ExportLinks from "../components/ExportLinks";
 import SearchSelect from "../components/SearchSelect";
 import { formatDecimal } from "../lib/decimal";
@@ -205,6 +206,7 @@ function BalanceSheetTab({ params, ledgerOf }: { params: Record<string, string>;
     <section className="panel" aria-label={t("fr.tabs.bs")}>
       <ExportLinks path="/reports/balance-sheet/" params={params} label={t("fr.tabs.bs")} />
       <ErrorLine error={report.error} />
+      {data && <BarChart label={t("fr.bsChart", { date: data.as_at })} bars={data.sections.map((x) => ({ label: t(`fr.sections.${x.key}`), value: x.total }))} />}
       {data && (
         <div className="table-wrap">
           <table aria-label={t("fr.tabs.bs")}>
@@ -252,6 +254,15 @@ function ProfitAndLossTab({ params, ledgerOf }: { params: Record<string, string>
     <section className="panel" aria-label={t("fr.tabs.pl")}>
       <ExportLinks path="/reports/profit-and-loss/" params={params} label={t("fr.tabs.pl")} />
       <ErrorLine error={report.error} />
+      {data?.has_budget && (
+        <BarChart
+          label={t("fr.budgetChart")}
+          bars={[
+            { label: t("fr.actual"), value: data.profit },
+            { label: t("budget.budget"), value: data.budget_profit ?? "0.00" },
+          ]}
+        />
+      )}
       {data && (
         <div className="table-wrap">
           <table aria-label={t("fr.tabs.pl")}>

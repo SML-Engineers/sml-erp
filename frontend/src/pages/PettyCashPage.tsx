@@ -17,6 +17,7 @@ import {
 } from "../api/pettyCash";
 import { formatDecimal } from "../lib/decimal";
 import { useSure } from "../components/ConfirmDialog";
+import FileInput from "../components/FileInput";
 
 function today(): string {
   const now = new Date();
@@ -199,7 +200,7 @@ function RecordForm({ box }: { box: PettyFloat }) {
       </label>
       <label>
         {t("petty.slipFile")}
-        <input type="file" accept="image/*,application/pdf" capture="environment" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <FileInput accept="image/*,application/pdf" capture="environment" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
       </label>
       <div className="wide row-actions">
         <button type="submit" disabled={save.isPending || !file}>

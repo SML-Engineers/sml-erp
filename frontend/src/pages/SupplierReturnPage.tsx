@@ -18,6 +18,8 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import { WithJournal } from "../components/JournalLink";
+import RelationshipMapLink from "../components/RelationshipMapLink";
+import { WithArrow } from "../components/DetailArrow";
 
 /** One supplier return (P16-12): its lots, the Director's approval for accepted goods, and
  * the debit notes. */
@@ -48,12 +50,13 @@ export default function SupplierReturnPage() {
     <main className="page">
       <p>
         <Link to="/supplier-returns">{t("rtn.backToList")}</Link>
+        <RelationshipMapLink kind="supplier_return" id={Number(id)} />
       </p>
       <h1>{`${t("rtn.one")} ${data?.number ?? ""}`}</h1>
       {data && (
         <>
           <p className="muted">
-            {supplierReturnStatus(t, data)} · {t(`rtn.kinds.${data.kind}`)} · {data.return_date} · {data.supplier.name} ·{" "}
+            {supplierReturnStatus(t, data)} · {t(`rtn.kinds.${data.kind}`)} · {data.return_date} · <WithArrow kind="supplier" id={data.supplier.id}>{data.supplier.name}</WithArrow> ·{" "}
             <Link to={`/goods-receipts/${data.grn.id}`}>{data.grn.number}</Link>
             {data.vehicle_no && ` · ${data.vehicle_no}`}
             {data.kind === "accepted" && !data.debit_note_vat && ` · ${t("rtn.noDebitNoteVat")}`}
@@ -91,7 +94,7 @@ export default function SupplierReturnPage() {
                   <tr key={l.line_no}>
                     <td className="mono">{l.lot_no}</td>
                     <td>
-                      <span className="mono">{l.item.code}</span> {l.item.name}
+                      <span className="mono"><WithArrow kind="item" code={l.item.code} label={l.item.name}>{l.item.code}</WithArrow></span> {l.item.name}
                     </td>
                     <td className="num">
                       {formatQuantity(l.quantity)} {l.item.unit}

@@ -121,7 +121,11 @@ class JournalDetailView(_Journal):
                 "division": line.division.code if line.division else None,
                 "supplier": None
                 if line.supplier is None
-                else {"code": line.supplier.code, "name": line.supplier.name},
+                else {
+                    "id": line.supplier_id,
+                    "code": line.supplier.code,
+                    "name": line.supplier.name,
+                },
                 "description": line.description,
                 "debit": f"{line.debit:.2f}",
                 "credit": f"{line.credit:.2f}",

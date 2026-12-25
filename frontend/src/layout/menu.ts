@@ -10,12 +10,17 @@ export interface MenuItem {
   level?: Level;
   /** A second area that also opens the page (e.g. delivery notes: Sales or the stores). */
   alsoArea?: string;
+  /** More areas that also open the page (e.g. stock free to promise: Sales, the stores,
+   * purchasing and production planning). */
+  moreAreas?: string[];
   /** Any one of these levels opens the page (e.g. employees: HR's Enter or the Director's Approve). */
   anyLevel?: Level[];
   /** Hidden from an Admin who holds no money role (owner's retest, Round 5). */
   money?: boolean;
   /** Only for people linked to an employee record (owner, 12 Nov 2026: "My pay and leave"). */
   employeesOnly?: boolean;
+  /** A sub-heading within the section (the Reports menu's areas). */
+  group?: string;
 }
 
 function allowed(access: Access | undefined, item: MenuItem): boolean {
@@ -23,7 +28,11 @@ function allowed(access: Access | undefined, item: MenuItem): boolean {
   if (item.money && access?.kept_from_money) return false;
   if (item.anyLevel) return item.anyLevel.some((level) => can(access, item.area!, level));
   const level = item.level ?? "view";
-  return can(access, item.area, level) || (item.alsoArea !== undefined && can(access, item.alsoArea, level));
+  return (
+    can(access, item.area, level) ||
+    (item.alsoArea !== undefined && can(access, item.alsoArea, level)) ||
+    (item.moreAreas ?? []).some((area) => can(access, area, level))
+  );
 }
 
 export interface MenuSection {
@@ -48,8 +57,34 @@ export const MENU: MenuSection[] = [
       { label: "my.title", path: "/my", area: null, employeesOnly: true },
       // A custodian can be anyone; the page shows only the floats the user may see (P2-17).
       { label: "petty.title", path: "/petty-cash", area: null },
+    ],
+  },
+  {
+    // Owner, 25 Dec 2026: every report in one menu, grouped by area as in SAP's Reports menu.
+    // The paths stay as they were, so old links and bookmarks still open the same pages; each
+    // item keeps its own access rule, so a user sees only the reports their role allows.
+    label: "menu.reports",
+    items: [
       // Each data source checks its own area and divisions (P2-26).
       { label: "rb.title", path: "/report-builder", area: "dashboard" },
+      { label: "packs.title", path: "/report-packs", area: "financial_reports" },
+      { group: "menu.rg.financials", label: "fr.title", path: "/reports/financial", area: "financial_reports" },
+      { group: "menu.rg.financials", label: "acr.title", path: "/reports/accountant", area: "financial_reports" },
+      { group: "menu.rg.financials", label: "tax.title", path: "/tax-reports", area: "accounting", alsoArea: "financial_reports" },
+      { group: "menu.rg.financials", label: "wip.title", path: "/wip-report", area: "accounting" },
+      { group: "menu.rg.financials", label: "voucherReports.title", path: "/vouchers/reports", area: "vouchers" },
+      { group: "menu.rg.salesPurchasing", label: "salesReports.title", path: "/sales/reports", area: "sales" },
+      { group: "menu.rg.salesPurchasing", label: "rr.title", path: "/receivable-reports", area: "sales", alsoArea: "accounting" },
+      { group: "menu.rg.salesPurchasing", label: "pr.title", path: "/purchasing/reports", area: "purchasing" },
+      { group: "menu.rg.salesPurchasing", label: "apr.title", path: "/payable-reports", area: "vouchers", alsoArea: "accounting", money: true },
+      // Stock on hand (at any past day) and inventory status; the page also stays under Stores.
+      { group: "menu.rg.inventory", label: "stock.title", path: "/stock", area: "stores" },
+      { group: "menu.rg.production", label: "pdr.title", path: "/planning-reports", area: "production_planning" },
+      { group: "menu.rg.production", label: "prodReports.title", path: "/production-reports", area: "production_approvals" },
+      { group: "menu.rg.production", label: "oee.title", path: "/oee", area: "production_approvals" },
+      { group: "menu.rg.production", label: "mh.title", path: "/machine-hours", area: "machine_time" },
+      { group: "menu.rg.production", label: "profit.pageTitle", path: "/order-profits", area: "job_profitability", alsoArea: "accounting" },
+      { group: "menu.rg.hr", label: "prr.title", path: "/payroll-reports", area: "hr_payroll", anyLevel: ["enter", "approve"] },
     ],
   },
   {
@@ -62,7 +97,6 @@ export const MENU: MenuSection[] = [
       { label: "payments.title", path: "/payments", area: "payments" },
       { label: "advances.title", path: "/advances", area: "payments" },
       { label: "receipts.title", path: "/receipts", area: "payments" },
-      { label: "voucherReports.title", path: "/vouchers/reports", area: "vouchers" },
       { label: "ap.title", path: "/payables", area: "vouchers", alsoArea: "accounting", money: true },
     ],
   },
@@ -77,8 +111,9 @@ export const MENU: MenuSection[] = [
       { label: "cn.title", path: "/credit-notes", area: "sales", alsoArea: "accounting" },
       { label: "ar.title", path: "/receivables", area: "sales", alsoArea: "accounting" },
       { label: "holds.title", path: "/credit-holds", area: "sales", alsoArea: "accounting" },
-      { label: "salesReports.title", path: "/sales/reports", area: "sales" },
       { label: "customers.title", path: "/customers", area: "sales" },
+      // Owner, 25 Dec 2026 (SAP review): what is free to promise a customer, and from when.
+      { label: "atp.title", path: "/stock-to-promise", area: "sales", alsoArea: "stores", moreAreas: ["purchasing", "production_planning"] },
       { label: "costing.title", path: "/costing-rates", area: "sales" },
     ],
   },
@@ -96,7 +131,6 @@ export const MENU: MenuSection[] = [
       { label: "os.title", path: "/opening-stock", area: "stores" },
       { label: "rtn.title", path: "/supplier-returns", area: "stores" },
       { label: "items.title", path: "/items", area: "stores" },
-      { label: "pr.title", path: "/purchasing/reports", area: "purchasing" },
     ],
   },
   {
@@ -117,12 +151,9 @@ export const MENU: MenuSection[] = [
       { label: "reval.title", path: "/revaluation", area: "accounting" },
       { label: "budget.title", path: "/budgets", area: "accounting" },
       { label: "close.title", path: "/month-end", area: "accounting" },
-      { label: "wip.title", path: "/wip-report", area: "accounting" },
       { label: "planner.title", path: "/cash-planner", area: "financial_reports" },
       { label: "mig.title", path: "/migration", area: "accounting" },
       { label: "par.title", path: "/parallel-run", area: "financial_reports" },
-      { label: "tax.title", path: "/tax-reports", area: "accounting", alsoArea: "financial_reports" },
-      { label: "fr.title", path: "/reports/financial", area: "financial_reports" },
       { label: "periods.title", path: "/accounting-periods", area: "accounting" },
     ],
   },
@@ -134,15 +165,11 @@ export const MENU: MenuSection[] = [
       { label: "plan.title", path: "/production-plan", area: "production_planning", alsoArea: "shop_floor" },
       { label: "shiftReport.title", path: "/shift-report", area: "shop_floor", alsoArea: "production_approvals" },
       { label: "mt.title", path: "/machine-time", area: "machine_time" },
-      { label: "mh.title", path: "/machine-hours", area: "machine_time" },
       { label: "mould.title", path: "/moulds", area: "production_planning" },
       { label: "mouldMaint.title", path: "/mould-maintenance", area: "production_planning" },
       { label: "routing.title", path: "/routings", area: "production_planning" },
       { label: "bom.title", path: "/boms", area: "production_planning" },
       { label: "costRate.title", path: "/cost-rates", area: "production_planning" },
-      { label: "profit.pageTitle", path: "/order-profits", area: "job_profitability", alsoArea: "accounting" },
-      { label: "oee.title", path: "/oee", area: "production_approvals" },
-      { label: "prodReports.title", path: "/production-reports", area: "production_approvals" },
     ],
   },
   {

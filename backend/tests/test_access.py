@@ -195,6 +195,10 @@ def test_every_endpoint_declares_its_access():
         "NotificationListView",  # own notifications only
         "NotificationReadView",  # own notifications only
         "PreferenceView",  # own notification choices only
+        # The detail arrows (owner, 25 Dec 2026): each panel checks its own rule (Sales or
+        # Accounting for a customer, Payables for what we owe, Stores or Purchasing for an
+        # item, Accounting for an account) before looking anything up; test_detail_arrows.
+        "DetailView",
         # Petty cash (P2-17): a custodian may hold any role; each view shows only the floats
         # the user holds or, for accounts staff, may see, and the service checks every change.
         "PettyFloatListView",
@@ -225,6 +229,13 @@ def test_every_endpoint_declares_its_access():
         "WaitingItemsView",
         # Round 8: the tax code each division's new quotation lines start with; codes only.
         "DefaultTaxCodesView",
+        # The relationship map (owner, 25 Dec 2026): any signed-in user asks; the service
+        # checks each document's own area and rows, and answers 404 for a start document the
+        # user may not open (tests/test_relationship_map.py).
+        "RelationshipMapView",
+        # One search box for everything (owner, 25 Dec 2026): each kind of record checks its
+        # own list page's area and the user's divisions (apps/core/search.py, test_search.py).
+        "SearchView",
     }
 
     def walk(patterns):

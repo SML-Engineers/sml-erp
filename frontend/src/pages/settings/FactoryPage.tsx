@@ -38,6 +38,7 @@ import {
 import { divisionsAdminKey, listDivisionsAdmin } from "../../api/organisation";
 import { formatDecimal } from "../../lib/decimal";
 import { factoryToday } from "../../lib/time";
+import FileInput from "../../components/FileInput";
 
 type Selection =
   | { kind: "section"; id: number }
@@ -746,8 +747,7 @@ function PhotoPanel({ machine, canManage }: { machine: Machine; canManage: boole
       {canManage && (
         <label>
           {t("factory.uploadPhoto")}
-          <input
-            type="file"
+          <FileInput
             accept="image/png,image/jpeg"
             disabled={upload.isPending}
             onChange={(e) => {
@@ -791,8 +791,7 @@ function ImportPanel() {
       <div className="form-grid">
         <label>
           {t("factory.file")}
-          <input
-            type="file"
+          <FileInput
             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);

@@ -27,11 +27,13 @@ from .document_pdf import (
     customer_lines,
     drawing_rev,
     heading,
+    lead_time_words,
     money,
     qty,
     taxes_by_component,
 )
 from .models import ProformaInvoice
+from .services import set_contents
 
 MARKS = {
     ProformaInvoice.Status.DRAFT: "DRAFT – NOT ISSUED",
@@ -134,6 +136,9 @@ def document(proforma: ProformaInvoice) -> Document:
             )
         if line.is_tooling:
             text += "\n(Tooling – charged once)"
+        contents = set_contents(line.quotation_line)  # a set (owner, 25 Dec 2026)
+        if contents:
+            text += "\n" + contents
         how_many = qty(line.quantity) + ("" if line.unit == "pcs" else f" {line.unit}")
         lines.append(Line(text, how_many, unit_price, amount))
     # With SSCL inside the customer's price (owner, 25 Dec 2026) only VAT is printed.
@@ -159,7 +164,7 @@ def document(proforma: ProformaInvoice) -> Document:
         ("Delivery Term", proforma.incoterm),
     ]
     if proforma.delivery_lead_time:
-        terms.append(("Delivery Time", proforma.delivery_lead_time))
+        terms.append(("Delivery Time", lead_time_words(proforma.delivery_lead_time)))
     if proforma.port_of_loading:
         terms.append(("Port of Loading", proforma.port_of_loading))
     if proforma.port_of_destination:

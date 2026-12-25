@@ -6,6 +6,7 @@ import AuthGate from "./components/AuthGate";
 import AppLayout, { useMe } from "./layout/AppLayout";
 import ChangePasswordPage from "./pages/ChangePasswordPage";
 import CostingRatesPage from "./pages/CostingRatesPage";
+import CustomerGlancePage from "./pages/CustomerGlancePage";
 import CustomersPage from "./pages/CustomersPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
@@ -19,10 +20,15 @@ import CancellationsPage from "./pages/CancellationsPage";
 import VoucherReportsPage from "./pages/VoucherReportsPage";
 import AdvancePage from "./pages/AdvancePage";
 import CreditHoldsPage from "./pages/CreditHoldsPage";
+import PayrollReportsPage from "./pages/PayrollReportsPage";
+import PlanningReportsPage from "./pages/PlanningReportsPage";
+import PayableReportsPage from "./pages/PayableReportsPage";
 import PayablesPage from "./pages/PayablesPage";
 import SupplierStatementPage from "./pages/SupplierStatementPage";
 import SupplierStatementsPage from "./pages/SupplierStatementsPage";
 import ReceiptPage from "./pages/ReceiptPage";
+import RelationshipMapPage from "./pages/RelationshipMapPage";
+import ReceivableReportsPage from "./pages/ReceivableReportsPage";
 import ReceivablesPage from "./pages/ReceivablesPage";
 import StatementPage from "./pages/StatementPage";
 import ReceiptsPage from "./pages/ReceiptsPage";
@@ -36,8 +42,10 @@ import CreditNotePage from "./pages/CreditNotePage";
 import CreditNotesPage from "./pages/CreditNotesPage";
 import DeliveryNotePage from "./pages/DeliveryNotePage";
 import DeliveryNotesPage from "./pages/DeliveryNotesPage";
+import AccountantReportsPage from "./pages/AccountantReportsPage";
 import FinancialReportsPage from "./pages/FinancialReportsPage";
 import SnapshotPage from "./pages/SnapshotPage";
+import ReportPacksPage from "./pages/ReportPacksPage";
 import GoodsReceiptPage from "./pages/GoodsReceiptPage";
 import GoodsReceiptsPage from "./pages/GoodsReceiptsPage";
 import InspectionPage from "./pages/InspectionPage";
@@ -100,6 +108,7 @@ import WorkRulesPage from "./pages/WorkRulesPage";
 import HolidaysPage from "./pages/HolidaysPage";
 import PurchaseRequestsPage from "./pages/PurchaseRequestsPage";
 import ReorderPage from "./pages/ReorderPage";
+import StockAvailabilityPage from "./pages/StockAvailabilityPage";
 import StoresPage from "./pages/settings/StoresPage";
 import SalesOrdersPage from "./pages/SalesOrdersPage";
 import PayPage from "./pages/PayPage";
@@ -178,6 +187,7 @@ export default function App() {
         <Route path="bank-accounts" element={<WithMe page={(me) => <BankAccountsPage me={me} />} />} />
         <Route path="payees" element={<WithMe page={(me) => <PayeesPage me={me} />} />} />
         <Route path="customers" element={<WithMe page={(me) => <CustomersPage me={me} />} />} />
+        <Route path="customers/:id/glance" element={<CustomerGlancePage />} />
         <Route path="quotations" element={<WithMe page={(me) => <QuotationsPage me={me} />} />} />
         <Route path="quotations/new" element={<QuotationPage />} />
         <Route path="quotations/:id" element={<QuotationPage />} />
@@ -200,6 +210,7 @@ export default function App() {
         <Route path="purchase-requests" element={<WithMe page={(me) => <PurchaseRequestsPage me={me} />} />} />
         <Route path="purchase-requests/:id" element={<PurchaseRequestPage />} />
         <Route path="reorder" element={<ReorderPage />} />
+        <Route path="stock-to-promise" element={<StockAvailabilityPage />} />
         <Route path="cheques" element={<ChequesPage />} />
         <Route path="bank-statements" element={<BankStatementsPage />} />
         <Route path="reconciliation" element={<ReconciliationPage />} />
@@ -226,6 +237,7 @@ export default function App() {
         <Route path="pay-components" element={<PayComponentsPage />} />
         <Route path="leave" element={<LeavePage />} />
         <Route path="attendance" element={<AttendancePage />} />
+        <Route path="payroll-reports" element={<PayrollReportsPage />} />
         <Route path="overtime" element={<OvertimePage />} />
         <Route path="payroll" element={<PayrollPage />} />
         <Route path="payroll-takeover" element={<PayrollTakeoverPage />} />
@@ -239,6 +251,7 @@ export default function App() {
         <Route path="production-orders" element={<ProductionOrdersPage />} />
         <Route path="job-orders" element={<JobOrdersPage />} />
         <Route path="production-plan" element={<ProductionPlanPage />} />
+        <Route path="planning-reports" element={<PlanningReportsPage />} />
         <Route path="mould-maintenance" element={<MouldMaintenancePage />} />
         <Route path="shift-report" element={<ShiftReportPage />} />
         <Route path="machine-time" element={<MachineTimePage />} />
@@ -269,6 +282,8 @@ export default function App() {
         <Route path="journals/recurring/:id" element={<RecurringJournalPage />} />
         <Route path="reports/financial" element={<FinancialReportsPage />} />
         <Route path="snapshot" element={<SnapshotPage />} />
+        <Route path="reports/accountant" element={<AccountantReportsPage />} />
+        <Route path="report-packs" element={<ReportPacksPage />} />
         <Route path="opening-stock" element={<WithMe page={(me) => <OpeningStocksPage me={me} />} />} />
         <Route path="opening-stock/:id" element={<OpeningStockPage />} />
         <Route path="taxes" element={<WithMe page={(me) => <TaxesPage me={me} />} />} />
@@ -286,10 +301,13 @@ export default function App() {
         <Route path="advances/:id" element={<AdvancePage />} />
         <Route path="receipts" element={<WithMe page={(me) => <ReceiptsPage me={me} />} />} />
         <Route path="receipts/:id" element={<ReceiptPage />} />
+        <Route path="relationship-map/:kind/:id" element={<RelationshipMapPage />} />
         <Route path="receivables" element={<ReceivablesPage />} />
+        <Route path="receivable-reports" element={<ReceivableReportsPage />} />
         <Route path="receivables/:id" element={<StatementPage />} />
         <Route path="credit-holds" element={<CreditHoldsPage />} />
         <Route path="payables" element={<PayablesPage />} />
+        <Route path="payable-reports" element={<PayableReportsPage />} />
         <Route path="supplier-statements" element={<WithMe page={(me) => <SupplierStatementsPage me={me} />} />} />
         <Route path="supplier-statements/:id" element={<SupplierStatementPage />} />
         <Route path="vouchers/:id" element={<WithMe page={(me) => <VoucherPage me={me} />} />} />

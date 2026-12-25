@@ -18,6 +18,7 @@ import { ApiError } from "../api/client";
 import { formatDecimal } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import FileInput from "../components/FileInput";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -249,8 +250,7 @@ export default function BudgetPage() {
               </button>
             </div>
             <div className="inline-form">
-              <input
-                type="file"
+              <FileInput
                 accept=".xlsx"
                 aria-label={t("budget.importFile")}
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/client";
 import { compareWithQuickBooks, type CompareRow } from "../api/migration";
 import { formatDecimal } from "../lib/decimal";
+import FileInput from "../components/FileInput";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -70,7 +71,7 @@ export default function ParallelRunPage() {
         {(["trial_balance", "receivables", "payables"] as const).map((f) => (
           <label key={f} className="stacked">
             {t(`mig.file.${f}`)}
-            <input type="file" accept=".xlsx" onChange={(e) => setFiles({ ...files, [f]: e.target.files?.[0] })} />
+            <FileInput accept=".xlsx" onChange={(e) => setFiles({ ...files, [f]: e.target.files?.[0] })} />
           </label>
         ))}
         <div className="row-actions">

@@ -21,7 +21,16 @@ shared with the proforma (document_pdf.py).
 from decimal import Decimal
 
 from . import workflow
-from .document_pdf import Document, Line, build, customer_lines, money, qty, taxes_by_component
+from .document_pdf import (
+    Document,
+    Line,
+    build,
+    customer_lines,
+    lead_time_words,
+    money,
+    qty,
+    taxes_by_component,
+)
 from .models import Quotation
 
 S = Quotation.Status
@@ -89,7 +98,7 @@ def document(quotation: Quotation) -> Document:
         ("Delivery Term", quotation.incoterm),
     ]
     if quotation.delivery_lead_time:
-        terms.append(("Delivery Time", quotation.delivery_lead_time))
+        terms.append(("Delivery Time", lead_time_words(quotation.delivery_lead_time)))
     return Document(
         title="QUOTATION",
         reference=reference,

@@ -416,3 +416,13 @@ def screen_taxes(lines, on_date: date, subtotal: Decimal, *, inside: bool, disco
         "before_vat": before_vat(subtotal, rows),
         "customer_prices": prices,
     }
+
+
+def lead_time_words(text: str) -> str:
+    """The delivery lead time as the customer reads it. The field is entered in days
+    (25 Dec 2026), so a plain number "14" prints as "14 days"; older wording such as
+    "2 weeks" or "ex stock" prints as it was typed."""
+    text = (text or "").strip()
+    if text.isdigit():
+        return f"{int(text)} day" if int(text) == 1 else f"{int(text)} days"
+    return text

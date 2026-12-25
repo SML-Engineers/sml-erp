@@ -24,7 +24,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.utils.exceptions import InvalidFileException
 
 from . import costing
-from .document_pdf import tax_rows
+from .document_pdf import lead_time_words, tax_rows
 from .models import Quotation, QuotationCosting
 from .services import SalesError
 
@@ -392,7 +392,7 @@ def _offer(workbook, quotation: Quotation) -> None:
     row += 1
     for label, value in (
         ("Payment terms", quotation.payment_terms),
-        ("Delivery", quotation.delivery_lead_time),
+        ("Delivery", lead_time_words(quotation.delivery_lead_time)),
         ("Delivery term", quotation.incoterm),
         ("Notes", quotation.notes),
     ):

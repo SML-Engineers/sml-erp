@@ -231,7 +231,10 @@ class OrdersToInvoiceView(_Invoices):
         for o in rows.order_by("order_date", "number")[:500]:
             notes = (
                 DeliveryNote.objects.filter(
-                    order=o, status__in=invoices.DELIVERED, lines__invoice_line__isnull=True
+                    order=o,
+                    status__in=invoices.DELIVERED,
+                    lines__invoice_line__isnull=True,
+                    lines__invoice_quantity__gt=0,
                 )
                 .distinct()
                 .order_by("delivery_date", "number")

@@ -111,6 +111,10 @@ def _detail(q: Quotation, user) -> dict:
                 "min_order_qty": None if line.min_order_qty is None else str(line.min_order_qty),
                 "unit_price": str(line.unit_price),
                 "is_tooling": line.is_tooling,
+                # Sets (owner, 25 Dec 2026): a set line, or a part of the set before it.
+                "is_set": line.is_set,
+                "set_line_no": None if line.set_line_id is None else line.set_line.line_no,
+                "qty_per_set": None if line.qty_per_set is None else str(line.qty_per_set),
                 "tax_code": line.tax_code.code if line.tax_code else None,
                 "amount": str(line.amount),
                 "discount": str(line.discount),
@@ -280,17 +284,22 @@ class LineSerializer(serializers.Serializer):
     description = serializers.CharField(allow_blank=True)
     drawing_no = serializers.CharField(max_length=50, required=False, allow_blank=True)
     drawing_rev = serializers.CharField(max_length=20, required=False, allow_blank=True)
-    quantity = serializers.CharField(max_length=30)
+    # A part of a set has no quantity or price of its own (they come from its set).
+    quantity = serializers.CharField(max_length=30, required=False, allow_blank=True, default="")
     unit = serializers.CharField(max_length=20, required=False, allow_blank=True)
     min_order_qty = serializers.CharField(
         max_length=30, required=False, allow_blank=True, allow_null=True
     )
-    unit_price = serializers.CharField(max_length=30)
+    unit_price = serializers.CharField(max_length=30, required=False, allow_blank=True, default="")
     tax_code = serializers.CharField(
         max_length=20, required=False, allow_blank=True, allow_null=True
     )
     breaks = BreakSerializer(many=True, required=False)
     is_tooling = serializers.BooleanField(required=False, default=False)
+    is_set = serializers.BooleanField(required=False, default=False)
+    qty_per_set = serializers.CharField(
+        max_length=30, required=False, allow_blank=True, allow_null=True
+    )
 
 
 class QuotationInput(serializers.Serializer):
@@ -358,6 +367,8 @@ def _values(data: dict) -> tuple[dict, list[LineInput]]:
                 breaks=[BreakInput(b["quantity"], b["unit_price"]) for b in line.get("breaks", [])],
                 id=line.get("id"),
                 is_tooling=line.get("is_tooling", False),
+                is_set=line.get("is_set", False),
+                qty_per_set=line.get("qty_per_set"),
             )
         )
     return values, lines

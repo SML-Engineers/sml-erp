@@ -4,8 +4,6 @@ customer's PO; each line with its description, drawing number, quantity ordered 
 quantity delivered now (no prices); vehicle and driver; and a box for the customer to sign,
 print their name, date and stamp. A draft or cancelled note carries a large mark."""
 
-
-
 from apps.core.models import Company
 
 from .models import DeliveryNote

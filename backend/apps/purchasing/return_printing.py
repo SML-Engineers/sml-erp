@@ -2,9 +2,6 @@
 supplier, signed by the stores person and by whoever takes the goods. A draft or a return
 still waiting for the Director prints marked NOT YET APPROVED."""
 
-
-
-
 from .models import SupplierReturn
 
 

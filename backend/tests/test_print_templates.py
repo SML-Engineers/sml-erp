@@ -68,7 +68,12 @@ def test_the_admin_and_the_director_save_versions_and_others_only_look(admin, di
         {"document": "quotation", "label": "Quotation", "version": None, "templates": 1},
         {"document": "proforma", "label": "Proforma invoice", "version": None, "templates": 1},
         {"document": "purchase_order", "label": "Purchase order", "version": None, "templates": 1},
-        {"document": "supplier_return", "label": "Goods return note", "version": None, "templates": 1},
+        {
+            "document": "supplier_return",
+            "label": "Goods return note",
+            "version": None,
+            "templates": 1,
+        },
         {"document": "voucher", "label": "Payment voucher", "version": None, "templates": 1},
     ]
 

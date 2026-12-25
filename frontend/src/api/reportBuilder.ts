@@ -18,6 +18,20 @@ export interface Definition {
   sort?: { field: string; desc: boolean }[];
   period?: "" | "month" | "division";
   measure?: string | null;
+  /** One line per group with its totals only (e.g. stock movements → stock on hand). */
+  summary?: boolean;
+}
+
+export interface Schedule {
+  frequency: "daily" | "weekly" | "monthly";
+  weekday: number | null;
+  day_of_month: number | null;
+  recipients: number[];
+  recipient_names: string[];
+  is_active: boolean;
+  description: string;
+  last_sent_on: string | null;
+  last_result: string;
 }
 
 export interface SavedReport {
@@ -29,6 +43,7 @@ export interface SavedReport {
   shared_role: string | null;
   shared_role_name: string | null;
   updated_at: string;
+  schedule: Schedule | null;
 }
 
 export interface Builder {
@@ -38,6 +53,10 @@ export interface Builder {
   saved: SavedReport[];
   roles: { code: string; name: string }[];
   max_rows: number;
+  /** Moving periods for date filters ("in" and "upto"), worked out on the day a report runs. */
+  relative: { key: string; label: string }[];
+  /** Who a saved report can be emailed to. */
+  people: { id: number; name: string }[];
 }
 
 export interface ReportResult {
@@ -62,3 +81,8 @@ export const reportEmailDraft = (name: string) =>
   apiGet<{ from: string; ready: boolean; subject: string; body: string }>(`/report-builder/email/?name=${encodeURIComponent(name)}`);
 export const emailReport = (input: { definition: Definition; name: string; to: string[]; cc: string[]; subject: string; body: string }) =>
   apiSend<{ status: string }>("POST", "/report-builder/email/", input);
+export const saveSchedule = (
+  id: number,
+  input: { frequency: string; weekday: number | null; day_of_month: number | null; recipients: number[]; is_active: boolean },
+) => apiSend<Schedule>("PUT", `/report-builder/saved/${id}/schedule/`, input);
+export const stopSchedule = (id: number) => apiSend<null>("DELETE", `/report-builder/saved/${id}/schedule/`);

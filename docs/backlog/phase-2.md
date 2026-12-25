@@ -576,6 +576,31 @@ Status: `[ ]` to do · `[x]` done
     as its name (they showed a line above, looking misplaced), and counts show with thousands
     separators (3,960, not 3960).
 
+- [x] **P2-26b Report builder, part 2** (spec 7A; owner, 25 Dec 2026)
+  The owner chose "more data and monthly emails": the documents the builder could not yet
+  report on, moving dates so a saved report never needs new dates, and saved reports emailed
+  by themselves.
+  - Done: eight new sources: quotations (Sales), sales order lines with delivered and still
+    to deliver (Sales), delivery note lines (Sales or Stores), customer receipts (Supplier
+    payments and receipts; division of the first invoice paid), purchase order lines with
+    received and still to come (Purchasing), GRN lines (Stores), incoming inspections
+    (Quality) and the fixed asset register with depreciation to date and book value
+    (Accounting), each read through its module's own visibility. Date filters "is in" and
+    "up to the end of" a moving period (today … last financial year), worked out on the day
+    the report runs and named with their dates in the PDF heading and the email subject; a
+    text filter "is not". "Totals only": one line per name, code or date, added up by the
+    database (no 5,000-row limit on what is added). Six ready-made reports: stock on hand by
+    item and store today, sales orders still to deliver by customer, purchase orders still to
+    come by supplier, quotations last month by salesperson, money received this month by
+    customer, fixed asset register by class.
+  - Emailed by itself: the owner of a saved report picks every day, every week (weekday) or
+    every month (day 1 to 28) and the people, from active users with an email (at most 20).
+    Sent at 6:30 each morning from the document mailbox with the "report" message and the
+    Excel file, once per day at most; each person gets the report run with their own access
+    and divisions, and anyone who may not see its data is left out, with the reason shown to
+    the owner under the form. Nothing is sent, or marked sent, while the mailbox is not set
+    up. Every email is kept in the insert-only record of emails sent.
+
 - [x] **P2-27 Pay Now and invoice tracking** (spec 7A)
   The emailed invoice links to a customer page with the PDF, a Pay Now button through a Sri
   Lankan gateway (e.g. PayHere) and the bank transfer details; the invoice history shows sent,

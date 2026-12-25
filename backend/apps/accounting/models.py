@@ -826,6 +826,54 @@ class SavedReport(models.Model):
         return self.name
 
 
+class ReportSchedule(models.Model):
+    """A saved report emailed by itself (report builder part 2, owner 25 Dec 2026): every
+    day, every week on a weekday, or every month on a day. Set by the report's owner. Each
+    person on the list gets the report as their own access shows it (never the owner's
+    view), with the Excel file attached; someone who may not see the report's data is left
+    out. Every email is kept in the insert-only record of emails sent."""
+
+    class Frequency(models.TextChoices):
+        DAILY = "daily", "Every day"
+        WEEKLY = "weekly", "Every week"
+        MONTHLY = "monthly", "Every month"
+
+    report = models.OneToOneField(SavedReport, on_delete=models.CASCADE, related_name="schedule")
+    frequency = models.CharField(max_length=10, choices=Frequency.choices)
+    weekday = models.PositiveSmallIntegerField(null=True, blank=True)  # 0 Monday … 6 Sunday
+    day_of_month = models.PositiveSmallIntegerField(null=True, blank=True)  # 1 … 28
+    recipients = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="+")
+    is_active = models.BooleanField(default=True)
+    last_sent_on = models.DateField(null=True, blank=True)
+    last_result = models.TextField(blank=True)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(frequency="daily")
+                    | models.Q(
+                        frequency="weekly",
+                        weekday__isnull=False,
+                        weekday__gte=0,
+                        weekday__lte=6,
+                    )
+                    | models.Q(
+                        frequency="monthly",
+                        day_of_month__isnull=False,
+                        day_of_month__gte=1,
+                        day_of_month__lte=28,
+                    )
+                ),
+                name="accounting_report_schedule_day",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.report.name}: {self.get_frequency_display()}"
+
+
 # --- Opening balances from QuickBooks (backlog P2-28) ------------------------------------------
 
 

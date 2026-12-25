@@ -23,7 +23,6 @@ from .document_pdf import (
     WIDTH,
     Document,
     Line,
-    build,
     customer_lines,
     drawing_rev,
     heading,
@@ -215,10 +214,7 @@ def render(proforma: ProformaInvoice, *, compress: bool = True) -> bytes:
     saved in the template designer, if there is one."""
     from apps.core import print_templates
 
-    layout = print_templates.layout_for("proforma")
-    if layout is not None:
-        return render_with_layout(proforma, layout, compress=compress)
-    return build(document(proforma), compress=compress)
+    return render_with_layout(proforma, print_templates.layout_for("proforma"), compress=compress)
 
 
 def render_with_layout(proforma: ProformaInvoice, layout: dict, *, compress: bool = True) -> bytes:

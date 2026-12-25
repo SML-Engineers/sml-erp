@@ -25,6 +25,7 @@ import {
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { factoryToday, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import { PrintLink } from "../components/PrintLink";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -297,9 +298,9 @@ function Actions({ note }: { note: CNDetail }) {
   return (
     <section className="panel" aria-label={t("cn.actions")}>
       <p>
-        <a className="button-link secondary" href={creditNotePdfUrl(note.id)} target="_blank" rel="noreferrer">
+        <PrintLink document="credit_note" href={creditNotePdfUrl(note.id)}>
           {note.status === "approved" ? t("cn.pdf") : t("cn.preview")}
-        </a>
+        </PrintLink>
       </p>
       {note.can_edit && (
         <p>

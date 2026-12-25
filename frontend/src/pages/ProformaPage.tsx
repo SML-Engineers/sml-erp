@@ -26,6 +26,7 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { cancelledNote } from "../lib/cancelled";
 import { useSure } from "../components/ConfirmDialog";
+import { PrintLink } from "../components/PrintLink";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -60,9 +61,9 @@ export default function ProformaPage() {
           </p>
           {data.status === "cancelled" && <p className="notice">{cancelledNote(t, data)}</p>}
           <p>
-            <a className="button-link secondary" href={proformaPdfUrl(data.id)} target="_blank" rel="noreferrer">
+            <PrintLink document="proforma" href={proformaPdfUrl(data.id)}>
               {t("proformas.printPdf")}
-            </a>{" "}
+            </PrintLink>{" "}
             {data.status === "draft" && <span className="muted">{t("proformas.printsAsDraft")}</span>}
           </p>
           <p className="muted">{t("proformas.noSale")}</p>

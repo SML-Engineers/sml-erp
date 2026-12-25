@@ -143,3 +143,112 @@ def test_no_tax_invoice_template_may_leave_off_a_required_box(admin, key):
     block(layout, key)["hidden"] = True
     with pytest.raises(TemplateError, match="must stay on the document"):
         print_templates.save(admin, "tax_invoice", layout, design_id=copy_.pk)
+
+
+def _y_of(pdf: bytes, words: str) -> float:
+    """The height on the first page (points from the bottom) where these words are drawn."""
+    from io import BytesIO
+
+    from pypdf import PdfReader
+
+    found = []
+
+    def visit(text, cm, tm, font, size):
+        if words in text:
+            found.append(cm[5] + tm[5] * cm[3])
+
+    PdfReader(BytesIO(pdf)).pages[0].extract_text(visitor_text=visit)
+    return found[0]
+
+
+def _layout_pdf(table_height, rows=3, foot_h=20):
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, Table
+
+    from apps.core import print_layout
+
+    body = getSampleStyleSheet()["Normal"]
+
+    def table(size, align):
+        return [Table([["No.", "Item"]] + [[str(n), f"Row {n}"] for n in range(1, rows + 1)])]
+
+    def foot(size, align):
+        return [Paragraph(f"SIGN HERE {n}", body) for n in range(1, 6)]
+
+    layout = {
+        "blocks": [
+            {"key": "lines", "x": 0, "y": 30, "w": 182, "h": 150},
+            {"key": "foot", "x": 0, "y": 200, "w": 182, "h": foot_h},
+        ],
+        "table_height": table_height,
+    }
+    return print_layout.render(
+        layout, {"lines": table, "foot": foot}, table="lines", compress=False
+    )
+
+
+def test_a_fixed_height_table_keeps_what_is_below_it_where_it_was_put():
+    from reportlab.lib.units import mm
+
+    from apps.core.print_layout import MARGIN_MM
+
+    put = (297 - MARGIN_MM - 200) * mm  # the top of the foot block, from the page's bottom
+    fixed = _y_of(_layout_pdf("fixed"), "SIGN HERE 1")
+    fit = _y_of(_layout_pdf("fit"), "SIGN HERE 1")
+    assert put - 15 < fixed < put  # its first line, just under the top of its box
+    assert fit > fixed + 100 * mm  # moved up to follow the short table
+    # A table longer than its box pushes what is below it down, as before.
+    from io import BytesIO
+
+    from pypdf import PdfReader
+
+    pages = PdfReader(BytesIO(_layout_pdf("fixed", rows=60))).pages
+    assert len(pages) == 2
+    assert "SIGN HERE 1" not in pages[0].extract_text()
+    assert "SIGN HERE 1" in pages[1].extract_text()
+
+
+def test_a_box_too_small_for_what_it_holds_grows_instead_of_leaving_it_off():
+    pdf = _layout_pdf("fixed", foot_h=5)  # five lines need about 22 mm
+    for n in range(1, 6):
+        assert f"SIGN HERE {n}".encode() in pdf
+
+
+def test_the_designer_gets_what_each_block_prints_and_how_tall_it_needs_to_be(admin, order, stores):
+    client = as_user(admin)
+    assert client.post(f"{URL}contents/", {"layout": standard()}, format="json").json() == {
+        "sample": None,
+        "blocks": {},
+    }
+    note = deliveries.issue(stores, deliveries.create(stores, order, lines=lines(order, "60")))
+    answer = client.post(f"{URL}contents/", {"layout": with_text("Thanks")}, format="json")
+    assert answer.status_code == 200, answer.json()
+    found = answer.json()
+    assert found["sample"] == f"Delivery note {note.number}"
+    blocks = found["blocks"]
+    assert set(blocks) == {k for k, _, _ in delivery_layout.BLOCKS} | {"text-1"}
+    assert blocks["text-1"]["items"][0]["text"] == "Thanks"
+    table = blocks["lines"]["items"][0]
+    assert table["t"] == "table" and len(table["cols"]) == len(table["rows"][0])
+    texts = [p["text"] for row in table["rows"] for c in row for p in c["items"] if p["t"] == "p"]
+    assert "Description" in texts and "60" in texts
+    assert any(c["b"] != [0, 0, 0, 0] for row in table["rows"] for c in row)  # ruled lines
+    assert 0 < blocks["title"]["needed"] < 15
+    # Only those who change layouts see it (it shows a real document).
+    refused = as_user(stores).post(f"{URL}contents/", {"layout": standard()}, format="json")
+    assert refused.status_code in (400, 403)
+
+
+def test_every_document_prints_through_its_layout_and_the_standard_holds_its_parts(
+    admin, order, stores
+):
+    """No separate standard print any more: the designer shows what prints. Each standard box
+    of the delivery note is big enough for what a usual note puts in it."""
+    note = deliveries.issue(stores, deliveries.create(stores, order, lines=lines(order, "60")))
+    assert print_templates.current(DOC) is None
+    assert print_templates.layout_for(DOC) == standard()
+    found = print_templates.contents(admin, DOC, standard())["blocks"]
+    for b in standard()["blocks"]:
+        if b["key"] != "lines":
+            assert found[b["key"]]["needed"] <= b["h"], b["key"]
+    assert b"DELIVERY NOTE" in delivery_printing.render(note, compress=False)

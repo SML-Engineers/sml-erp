@@ -36,12 +36,13 @@ STANDARD = {
         {"key": "letterhead", "x": 0, "y": 0, "w": 182, "h": 24, "size": 9, "align": "center"},
         {"key": "title", "x": 0, "y": 26, "w": 182, "h": 9, "size": 15, "align": "center"},
         {"key": "number", "x": 0, "y": 37, "w": 182, "h": 14, "size": 9, "align": "left"},
-        {"key": "parties", "x": 0, "y": 51, "w": 182, "h": 34, "size": 9, "align": "left"},
-        {"key": "reason", "x": 0, "y": 85, "w": 182, "h": 10, "size": 9, "align": "left"},
-        {"key": "lines", "x": 0, "y": 99, "w": 182, "h": 100, "size": 9, "align": "left"},
-        {"key": "words", "x": 0, "y": 202, "w": 182, "h": 10, "size": 9, "align": "left"},
-        {"key": "signatures", "x": 0, "y": 226, "w": 182, "h": 12, "size": 9, "align": "left"},
-    ]
+        {"key": "parties", "x": 0, "y": 51, "w": 182, "h": 26, "size": 9, "align": "left"},
+        {"key": "reason", "x": 0, "y": 77, "w": 182, "h": 10, "size": 9, "align": "left"},
+        {"key": "lines", "x": 0, "y": 90, "w": 182, "h": 100, "size": 9, "align": "left"},
+        {"key": "words", "x": 0, "y": 193, "w": 182, "h": 10, "size": 9, "align": "left"},
+        {"key": "signatures", "x": 0, "y": 217, "w": 182, "h": 16, "size": 9, "align": "left"},
+    ],
+    "table_height": "fixed",
 }
 
 

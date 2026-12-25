@@ -158,3 +158,96 @@ test("other users see the layout and its history but cannot change it", async ()
   fireEvent.focus(screen.getByRole("button", { name: "Slogan" }));
   expect(within(screen.getByRole("form", { name: "Slogan" })).getByLabelText("Top (mm)")).toBeDisabled();
 });
+
+const MAIN = { id: 1, name: "Main", is_default: true, archived: false, version: 2 };
+const EXPORT = { id: 7, name: "Export", is_default: false, archived: false, version: 1 };
+const named = (design = MAIN, extra: Partial<TemplatePage> = {}) => page({ design, designs: [MAIN, EXPORT], ...extra });
+
+test("the Director makes a new template from the default, and it opens for changes", async () => {
+  const calls = mockApi({
+    ...LIST,
+    [`GET ${URL_}`]: { body: named() },
+    [`POST ${URL_}designs/`]: { status: 201, body: named({ ...EXPORT, id: 8, name: "Export LKR" }, { version: 1 }) },
+    [`GET ${URL_}?design=8`]: { body: named({ ...EXPORT, id: 8, name: "Export LKR" }, { version: 1 }) },
+  });
+  renderAt("/settings/printed-documents", <PrintTemplatesPage />);
+  const templates = await screen.findByRole("region", { name: "Templates" });
+  expect(within(templates).getByText(/default template: documents print with it/)).toBeInTheDocument();
+  // The default can be neither made default again nor deleted.
+  expect(within(templates).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  fireEvent.click(within(templates).getByRole("button", { name: "New template from this one" }));
+  const form = within(templates).getByRole("form", { name: "New template from this one" });
+  expect(within(form).getByLabelText("Template name")).toHaveValue("Copy of Main");
+  fireEvent.change(within(form).getByLabelText("Template name"), { target: { value: "Export LKR" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Make the template" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith(`${URL_}designs/`, expect.objectContaining({ method: "POST" })));
+  const [, init] = calls.mock.calls.find(([url]) => url === `${URL_}designs/`)!;
+  expect(JSON.parse(String(init!.body))).toEqual({ name: "Export LKR", copy_from: 1 });
+});
+
+test("another template is made the default or deleted, and its changes are saved to it", async () => {
+  const calls = mockApi({
+    ...LIST,
+    [`GET ${URL_}`]: { body: named() },
+    [`GET ${URL_}?design=7`]: { body: named(EXPORT) },
+    [`POST ${URL_}designs/7/`]: { body: named({ ...EXPORT, is_default: true }) },
+    [`POST ${URL_}`]: { body: named(EXPORT, { version: 3 }) },
+  });
+  renderAt("/settings/printed-documents", <PrintTemplatesPage />);
+  fireEvent.change(await screen.findByLabelText("Template"), { target: { value: "7" } });
+  const templates = await screen.findByRole("region", { name: "Templates" });
+  await within(templates).findByText(/can pick this template instead of the default/);
+  fireEvent.focus(screen.getByRole("button", { name: "Slogan" }));
+  fireEvent.keyDown(screen.getByRole("button", { name: "Slogan" }), { key: "ArrowUp" });
+  fireEvent.click(screen.getByRole("button", { name: "Save as new version" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith(URL_, expect.objectContaining({ method: "POST" })));
+  expect(sentLayout(calls).design).toBe(7);
+  fireEvent.click(within(templates).getByRole("button", { name: "Make default" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith(`${URL_}designs/7/`, expect.objectContaining({ method: "POST" })));
+  const [, init] = calls.mock.calls.find(([url]) => url === `${URL_}designs/7/`)!;
+  expect(JSON.parse(String(init!.body))).toEqual({ action: "make_default" });
+});
+
+test("a deleted template can only be looked at or brought back", async () => {
+  mockApi({ ...LIST, [`GET ${URL_}`]: { body: named({ ...EXPORT, archived: true }) } });
+  renderAt("/settings/printed-documents", <PrintTemplatesPage />);
+  const templates = await screen.findByRole("region", { name: "Templates" });
+  expect(within(templates).getByRole("button", { name: "Bring this template back" })).toBeInTheDocument();
+  expect(within(templates).queryByRole("button", { name: "Rename" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Save as new version" })).not.toBeInTheDocument();
+  fireEvent.focus(screen.getByRole("button", { name: "Slogan" }));
+  expect(within(screen.getByRole("form", { name: "Slogan" })).getByLabelText("Top (mm)")).toBeDisabled();
+});
+
+test("each part shows what it prints, a part too small says so, and the table's height is chosen", async () => {
+  const p = (text: string, size = 9) => ({ t: "p", text, size, leading: size * 1.25, bold: false, align: "left", colour: null, before: 0, after: 0 });
+  const contents = {
+    sample: "Delivery note DN26122501",
+    blocks: {
+      letterhead: { items: [p("SML ENGINEERS", 15)], needed: 8 },
+      customer: { items: [p("Unilever Sri Lanka")], needed: 40 },
+      lines: {
+        items: [{ t: "table", cols: [20, 162], width: 182, rows: [[{ items: [p("No.")], b: [0.6, 0, 0.6, 0.6] }, { items: [p("Cap, PP, white")], b: [0.6, 0.6, 0.6, 0] }]] }],
+        needed: 12,
+      },
+      slogan: { items: [p("EXCELLENCE THROUGH EXPERTISE")], needed: 4 },
+    },
+  };
+  const calls = mockApi({
+    ...LIST,
+    [`GET ${URL_}`]: { body: named() },
+    [`POST ${URL_}contents/`]: { body: contents },
+    [`POST ${URL_}`]: { body: named(MAIN, { version: 3 }) },
+  });
+  renderAt("/settings/printed-documents", <PrintTemplatesPage />);
+  expect(await screen.findByText("Unilever Sri Lanka")).toBeInTheDocument();
+  expect(screen.getByText("Cap, PP, white")).toBeInTheDocument();
+  expect(screen.getByText("Each part shows what it prints for Delivery note DN26122501.")).toBeInTheDocument();
+  expect(screen.getByText(/the parts below the table move up by 98 mm/)).toBeInTheDocument();
+  fireEvent.focus(screen.getByRole("button", { name: "Customer and delivery address" }));
+  expect(screen.getByRole("status")).toHaveTextContent("it needs 40 mm");
+  fireEvent.click(screen.getByLabelText("Keeps its height: the parts below stay where you put them"));
+  fireEvent.click(screen.getByRole("button", { name: "Save as new version" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith(URL_, expect.objectContaining({ method: "POST" })));
+  expect(sentLayout(calls).layout.table_height).toBe("fixed");
+});

@@ -38,7 +38,7 @@ BLOCKS = [
 STANDARD = {
     "blocks": [
         {"key": "letterhead", "x": 0, "y": 0, "w": 182, "h": 24, "size": 9, "align": "center"},
-        {"key": "title", "x": 0, "y": 26, "w": 182, "h": 10, "size": 18, "align": "left"},
+        {"key": "title", "x": 0, "y": 26, "w": 182, "h": 10, "size": 18, "align": "right"},
         {"key": "supplier", "x": 0, "y": 38, "w": 100, "h": 28, "size": 9, "align": "left"},
         {"key": "facts", "x": 0, "y": 66, "w": 100, "h": 30, "size": 9, "align": "left"},
         {"key": "delivery", "x": 105, "y": 38, "w": 77, "h": 30, "size": 9, "align": "left"},
@@ -47,8 +47,9 @@ STANDARD = {
         {"key": "totals", "x": 100, "y": 188, "w": 82, "h": 30, "size": 9, "align": "left"},
         {"key": "notes", "x": 0, "y": 216, "w": 96, "h": 16, "size": 9, "align": "left"},
         {"key": "closing", "x": 0, "y": 233, "w": 96, "h": 10, "size": 9, "align": "left"},
-        {"key": "signatures", "x": 0, "y": 250, "w": 182, "h": 12, "size": 9, "align": "left"},
-    ]
+        {"key": "signatures", "x": 0, "y": 250, "w": 182, "h": 16, "size": 9, "align": "left"},
+    ],
+    "table_height": "fixed",
 }
 
 

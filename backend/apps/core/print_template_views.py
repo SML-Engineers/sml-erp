@@ -118,3 +118,14 @@ class PrintTemplatePreviewView(_Templates):
         answer = HttpResponse(pdf, content_type="application/pdf")
         answer["Content-Disposition"] = f'inline; filename="{document}-preview.pdf"'
         return answer
+
+
+class PrintTemplateContentsView(_Templates):
+    def post(self, request, document):
+        """What each block prints for the latest real document, for the designer page."""
+        try:
+            return Response(
+                print_templates.contents(request.user, document, request.data.get("layout"))
+            )
+        except TemplateError as error:
+            return _error(error)

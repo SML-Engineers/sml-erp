@@ -1,10 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError } from "../../api/client";
+import { useSure } from "../../components/ConfirmDialog";
 import {
+  changeDesign,
+  copyDesign,
   getTemplate,
+  layoutContents,
   listTemplates,
   previewTemplate,
   resetTemplate,
@@ -13,8 +17,14 @@ import {
   templateKey,
   templatesKey,
   type Align,
+  type BlockContents,
+  type Cell,
+  type Contents,
+  type DesignAction,
   type Layout,
   type LayoutBlock,
+  type Piece,
+  type TableHeight,
   type TemplatePage,
 } from "../../api/printTemplates";
 import { formatDateTime } from "../../lib/time";
@@ -42,13 +52,15 @@ export function fit(block: LayoutBlock, page: { width: number; height: number })
 }
 
 /** Settings → Printed documents: the template designer (owner, 13 Nov 2026). The Admin and the
- * Director move and resize the parts of a document, hide the optional ones and add their own
- * text, check the result on the latest real document, and save it as a new version. */
+ * Director keep several named templates per document (owner, 25 Dec 2026), move and resize the
+ * parts of a document, hide the optional ones and add their own text, see each part with what it
+ * prints for the latest real document, and save the result as a new version. */
 export default function PrintTemplatesPage() {
   const { t } = useTranslation();
   const list = useQuery({ queryKey: templatesKey, queryFn: listTemplates });
   const [document, setDocument] = useState("delivery_note");
-  const page = useQuery({ queryKey: templateKey(document), queryFn: () => getTemplate(document) });
+  const [design, setDesign] = useState<number | null>(null);
+  const page = useQuery({ queryKey: templateKey(document, design), queryFn: () => getTemplate(document, design) });
 
   return (
     <main className="page">
@@ -57,7 +69,13 @@ export default function PrintTemplatesPage() {
       {list.data && list.data.documents.length > 1 && (
         <label>
           {t("printTemplates.document")}
-          <select value={document} onChange={(e) => setDocument(e.target.value)}>
+          <select
+            value={document}
+            onChange={(e) => {
+              setDocument(e.target.value);
+              setDesign(null);
+            }}
+          >
             {list.data.documents.map((d) => (
               <option key={d.document} value={d.document}>
                 {d.label}
@@ -66,9 +84,126 @@ export default function PrintTemplatesPage() {
           </select>
         </label>
       )}
-      {page.data && <Designer key={`${document}-${page.data.version ?? 0}`} data={page.data} />}
+      {page.data && <Templates data={page.data} onPick={setDesign} />}
+      {page.data && (
+        <Designer key={`${document}-${page.data.design?.id ?? 0}-${page.data.version ?? 0}`} data={page.data} />
+      )}
       <ErrorLine error={list.error ?? page.error} />
     </main>
+  );
+}
+
+/** The named templates of the document: pick one; the Admin and the Director copy, rename,
+ * make default, delete (archive) and bring back. */
+function Templates({ data, onPick }: { data: TemplatePage; onPick: (design: number | null) => void }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const sure = useSure();
+  const [naming, setNaming] = useState<"copy" | "rename" | null>(null);
+  const [name, setName] = useState("");
+  const designs = data.designs ?? [];
+  const current = data.design;
+  const done = (fresh: TemplatePage) => {
+    queryClient.setQueryData(templateKey(data.document, fresh.design?.id ?? null), fresh);
+    void queryClient.invalidateQueries({ queryKey: ["print-templates"] });
+    setNaming(null);
+    onPick(fresh.design?.id ?? null);
+  };
+  const copy = useMutation({ mutationFn: () => copyDesign(data.document, name, current?.id), onSuccess: done });
+  const change = useMutation({
+    mutationFn: ({ action, value }: { action: DesignAction; value?: string }) => changeDesign(data.document, current!.id, action, value),
+    onSuccess: done,
+  });
+  if (!current) return null;
+  const label = (d: (typeof designs)[number]) =>
+    d.archived ? t("printTemplates.deletedName", { name: d.name }) : d.is_default ? t("printTemplates.defaultName", { name: d.name }) : d.name;
+
+  return (
+    <section className="panel" aria-label={t("printTemplates.templates")}>
+      <div className="row-actions">
+        <label>
+          {t("printTemplates.template")}
+          <select value={current.id} onChange={(e) => onPick(Number(e.target.value))}>
+            {designs.map((d) => (
+              <option key={d.id} value={d.id}>
+                {label(d)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {data.can_edit && !current.archived && (
+          <>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setNaming("copy");
+                setName(t("printTemplates.copyOf", { name: current.name }));
+              }}
+            >
+              {t("printTemplates.copy")}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setNaming("rename");
+                setName(current.name);
+              }}
+            >
+              {t("printTemplates.rename")}
+            </button>
+            {!current.is_default && (
+              <button type="button" className="secondary" onClick={() => change.mutate({ action: "make_default" })}>
+                {t("printTemplates.makeDefault")}
+              </button>
+            )}
+            {!current.is_default && (
+              <button
+                type="button"
+                className="danger"
+                onClick={() =>
+                  void sure(t("printTemplates.deleteConfirm", { name: current.name }), t("printTemplates.delete"), () => change.mutate({ action: "archive" }), true)
+                }
+              >
+                {t("printTemplates.delete")}
+              </button>
+            )}
+          </>
+        )}
+        {data.can_edit && current.archived && (
+          <button type="button" className="secondary" onClick={() => change.mutate({ action: "bring_back" })}>
+            {t("printTemplates.bringBack")}
+          </button>
+        )}
+      </div>
+      <p className="muted">
+        {current.archived ? t("printTemplates.deletedHelp") : current.is_default ? t("printTemplates.defaultHelp") : t("printTemplates.otherHelp")}
+      </p>
+      {naming && (
+        <form
+          className="row-actions"
+          aria-label={t(naming === "copy" ? "printTemplates.copy" : "printTemplates.rename")}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (naming === "copy") copy.mutate();
+            else change.mutate({ action: "rename", value: name });
+          }}
+        >
+          <label>
+            {t("printTemplates.name")}
+            <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <button type="submit" disabled={!name.trim() || copy.isPending || change.isPending}>
+            {t(naming === "copy" ? "printTemplates.create" : "printTemplates.saveName")}
+          </button>
+          <button type="button" className="secondary" onClick={() => setNaming(null)}>
+            {t("common.cancel")}
+          </button>
+        </form>
+      )}
+      <ErrorLine error={copy.error ?? change.error} />
+    </section>
   );
 }
 
@@ -76,15 +211,33 @@ function Designer({ data }: { data: TemplatePage }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [blocks, setBlocks] = useState<LayoutBlock[]>(data.layout.blocks);
+  const [tableHeight, setTableHeight] = useState<TableHeight>(data.layout.table_height ?? "fit");
   const [selected, setSelected] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [changed, setChanged] = useState(false);
   const canvas = useRef<HTMLDivElement>(null);
   const drag = useRef<{ key: string; mode: "move" | "size"; x: number; y: number; start: LayoutBlock } | null>(null);
-  const edit = data.can_edit;
+  const edit = data.can_edit && !data.design?.archived;
+  const design = data.design?.id ?? null;
   const size = data.page;
   const labels = Object.fromEntries(data.blocks.map((b) => [b.key, b]));
-  const layout: Layout = { blocks };
+  const layout: Layout = { blocks, table_height: tableHeight };
+  // What each block prints for the latest real document, asked again a moment after a change
+  // (sizes change how text wraps). Only the Admin and the Director: it shows a real document.
+  const [asked, setAsked] = useState<Layout>(layout);
+  const wanted = JSON.stringify(layout);
+  useEffect(() => {
+    const timer = setTimeout(() => setAsked(JSON.parse(wanted) as Layout), 400);
+    return () => clearTimeout(timer);
+  }, [wanted]);
+  const contents = useQuery({
+    queryKey: ["print-templates", data.document, "contents", JSON.stringify(asked)],
+    queryFn: () => layoutContents(data.document, asked),
+    enabled: data.can_edit,
+    placeholderData: (previous) => previous,
+    retry: false,
+  });
+  const shown: Contents | undefined = contents.data;
   const label = (block: LayoutBlock) =>
     block.key.startsWith("text-")
       ? t("printTemplates.ownText")
@@ -95,12 +248,13 @@ function Designer({ data }: { data: TemplatePage }) {
     setChanged(true);
   };
   const done = (fresh: TemplatePage) => {
-    queryClient.setQueryData(templateKey(data.document), fresh);
-    void queryClient.invalidateQueries({ queryKey: templatesKey });
+    queryClient.setQueryData(templateKey(data.document, design), fresh);
+    if (data.design?.is_default) queryClient.setQueryData(templateKey(data.document, null), fresh);
+    void queryClient.invalidateQueries({ queryKey: templatesKey, exact: true });
   };
-  const save = useMutation({ mutationFn: () => saveTemplate(data.document, layout, note), onSuccess: done });
-  const reset = useMutation({ mutationFn: () => resetTemplate(data.document), onSuccess: done });
-  const restore = useMutation({ mutationFn: (version: number) => restoreTemplate(data.document, version), onSuccess: done });
+  const save = useMutation({ mutationFn: () => saveTemplate(data.document, layout, note, design), onSuccess: done });
+  const reset = useMutation({ mutationFn: () => resetTemplate(data.document, design), onSuccess: done });
+  const restore = useMutation({ mutationFn: (version: number) => restoreTemplate(data.document, version, design), onSuccess: done });
   const preview = useMutation({
     mutationFn: () => previewTemplate(data.document, layout),
     onSuccess: (pdf) => {
@@ -159,6 +313,10 @@ function Designer({ data }: { data: TemplatePage }) {
 
   const chosen = blocks.find((b) => b.key === selected);
   const pct = (mm: number, of: number) => `${(mm / of) * 100}%`;
+  const needs = (block: LayoutBlock) => shown?.blocks[block.key]?.needed ?? 0;
+  const tooSmall = (block: LayoutBlock) => !block.hidden && block.key !== data.table && needs(block) > block.h + 0.5;
+  const items = blocks.find((b) => b.key === data.table);
+  const tableEnds = items && shown?.blocks[items.key] ? items.y + needs(items) : null;
 
   return (
     <>
@@ -166,7 +324,30 @@ function Designer({ data }: { data: TemplatePage }) {
         <h2>
           {data.label} · {data.version ? t("printTemplates.version", { version: data.version }) : t("printTemplates.standard")}
         </h2>
-        {edit ? <p className="muted">{t("printTemplates.howTo")}</p> : <p className="muted">{t("printTemplates.viewOnly")}</p>}
+        {edit ? (
+          <p className="muted">{t("printTemplates.howTo")}</p>
+        ) : (
+          <p className="muted">{t(data.design?.archived ? "printTemplates.deletedHelp" : "printTemplates.viewOnly")}</p>
+        )}
+        {shown?.sample && <p className="muted">{t("printTemplates.sample", { sample: shown.sample })}</p>}
+        {data.can_edit && shown && !shown.sample && <p className="muted">{t("printTemplates.noSample")}</p>}
+        <fieldset disabled={!edit}>
+          <legend>{t("printTemplates.tableHeight")}</legend>
+          {(["fixed", "fit"] as TableHeight[]).map((value) => (
+            <label key={value} className="check">
+              <input
+                type="radio"
+                name="table-height"
+                checked={tableHeight === value}
+                onChange={() => {
+                  setTableHeight(value);
+                  setChanged(true);
+                }}
+              />
+              <span>{t(`printTemplates.tableHeights.${value}`)}</span>
+            </label>
+          ))}
+        </fieldset>
         <div className="designer">
           <div
             ref={canvas}
@@ -184,7 +365,7 @@ function Designer({ data }: { data: TemplatePage }) {
                 tabIndex={0}
                 aria-label={label(block)}
                 aria-pressed={selected === block.key}
-                className={`designer-block${block.hidden ? " is-hidden" : ""}${selected === block.key ? " is-selected" : ""}${block.key === data.table ? " is-table" : ""}`}
+                className={`designer-block${block.hidden ? " is-hidden" : ""}${selected === block.key ? " is-selected" : ""}${block.key === data.table ? " is-table" : ""}${shown?.blocks[block.key] ? " has-contents" : ""}${tooSmall(block) ? " is-too-small" : ""}`}
                 style={{
                   left: pct(block.x, size.width),
                   top: pct(block.y, size.height),
@@ -195,15 +376,33 @@ function Designer({ data }: { data: TemplatePage }) {
                 onKeyDown={(e) => keys(e, block)}
                 onFocus={() => setSelected(block.key)}
               >
-                <span>{block.key.startsWith("text-") ? block.text : label(block)}</span>
+                {shown?.blocks[block.key] ? (
+                  <Printed contents={shown.blocks[block.key]} page={size.width} />
+                ) : (
+                  <span>{block.key.startsWith("text-") ? block.text : label(block)}</span>
+                )}
+                <span className="designer-tag">{label(block)}</span>
                 {edit && <span className="designer-handle" aria-hidden="true" onPointerDown={(e) => start(e, block, "size")} />}
               </div>
             ))}
+            {tableEnds !== null && items && tableEnds < items.y + items.h - 1 && (
+              <div className="designer-table-end" style={{ top: pct(tableEnds, size.height) }} aria-hidden="true" />
+            )}
           </div>
           <div className="designer-side">
+            {items && tableEnds !== null && (
+              <p className="muted">
+                {tableEnds > items.y + items.h + 0.5
+                  ? t("printTemplates.tableLonger")
+                  : t(tableHeight === "fixed" ? "printTemplates.tableFixedNote" : "printTemplates.tableFitNote", {
+                      mm: Math.max(0, Math.round(items.y + items.h - tableEnds)),
+                    })}
+              </p>
+            )}
             {chosen ? (
               <BlockForm
                 block={chosen}
+                needs={tooSmall(chosen) ? Math.ceil(needs(chosen)) : null}
                 label={label(chosen)}
                 mayHide={chosen.key.startsWith("text-") || !!labels[chosen.key]?.may_hide}
                 edit={edit}
@@ -218,7 +417,7 @@ function Designer({ data }: { data: TemplatePage }) {
                 {t("printTemplates.addText")}
               </button>
             )}
-            {data.table && <p className="muted">{t("printTemplates.tableNote")}</p>}
+
           </div>
         </div>
         {edit && (
@@ -239,6 +438,7 @@ function Designer({ data }: { data: TemplatePage }) {
               disabled={!changed}
               onClick={() => {
                 setBlocks(data.layout.blocks);
+                setTableHeight(data.layout.table_height ?? "fit");
                 setChanged(false);
               }}
             >
@@ -265,6 +465,8 @@ function Designer({ data }: { data: TemplatePage }) {
 
 function BlockForm(props: {
   block: LayoutBlock;
+  /** The height the block's contents need, when its box is smaller. */
+  needs: number | null;
   label: string;
   mayHide: boolean;
   edit: boolean;
@@ -290,6 +492,11 @@ function BlockForm(props: {
   return (
     <form className="form-grid" aria-label={props.label} onSubmit={(e) => e.preventDefault()}>
       <h3 className="wide">{props.label}</h3>
+      {props.needs !== null && (
+        <p className="wide form-error" role="status">
+          {t("printTemplates.tooSmall", { mm: props.needs })}
+        </p>
+      )}
       {number("x", 0, 182)}
       {number("y", 0, 269)}
       {number("w", 5, 182)}
@@ -375,5 +582,75 @@ function History({ data, onRestore, busy }: { data: TemplatePage; onRestore: (ve
         </div>
       )}
     </section>
+  );
+}
+
+/** A block drawn with what it prints: text at its size, tables with their ruled lines, the logo.
+ * Sizes are in millimetres of the page, drawn as a share of the page's width (cqw), so the block
+ * looks as printed at any screen size. */
+function Printed({ contents, page }: { contents: BlockContents; page: number }) {
+  const u = (mm: number) => `${(mm / page) * 100}cqw`;
+  const pt = (points: number) => u(points * 0.3528);
+  return (
+    <div className="designer-printed" aria-hidden="true">
+      {contents.items.map((piece, i) => (
+        <PrintedPiece key={i} piece={piece} u={u} pt={pt} />
+      ))}
+    </div>
+  );
+}
+
+function PrintedPiece({ piece, u, pt }: { piece: Piece; u: (mm: number) => string; pt: (points: number) => string }) {
+  if (piece.t === "p") {
+    const style: CSSProperties = {
+      fontSize: pt(piece.size),
+      lineHeight: pt(piece.leading),
+      fontWeight: piece.bold ? 700 : 400,
+      textAlign: piece.align,
+      color: piece.colour ?? undefined,
+      marginTop: u(piece.before),
+      marginBottom: u(piece.after),
+    };
+    return <div style={style}>{piece.text || "\u00a0"}</div>;
+  }
+  if (piece.t === "image") {
+    return piece.src ? <img src={piece.src} alt="" style={{ width: u(piece.w), height: u(piece.h), display: "block" }} /> : null;
+  }
+  if (piece.t === "rule") return <hr />;
+  if (piece.t === "space") return <div style={{ height: u(piece.h) }} />;
+  const total = piece.cols.reduce<number>((sum, w) => sum + (w ?? 0), 0) || piece.width || 1;
+  const line = (points: number) => (points > 0 ? `max(1px, ${pt(points)}) solid #333` : undefined);
+  const cell = (c: Cell): CSSProperties => ({
+    borderTop: line(c.b[0]),
+    borderRight: line(c.b[1]),
+    borderBottom: line(c.b[2]),
+    borderLeft: line(c.b[3]),
+    background: c.bg ?? undefined,
+    padding: `${pt(3)} ${pt(6)}`,
+    verticalAlign: "top",
+  });
+  return (
+    <table className="designer-table" style={{ width: u(piece.width || total) }}>
+      <colgroup>
+        {piece.cols.map((w, i) => (
+          <col key={i} style={w ? { width: `${(w / total) * 100}%` } : undefined} />
+        ))}
+      </colgroup>
+      <tbody>
+        {piece.rows.map((row, r) => (
+          <tr key={r}>
+            {row.map((c, i) =>
+              c.skip ? null : (
+                <td key={i} colSpan={c.span?.[0]} rowSpan={c.span?.[1]} style={cell(c)}>
+                  {c.items.map((inner, j) => (
+                    <PrintedPiece key={j} piece={inner} u={u} pt={pt} />
+                  ))}
+                </td>
+              ),
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

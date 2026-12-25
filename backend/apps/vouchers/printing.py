@@ -398,14 +398,12 @@ def printed_line(record: VoucherPrint) -> str:
 
 
 def render(voucher: Voucher, record: VoucherPrint) -> bytes:
-    """The printed voucher. An A4 print uses the layout saved in the template designer, if
-    there is one (TD-09); A5 keeps the standard layout."""
+    """The printed voucher. An A4 print uses the layout of the template designer (its
+    standard layout until one is saved; TD-09); A5 keeps the standard layout."""
     if record.paper != VoucherPrint.Paper.A5:
         from apps.core import print_templates
 
-        layout = print_templates.layout_for("voucher")
-        if layout is not None:
-            return render_with_layout(voucher, layout, record=record)
+        return render_with_layout(voucher, print_templates.layout_for("voucher"), record=record)
     return _standard(voucher, record)
 
 

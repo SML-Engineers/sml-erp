@@ -9,13 +9,23 @@ One block is the items table. Blocks placed above it print on the first page whe
 are put; the table starts where it is put and runs onto as many pages as it needs, with its
 heading row repeated; blocks placed below it print after the end of the table, keeping
 their distance from it and from each other, on a new page if they no longer fit. A block
-keeps to its box: what does not fit is not printed, so the designer shows the box to size.
+keeps to its box; a box too small for what it holds grows downwards rather than leave it
+off, and the designer shows each box with what it prints and warns when it is too small.
+
+"table_height": "fixed" keeps the blocks below the table where they were put, as long as
+the table ends inside its box on the first page (a pre-printed form's look); "fit", or no
+setting (layouts saved before 25 Dec 2026), moves them up to follow the end of the table.
 
 Blocks with a key starting "text-" hold the user's own text (e.g. "Thank you"). A document
 module supplies what each of its blocks shows (`contents`).
 """
 
+import base64
+import html
+import re
 from collections.abc import Callable
+from contextlib import contextmanager
+from contextvars import ContextVar
 from io import BytesIO
 
 from reportlab.lib import colors
@@ -24,7 +34,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfgen.canvas import Canvas
-from reportlab.platypus import Frame, Paragraph
+from reportlab.platypus import Frame, HRFlowable, Image, Paragraph, Table
 
 MARGIN_MM = 14
 PAGE_W_MM = 210 - 2 * MARGIN_MM  # 182
@@ -98,6 +108,16 @@ def render(
     """`extra_pages`: lists of flowables, each starting on a new page after the layout and
     running over whole pages (e.g. the proforma's packing list). `footer`: a small line at
     the foot of every page, with the page number (e.g. who printed a voucher, and "Copy")."""
+    capture = _capture.get()
+    if capture is not None:
+        for block in layout["blocks"]:
+            flows = _flowables(block, contents)
+            capture[block["key"]] = {
+                "items": describe(flows),
+                "needed": round(measure(flows, block["w"]), 1),
+            }
+        return b""
+    fixed = layout.get("table_height") == "fixed"
     blocks = [b for b in layout["blocks"] if not b.get("hidden")]
     items = next(b for b in blocks if b["key"] == table)
     before = [b for b in blocks if b is not items and b["y"] < items["y"]]
@@ -110,6 +130,7 @@ def render(
     canvas.setAuthor(author)
 
     page_no = [1]
+    pages_started = [1]
 
     def finish_page():
         if footer:
@@ -129,11 +150,18 @@ def render(
             canvas.drawCentredString(0, 0, mark)
             canvas.restoreState()
         canvas.showPage()
+        pages_started[0] += 1
+
+    def place(block: dict, top: float) -> None:
+        """A block in its box; a box too small for what it holds grows downwards, so nothing
+        is ever left off the print (the designer warns about it)."""
+        flows = _flowables(block, contents)
+        height = max(block["h"], measure(flows, block["w"]) + 0.5)
+        height = min(height, PAGE_H_MM - top)
+        _frame(block["x"], top, block["w"], height).addFromList(flows, canvas)
 
     for block in before:
-        _frame(block["x"], block["y"], block["w"], block["h"]).addFromList(
-            _flowables(block, contents), canvas
-        )
+        place(block, block["y"])
 
     # The items table: from its place on the first page, then whole pages as needed.
     rows = _flowables(items, contents)
@@ -146,6 +174,7 @@ def render(
         _fill(frame, rows, canvas)
         if rows and rows[0] is stuck:  # nothing went onto a whole page: leave it out
             rows.pop(0)
+    page_no_at_table_end = [pages_started[0]]
     # Where the table ended, in printable-area millimetres from the top.
     end = PAGE_H_MM - (frame._y / mm - MARGIN_MM)
 
@@ -155,13 +184,13 @@ def render(
         gap = max(first - design_end, 0)
         span = max(b["y"] + b["h"] for b in after) - first
         top = end + gap
+        if fixed and page_no_at_table_end[0] == 1 and end <= design_end:
+            top = first  # a fixed-height table: what is below it stays where it was put
         if top + span > PAGE_H_MM:  # they keep together on a new page
             finish_page()
             top = 0
         for block in after:
-            _frame(block["x"], top + block["y"] - first, block["w"], block["h"]).addFromList(
-                _flowables(block, contents), canvas
-            )
+            place(block, top + block["y"] - first)
     for flows in extra_pages or []:
         flows = list(flows)
         while flows:
@@ -173,3 +202,199 @@ def render(
     finish_page()
     canvas.save()
     return buffer.getvalue()
+
+
+# The designer shows each block with what it prints (owner, 25 Dec 2026: "the printed
+# invoice doesn't match the layout designer"). Inside `capturing()`, render() does not draw:
+# it describes each block's contents for the browser, and how tall they need to be.
+_capture: ContextVar[dict | None] = ContextVar("print_layout_capture", default=None)
+
+_BIG = 10_000 * mm
+
+
+@contextmanager
+def capturing():
+    found: dict = {}
+    token = _capture.set(found)
+    try:
+        yield found
+    finally:
+        _capture.reset(token)
+
+
+def _mm(points) -> float:
+    return round(float(points) / mm, 2)
+
+
+def measure(flows: list, w_mm: float) -> float:
+    """How tall the flowables are, in mm, at this width."""
+    total = 0.0
+    for flow in flows:
+        try:
+            _, h = flow.wrap(w_mm * mm, _BIG)
+        except Exception:  # noqa: BLE001 - a flowable that cannot say is counted as nothing
+            h = 0
+        total += h + flow.getSpaceBefore() + flow.getSpaceAfter()
+    return total / mm
+
+
+def _colour(value) -> str | None:
+    if value is None:
+        return None
+    try:
+        return colors.toColor(value).hexval().replace("0x", "#")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _paragraph(p: Paragraph) -> dict:
+    style = p.style
+    raw = re.sub(r"<br\s*/?>", "\n", p.text or "", flags=re.I)
+    bold = "Bold" in (style.fontName or "") or bool(re.search(r"<b>|<strong>", raw, re.I))
+    text = html.unescape(re.sub(r"<[^>]+>", "", raw)).replace("\xa0", " ")
+    return {
+        "t": "p",
+        "text": text,
+        "size": float(style.fontSize),
+        "leading": float(style.leading or style.fontSize * 1.2),
+        "bold": bold,
+        "align": {TA_CENTER: "center", TA_RIGHT: "right"}.get(style.alignment, "left"),
+        "colour": _colour(style.textColor),
+        "before": _mm(p.getSpaceBefore()),
+        "after": _mm(p.getSpaceAfter()),
+    }
+
+
+def _image(image: Image) -> dict:
+    """The picture as a PNG data address (the logo is small)."""
+    src = ""
+    try:
+        reader = getattr(image, "_img", None)
+        picture = getattr(reader, "_image", None)
+        if picture is None:
+            from PIL import Image as Picture
+
+            picture = Picture.open(image.filename)
+        out = BytesIO()
+        picture.save(out, format="PNG")
+        src = f"data:image/png;base64,{base64.b64encode(out.getvalue()).decode()}"
+    except Exception:  # noqa: BLE001 - a picture that cannot be read is drawn as an empty box
+        src = ""
+    return {"t": "image", "src": src, "w": _mm(image.drawWidth), "h": _mm(image.drawHeight)}
+
+
+def _cell(value) -> list:
+    if value is None or value == "":
+        return []
+    if isinstance(value, str | int | float):
+        return [
+            {
+                "t": "p",
+                "text": str(value),
+                "size": 9,
+                "leading": 11,
+                "bold": False,
+                "align": "left",
+                "colour": None,
+                "before": 0,
+                "after": 0,
+            }
+        ]
+    if isinstance(value, list | tuple):
+        return describe(list(value))
+    return describe([value])
+
+
+def _index(i: int, n: int) -> int:
+    return i + n if i < 0 else i
+
+
+def _table(table: Table) -> dict:
+    rows = table._cellvalues
+    n_rows = len(rows)
+    n_cols = max((len(r) for r in rows), default=0)
+    widths = list(table._colWidths or [None] * n_cols)
+    known = [w for w in widths if isinstance(w, int | float)]
+    total = table._width if getattr(table, "_width", 0) else sum(known)
+    cols = [_mm(w) if isinstance(w, int | float) else None for w in widths]
+    cells = [
+        [
+            {"items": _cell(rows[r][c] if c < len(rows[r]) else ""), "b": [0, 0, 0, 0]}
+            for c in range(n_cols)
+        ]
+        for r in range(n_rows)
+    ]
+
+    def each(sc, ec):
+        c0, r0 = _index(sc[0], n_cols), _index(sc[1], n_rows)
+        c1, r1 = _index(ec[0], n_cols), _index(ec[1], n_rows)
+        for r in range(max(r0, 0), min(r1, n_rows - 1) + 1):
+            for c in range(max(c0, 0), min(c1, n_cols - 1) + 1):
+                yield r, c, r0, r1, c0, c1
+
+    for cmd in getattr(table, "_linecmds", []):
+        op, sc, ec, weight = cmd[0], cmd[1], cmd[2], cmd[3]
+        width = round(float(weight or 0), 2)
+        for r, c, r0, r1, c0, c1 in each(sc, ec):
+            b = cells[r][c]["b"]  # top, right, bottom, left in points
+            if op in ("GRID", "BOX", "OUTLINE"):
+                if op == "GRID" or r == r0:
+                    b[0] = max(b[0], width)
+                if op == "GRID" or r == r1:
+                    b[2] = max(b[2], width)
+                if op == "GRID" or c == c0:
+                    b[3] = max(b[3], width)
+                if op == "GRID" or c == c1:
+                    b[1] = max(b[1], width)
+            elif op == "INNERGRID":
+                if r > r0:
+                    b[0] = max(b[0], width)
+                if c > c0:
+                    b[3] = max(b[3], width)
+            elif op == "LINEABOVE":
+                b[0] = max(b[0], width)
+            elif op == "LINEBELOW":
+                b[2] = max(b[2], width)
+            elif op == "LINEBEFORE":
+                b[3] = max(b[3], width)
+            elif op == "LINEAFTER":
+                b[1] = max(b[1], width)
+    for cmd in getattr(table, "_bkgrndcmds", []):
+        if cmd[0] == "BACKGROUND":
+            for r, c, *_ in each(cmd[1], cmd[2]):
+                cells[r][c]["bg"] = _colour(cmd[3])
+    for cmd in getattr(table, "_spanCmds", []):
+        c0, r0 = _index(cmd[1][0], n_cols), _index(cmd[1][1], n_rows)
+        c1, r1 = _index(cmd[2][0], n_cols), _index(cmd[2][1], n_rows)
+        if not (0 <= r0 < n_rows and 0 <= c0 < n_cols):
+            continue
+        cells[r0][c0]["span"] = [c1 - c0 + 1, r1 - r0 + 1]
+        for r in range(r0, min(r1, n_rows - 1) + 1):
+            for c in range(c0, min(c1, n_cols - 1) + 1):
+                if (r, c) != (r0, c0):
+                    cells[r][c]["skip"] = True
+    return {"t": "table", "cols": cols, "width": _mm(total), "rows": cells}
+
+
+def describe(flows: list) -> list:
+    """The flowables as plain data the designer page draws: paragraphs, tables (with their
+    ruled lines, shading and joined cells), images and spaces, in mm and points."""
+    out = []
+    for flow in flows:
+        if isinstance(flow, Paragraph):
+            out.append(_paragraph(flow))
+        elif isinstance(flow, Table):
+            out.append(_table(flow))
+        elif isinstance(flow, Image):
+            out.append(_image(flow))
+        elif isinstance(flow, HRFlowable):
+            out.append({"t": "rule"})
+        elif hasattr(flow, "_content"):  # KeepTogether and the like
+            out.extend(describe(list(flow._content)))
+        else:
+            try:
+                _, h = flow.wrap(PAGE_W_MM * mm, _BIG)
+            except Exception:  # noqa: BLE001
+                h = 0
+            out.append({"t": "space", "h": _mm(h)})
+    return out

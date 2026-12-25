@@ -80,7 +80,7 @@ def test_the_po_prints_from_the_saved_layout(admin, approved):
     assert pdf.index(b"Subtotal") < pdf.index(b"VAT Total (18%)") < pdf.index(b"Grand Total")
     for gone in (b"Managing Director", b"Checked By", b"DRAFT"):
         assert gone not in pdf, gone
-    assert print_templates.layout_for("quotation") is None
+    assert print_templates.current("quotation") is None
 
 
 def test_a_po_not_approved_keeps_its_mark(admin, po):

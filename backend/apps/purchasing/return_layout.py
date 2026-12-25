@@ -34,13 +34,14 @@ BLOCKS = [
 STANDARD = {
     "blocks": [
         {"key": "letterhead", "x": 0, "y": 0, "w": 182, "h": 24, "size": 9, "align": "center"},
-        {"key": "title", "x": 0, "y": 26, "w": 182, "h": 10, "size": 18, "align": "left"},
+        {"key": "title", "x": 0, "y": 26, "w": 182, "h": 10, "size": 18, "align": "right"},
         {"key": "supplier", "x": 0, "y": 38, "w": 90, "h": 30, "size": 9, "align": "left"},
         {"key": "facts", "x": 92, "y": 38, "w": 90, "h": 40, "size": 9, "align": "left"},
         {"key": "reason", "x": 0, "y": 81, "w": 182, "h": 10, "size": 9, "align": "left"},
         {"key": "lines", "x": 0, "y": 94, "w": 182, "h": 100, "size": 9, "align": "left"},
         {"key": "signatures", "x": 0, "y": 212, "w": 182, "h": 20, "size": 9, "align": "left"},
-    ]
+    ],
+    "table_height": "fixed",
 }
 
 

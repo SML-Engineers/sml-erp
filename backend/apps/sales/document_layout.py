@@ -45,7 +45,8 @@ STANDARD = {
         {"key": "notes", "x": 0, "y": 193, "w": 182, "h": 20, "size": 9, "align": "left"},
         {"key": "closing", "x": 0, "y": 216, "w": 182, "h": 34, "size": 9, "align": "left"},
         {"key": "slogan", "x": 0, "y": 253, "w": 182, "h": 8, "size": 11, "align": "center"},
-    ]
+    ],
+    "table_height": "fixed",
 }
 
 # The proforma has more references (your PO, the quotation), more terms (ports) and the
@@ -61,7 +62,8 @@ PROFORMA_STANDARD = {
         {"key": "notes", "x": 0, "y": 203, "w": 182, "h": 18, "size": 9, "align": "left"},
         {"key": "closing", "x": 0, "y": 223, "w": 182, "h": 34, "size": 9, "align": "left"},
         {"key": "slogan", "x": 0, "y": 259, "w": 182, "h": 8, "size": 11, "align": "center"},
-    ]
+    ],
+    "table_height": "fixed",
 }
 
 

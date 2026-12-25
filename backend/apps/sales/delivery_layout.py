@@ -37,7 +37,8 @@ STANDARD = {
         {"key": "transport", "x": 0, "y": 176, "w": 182, "h": 15, "size": 9, "align": "left"},
         {"key": "signatures", "x": 0, "y": 195, "w": 182, "h": 40, "size": 9, "align": "left"},
         {"key": "slogan", "x": 0, "y": 241, "w": 182, "h": 8, "size": 9, "align": "center"},
-    ]
+    ],
+    "table_height": "fixed",
 }
 
 

@@ -17,12 +17,14 @@ from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 
+from . import print_layout
 from .access import effective_access
 from .audit import audit_context
 from .models import PrintDesign, PrintTemplate, User
 from .print_layout import ALIGN, PAGE_H_MM, PAGE_W_MM
 
 MAX_TEXT_BLOCKS = 10
+TABLE_HEIGHTS = ("fit", "fixed")  # the items table shrinks to its items, or keeps its box
 MAX_DESIGNS = 20  # named templates per document, archived ones not counted
 
 
@@ -213,15 +215,17 @@ def current(document: str, chosen: PrintDesign | None = None) -> PrintTemplate |
     return PrintTemplate.objects.filter(design=target).order_by("-version").first()
 
 
-def layout_for(document: str) -> dict | None:
-    """The layout to print with, or None for the standard print: the template chosen for this
-    print if there is one, otherwise the document's default template."""
+def layout_for(document: str) -> dict:
+    """The layout to print with: the template chosen for this print if there is one,
+    otherwise the document's default template; a template never saved prints the standard
+    layout. Every print goes through the layout, so the designer shows what prints (owner,
+    25 Dec 2026)."""
     chosen = None
     wanted = _chosen.get()
     if wanted is not None:
         chosen = PrintDesign.objects.filter(pk=wanted, document=document, archived=False).first()
     found = current(document, chosen)
-    return found.layout if found else None
+    return found.layout if found else kind(document).standard
 
 
 def _number(value, name: str, low: float, high: float) -> float:
@@ -279,7 +283,10 @@ def clean(document: str, layout) -> dict:
         raise TemplateError(f"The layout must have every block: {', '.join(missing)} missing.")
     if texts > MAX_TEXT_BLOCKS:
         raise TemplateError(f"At most {MAX_TEXT_BLOCKS} text blocks.")
-    return {"blocks": out}
+    cleaned = {"blocks": out}
+    if layout.get("table_height") in TABLE_HEIGHTS:
+        cleaned["table_height"] = layout["table_height"]
+    return cleaned
 
 
 def save(user: User, document: str, layout, note: str = "", design_id=None) -> PrintTemplate:
@@ -404,6 +411,22 @@ def preview(user: User, document: str, layout) -> bytes:
             f"Make a {spec.label.lower()} first: the preview prints the latest one."
         )
     return spec.print_with(sample, clean(document, layout))
+
+
+def contents(user: User, document: str, layout) -> dict:
+    """What each block of the layout prints for the latest real document, described for the
+    designer page (so it shows the document as it will print), with the height each block
+    needs. Only for those who may change layouts: it shows a real document."""
+    _refuse_unless_editor(user)
+    spec = kind(document)
+    cleaned = clean(document, layout)
+    sample = spec.sample()
+    if sample is None:
+        return {"sample": None, "blocks": {}}
+    with print_layout.capturing() as found:
+        spec.print_with(sample, cleaned)
+    name = getattr(sample, "number", "") or getattr(sample, "label", "") or f"#{sample.pk}"
+    return {"sample": f"{spec.label} {name}", "blocks": found}
 
 
 def _designs(document: str) -> list[dict]:

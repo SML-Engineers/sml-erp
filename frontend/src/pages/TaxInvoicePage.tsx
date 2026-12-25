@@ -22,6 +22,7 @@ import SendEmailForm from "../components/SendEmailForm";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { factoryToday, formatDate, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import { PrintLink } from "../components/PrintLink";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -282,9 +283,9 @@ function Actions({ invoice }: { invoice: InvoiceDetail }) {
         <p className="muted">{t("ti.openingNote")}</p>
       ) : (
         <p>
-          <a className="button-link secondary" href={invoicePdfUrl(invoice.id)} target="_blank" rel="noreferrer">
+          <PrintLink document="tax_invoice" href={invoicePdfUrl(invoice.id)}>
             {invoice.status === "draft" ? t("ti.preview") : t("ti.pdf")}
-          </a>
+          </PrintLink>
         </p>
       )}
       {/* Retest round 6 (owner: warn, do not refuse): a VAT invoice to a customer with no TIN. */}

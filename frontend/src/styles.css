@@ -1764,6 +1764,7 @@ ul.plain-list li {
 .designer-page {
   position: relative;
   width: 100%;
+  container-type: inline-size;
   /* The page being designed is paper: white in light and dark mode alike. */
   background: #fff;
   color: #1d2433;
@@ -1815,6 +1816,74 @@ ul.plain-list li {
 .designer-side {
   display: grid;
   gap: 12px;
+}
+
+/* A block drawn with what it prints (owner, 25 Dec 2026): the paper shows through, the box is a
+   thin outline, and its name shows in a small tag when picked or pointed at. */
+.designer-page .designer-block.has-contents {
+  background: transparent;
+  padding: 0;
+  font-family: Helvetica, Arial, sans-serif;
+  color: #000;
+  border-color: rgba(120, 130, 150, 0.45);
+}
+
+.designer-page .designer-block.has-contents.is-table {
+  background: rgba(70, 90, 160, 0.04);
+}
+
+.designer-page .designer-block.has-contents.is-selected,
+.designer-page .designer-block.has-contents:focus-visible {
+  border-color: var(--color-primary);
+}
+
+.designer-page .designer-block.is-too-small {
+  border: 2px solid var(--color-danger-fill);
+}
+
+.designer-page .designer-printed {
+  pointer-events: none;
+}
+
+.designer-page .designer-printed div {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.designer-page .designer-table {
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.designer-page .designer-tag {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 1px 4px;
+  font-size: 10px;
+  font-family: system-ui, sans-serif;
+  color: #fff;
+  background: var(--color-primary);
+  pointer-events: none;
+}
+
+.designer-page .designer-block.has-contents.is-selected .designer-tag,
+.designer-page .designer-block.has-contents:hover .designer-tag {
+  display: block;
+}
+
+.designer-page .designer-block:not(.has-contents) .designer-tag {
+  display: none !important;
+}
+
+/* Where the items table of the sample document ends. */
+.designer-page .designer-table-end {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed var(--color-primary);
+  pointer-events: none;
 }
 
 @media (max-width: 900px) {

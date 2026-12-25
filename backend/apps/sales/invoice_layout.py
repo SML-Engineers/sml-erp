@@ -37,13 +37,14 @@ STANDARD = {
         {"key": "letterhead", "x": 0, "y": 0, "w": 182, "h": 20, "size": 9, "align": "center"},
         {"key": "title", "x": 0, "y": 22, "w": 182, "h": 9, "size": 15, "align": "center"},
         {"key": "number", "x": 0, "y": 33, "w": 182, "h": 8, "size": 9, "align": "left"},
-        {"key": "parties", "x": 0, "y": 41, "w": 182, "h": 40, "size": 9, "align": "left"},
-        {"key": "supply", "x": 0, "y": 81, "w": 182, "h": 14, "size": 9, "align": "left"},
-        {"key": "lines", "x": 0, "y": 99, "w": 182, "h": 100, "size": 9, "align": "left"},
-        {"key": "words", "x": 0, "y": 202, "w": 182, "h": 12, "size": 9, "align": "left"},
-        {"key": "notes", "x": 0, "y": 215, "w": 182, "h": 14, "size": 9, "align": "left"},
-        {"key": "signatures", "x": 0, "y": 236, "w": 182, "h": 12, "size": 9, "align": "left"},
-    ]
+        {"key": "parties", "x": 0, "y": 41, "w": 182, "h": 30, "size": 9, "align": "left"},
+        {"key": "supply", "x": 0, "y": 71, "w": 182, "h": 14, "size": 9, "align": "left"},
+        {"key": "lines", "x": 0, "y": 88, "w": 182, "h": 100, "size": 9, "align": "left"},
+        {"key": "words", "x": 0, "y": 191, "w": 182, "h": 12, "size": 9, "align": "left"},
+        {"key": "notes", "x": 0, "y": 204, "w": 182, "h": 14, "size": 9, "align": "left"},
+        {"key": "signatures", "x": 0, "y": 224, "w": 182, "h": 16, "size": 9, "align": "left"},
+    ],
+    "table_height": "fixed",
 }
 
 

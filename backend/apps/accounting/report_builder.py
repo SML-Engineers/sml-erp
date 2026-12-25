@@ -481,6 +481,34 @@ def _po_lines(user: User) -> QuerySet:
     )
 
 
+def _purchase_request_lines(user: User) -> QuerySet:
+    from apps.purchasing import requests
+    from apps.purchasing.models import PurchaseRequestLine
+
+    return PurchaseRequestLine.objects.filter(request__in=requests.visible(user))
+
+
+def _production_orders(user: User) -> QuerySet:
+    from django.db.models import DecimalField, OuterRef, Subquery
+    from django.db.models.functions import Coalesce, Greatest
+
+    from apps.production import orders
+    from apps.production.models import ProductionReceipt
+
+    made = (
+        ProductionReceipt.objects.filter(order=OuterRef("pk"), undone=False, item=OuterRef("item"))
+        .values("order")
+        .annotate(t=Sum("quantity"))
+        .values("t")
+    )
+    qty = DecimalField(max_digits=18, decimal_places=3)
+    return (
+        orders.visible(user)
+        .annotate(made=Coalesce(Subquery(made, output_field=qty), ZERO, output_field=qty))
+        .annotate(to_make=Greatest(F("quantity") - F("made"), ZERO, output_field=qty))
+    )
+
+
 def _grn_lines(user: User) -> QuerySet:
     from apps.inventory import receipts
     from apps.inventory.models import GoodsReceiptLine
@@ -780,6 +808,51 @@ LINE_SOURCES = {
         ),
         division_field="invoice__division__code",
     ),
+    "purchase_request_lines": Source(
+        "purchase_request_lines",
+        "Purchase request lines",
+        "purchasing",
+        "request__created_at__date",
+        (
+            Field("date", "Raised on", "request__created_at__date", "date"),
+            Field("needed_by", "Needed by", "request__needed_by", "date"),
+            Field("number", "Purchase request", "request__number"),
+            Field("division", "Division", "request__division__code"),
+            Field("status", "Status", "request__status"),
+            Field("supplier", "Suggested supplier", "request__supplier__name"),
+            Field("item_code", "Item code", "item__code"),
+            Field("item", "Item", "item__name"),
+            Field("unit", "Unit", "item__unit"),
+            Field("quantity", "Quantity", "quantity", "number"),
+            Field("from_reorder", "From reorder level", "request__from_reorder"),
+            Field("purchase_order", "Purchase order", "request__purchase_order__number"),
+            Field("raised_by", "Raised by", "request__created_by__username"),
+        ),
+        division_field="request__division__code",
+    ),
+    "production_orders": Source(
+        "production_orders",
+        "Production orders",
+        ("production_planning", "shop_floor"),
+        "created_at__date",
+        (
+            Field("date", "Created on", "created_at__date", "date"),
+            Field("released", "Released on", "released_at__date", "date"),
+            Field("completed", "Completed on", "completed_at__date", "date"),
+            Field("number", "Production order", "number"),
+            Field("division", "Division", "division__code"),
+            Field("status", "Status", "status"),
+            Field("purpose", "For", "purpose"),
+            Field("item_code", "Item code", "item__code"),
+            Field("item", "Item", "item__name"),
+            Field("mould", "Mould", "mould__code"),
+            Field("customer", "Customer", "sales_line__order__customer__name"),
+            Field("sales_order", "Sales order", "sales_line__order__number"),
+            Field("quantity", "Quantity", "quantity", "number"),
+            Field("made", "Good pieces made", "made", "number"),
+            Field("to_make", "Still to make", "to_make", "number"),
+        ),
+    ),
 }
 SOURCES.update(MORE_SOURCES)
 SOURCES.update(LINE_SOURCES)
@@ -806,6 +879,8 @@ QUERIES = {
     "fixed_assets": _fixed_assets,
     "invoice_lines": _invoice_lines,
     "supplier_invoice_lines": _supplier_invoice_lines,
+    "purchase_request_lines": _purchase_request_lines,
+    "production_orders": _production_orders,
 }
 
 # Ready-made reports to start from.
@@ -971,6 +1046,56 @@ PRESETS = [
             "columns": ["code", "name", "division", "cost", "accumulated", "book_value"],
             "filters": [{"field": "status", "op": "equals", "value": "active"}],
             "group_by": "asset_class",
+        },
+    },
+    # From SAP's list (owner, 25 Dec 2026): purchase orders by item and by supplier (ME2M,
+    # ME2L), purchase requests still open (ME5A), production orders (COOIS).
+    {
+        "name": "Purchase orders this year, by item",
+        "definition": {
+            "source": "po_lines",
+            "columns": ["number", "date", "supplier", "quantity", "received", "amount_lkr"],
+            "filters": [
+                {"field": "date", "op": "in", "value": "this_year"},
+                {"field": "status", "op": "not", "value": "cancelled"},
+                {"field": "status", "op": "not", "value": "revised"},
+            ],
+            "group_by": "item",
+        },
+    },
+    {
+        "name": "Purchase orders this year, by supplier",
+        "definition": {
+            "source": "po_lines",
+            "columns": ["number", "date", "item", "quantity", "received", "amount_lkr"],
+            "filters": [
+                {"field": "date", "op": "in", "value": "this_year"},
+                {"field": "status", "op": "not", "value": "cancelled"},
+                {"field": "status", "op": "not", "value": "revised"},
+            ],
+            "group_by": "supplier",
+        },
+    },
+    {
+        "name": "Purchase requests not yet ordered",
+        "definition": {
+            "source": "purchase_request_lines",
+            "columns": ["number", "date", "needed_by", "item", "quantity", "status"],
+            "filters": [
+                {"field": "status", "op": "not", "value": "ordered"},
+                {"field": "status", "op": "not", "value": "cancelled"},
+                {"field": "status", "op": "not", "value": "rejected"},
+            ],
+            "group_by": "division",
+        },
+    },
+    {
+        "name": "Production orders still to make",
+        "definition": {
+            "source": "production_orders",
+            "columns": ["number", "released", "item", "customer", "quantity", "made", "to_make"],
+            "filters": [{"field": "status", "op": "equals", "value": "released"}],
+            "group_by": "division",
         },
     },
 ]

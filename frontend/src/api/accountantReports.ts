@@ -99,6 +99,7 @@ export const PATHS = {
   voided: "/reports/voided-deleted/",
   vat: "/reports/vat-exceptions/",
   fx: "/reports/exchange-gains/",
+  fa: "/fixed-assets/balances/",
 } as const;
 export const pnlColumns = get<PnlColumns>(PATHS.cols);
 export const equityChanges = get<EquityChanges>(PATHS.eq);

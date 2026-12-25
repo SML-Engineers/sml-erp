@@ -9,6 +9,7 @@ import {
   clearReceived,
   listDeposits,
   listIssued,
+  listMissing,
   listReceived,
   makeDeposit,
   returnReceived,
@@ -16,6 +17,7 @@ import {
   type ReceivedCheque,
 } from "../api/cheques";
 import { ApiError } from "../api/client";
+import ExportLinks from "../components/ExportLinks";
 import { listPayAccounts } from "../api/payments";
 import { formatDecimal, sumDecimal } from "../lib/decimal";
 import { useSure } from "../components/ConfirmDialog";
@@ -44,7 +46,8 @@ const ISSUED = ["issued", "cleared", "spoiled"] as const;
 export default function ChequesPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "issued" ? "issued" : "received";
+  const asked = params.get("tab");
+  const tab = asked === "issued" || asked === "missing" ? asked : "received";
   return (
     <main className="page">
       <h1>{t("cheques.title")}</h1>
@@ -68,8 +71,17 @@ export default function ChequesPage() {
         >
           {t("cheques.issued")}
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "missing"}
+          className={tab === "missing" ? undefined : "secondary"}
+          onClick={() => setParams({ tab: "missing" }, { replace: true })}
+        >
+          {t("cheques.missing")}
+        </button>
       </div>
-      {tab === "received" ? <Received /> : <Issued />}
+      {tab === "received" ? <Received /> : tab === "issued" ? <Issued /> : <Missing />}
     </main>
   );
 }
@@ -375,5 +387,42 @@ function IssuedRow({ row }: { row: IssuedCheque }) {
         <ErrorLine error={clear.error} />
       </td>
     </tr>
+  );
+}
+
+function Missing() {
+  const { t } = useTranslation();
+  const rows = useQuery({ queryKey: [...chequesKey, "missing"], queryFn: listMissing });
+  return (
+    <section className="panel" aria-label={t("cheques.missing")}>
+      <p className="muted">{t("cheques.missingHelp")}</p>
+      <ExportLinks path="/cheques/missing/" label={t("cheques.missing")} />
+      <ErrorLine error={rows.error} />
+      {rows.data && rows.data.length === 0 && <p role="status">{t("cheques.noneMissing")}</p>}
+      {rows.data && rows.data.length > 0 && (
+        <div className="table-wrap">
+          <table aria-label={t("cheques.missing")}>
+            <thead>
+              <tr>
+                <th>{t("cheques.bankAccount")}</th>
+                <th>{t("cheques.number")}</th>
+                <th>{t("cheques.status")}</th>
+                <th>{t("cheques.reason")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.data.map((r) => (
+                <tr key={`${r.account}-${r.number}`}>
+                  <td>{r.account}</td>
+                  <td className="mono">{r.number}</td>
+                  <td>{r.status}</td>
+                  <td>{r.reason}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }

@@ -3,9 +3,11 @@ import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 
 import { BUCKETS, getAging, receivablesKey, type AgingRow } from "../api/receivables";
+import BarChart from "../components/BarChart";
 import DataTable from "../components/DataTable";
 import ExportLinks from "../components/ExportLinks";
 import DetailArrow from "../components/DetailArrow";
+import { sumDecimal } from "../lib/decimal";
 
 /** Receivables aging (P2-08): what each customer owes on its invoices by days past due, next
  * to its ledger balance. Each customer opens its statement. */
@@ -36,6 +38,12 @@ export default function ReceivablesPage() {
         <ExportLinks path="/receivables/aging/" params={{ as_at: asAt }} label={t("ar.title")} />{" "}
         <Link to="/credit-holds">{t("holds.title")}</Link>
       </div>
+      {aging.data && aging.data.rows.length > 0 && (
+        <BarChart
+          label={t("common.agingChart")}
+          bars={BUCKETS.map((b) => ({ label: t(`ar.buckets.${b}`), value: sumDecimal(aging.data!.rows.map((r) => r[b])) }))}
+        />
+      )}
       {aging.data && (
         <DataTable<AgingRow>
           label={t("ar.title")}

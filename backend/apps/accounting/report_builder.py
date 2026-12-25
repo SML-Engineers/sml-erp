@@ -579,6 +579,7 @@ MORE_SOURCES = {
             Field("division", "Division", "note__order__division__code"),
             Field("status", "Status", "note__status"),
             Field("vehicle", "Vehicle no.", "note__vehicle_no"),
+            Field("ship_to", "Delivered to (address)", "note__delivery_address"),
             Field("description", "Description", "order_line__description"),
             Field("item", "Item code", "item__code"),
             Field("quantity", "Quantity", "quantity", "number"),
@@ -695,7 +696,93 @@ MORE_SOURCES = {
         ),
     ),
 }
+
+
+def _invoice_lines(user: User) -> QuerySet:
+    from apps.sales import invoices
+    from apps.sales.models import TaxInvoiceLine
+
+    return TaxInvoiceLine.objects.filter(
+        invoice__in=invoices.visible(user).exclude(status="draft")
+    ).annotate(amount_lkr=_lkr("amount", "invoice__exchange_rate"))
+
+
+def _supplier_invoice_lines(user: User) -> QuerySet:
+    from django.db.models import DecimalField, Value
+    from django.db.models.functions import Coalesce
+
+    from apps.purchasing import invoices
+    from apps.purchasing.models import SupplierInvoiceLine
+
+    # An LKR invoice keeps no rate.
+    one = Value(Decimal("1"), output_field=DecimalField(max_digits=18, decimal_places=6))
+    return (
+        SupplierInvoiceLine.objects.filter(invoice__in=invoices.visible(user))
+        .annotate(rate_lkr=Coalesce("invoice__exchange_rate", one))
+        .annotate(amount_lkr=_lkr("amount", "rate_lkr"))
+    )
+
+
+# Group 2 and 3 of the QuickBooks lists (owner, 25 Dec 2026): sales by item and customer in
+# detail, and purchases by item and supplier in detail.
+LINE_SOURCES = {
+    "invoice_lines": Source(
+        "invoice_lines",
+        "Customer invoice lines",
+        "sales",
+        "invoice__invoice_date",
+        (
+            Field("date", "Invoice date", "invoice__invoice_date", "date"),
+            Field("number", "Invoice", "invoice__number"),
+            Field("customer", "Customer", "invoice__customer__name"),
+            Field("division", "Division", "invoice__division__code"),
+            Field("status", "Status", "invoice__status"),
+            Field(
+                "salesperson",
+                "Salesperson (quotation)",
+                "invoice__order__quotation__created_by__full_name",
+            ),
+            Field("product_code", "Product code", "product_code"),
+            Field("description", "Description", "description"),
+            Field("unit", "Unit", "unit"),
+            Field("quantity", "Quantity", "quantity", "number"),
+            Field("rate", "Unit price", "rate", "money"),
+            Field("currency", "Currency", "invoice__currency__code"),
+            Field("amount", "Amount (currency)", "amount", "money"),
+            Field("tax_code", "Tax code", "tax_code__code"),
+            Field("tax", "Tax (currency)", "tax_amount", "money"),
+            Field("amount_lkr", "Amount before tax (LKR)", "amount_lkr", "money"),
+            Field("account", "Sales account", "account__name"),
+        ),
+        division_field="invoice__division__code",
+    ),
+    "supplier_invoice_lines": Source(
+        "supplier_invoice_lines",
+        "Supplier invoice lines",
+        "vouchers",
+        "invoice__invoice_date",
+        (
+            Field("date", "Invoice date", "invoice__invoice_date", "date"),
+            Field("number", "Our number", "invoice__number"),
+            Field("invoice_no", "Supplier's number", "invoice__invoice_no"),
+            Field("supplier", "Supplier", "invoice__supplier__name"),
+            Field("division", "Division", "invoice__division__code"),
+            Field("status", "Status", "invoice__status"),
+            Field("item", "Item code", "item__code"),
+            Field("item_name", "Item", "item__name"),
+            Field("quantity", "Quantity", "quantity", "number"),
+            Field("unit_price", "Unit price", "unit_price", "money"),
+            Field("currency", "Currency", "invoice__currency__code"),
+            Field("amount", "Amount (currency)", "amount", "money"),
+            Field("tax_code", "Tax code", "tax_code__code"),
+            Field("tax", "Tax (currency)", "tax_amount", "money"),
+            Field("amount_lkr", "Amount before tax (LKR)", "amount_lkr", "money"),
+        ),
+        division_field="invoice__division__code",
+    ),
+}
 SOURCES.update(MORE_SOURCES)
+SOURCES.update(LINE_SOURCES)
 
 QUERIES = {
     "journal_lines": _journal_lines,
@@ -717,6 +804,8 @@ QUERIES = {
     "grn_lines": _grn_lines,
     "inspections": _inspections,
     "fixed_assets": _fixed_assets,
+    "invoice_lines": _invoice_lines,
+    "supplier_invoice_lines": _supplier_invoice_lines,
 }
 
 # Ready-made reports to start from.

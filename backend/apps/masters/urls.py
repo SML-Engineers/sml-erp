@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import banking_views as bv
+from . import contact_views as ct
 from . import costing_views as co
 from . import currency_views as cv
 from . import customer_views as cu
@@ -80,6 +81,8 @@ urlpatterns = [
         name="limit-withdraw",
     ),
     path("payees/", sv.SupplierListView.as_view(), name="payee-list"),
+    path("payees/contacts/", ct.SupplierContactsView.as_view(), name="payee-contacts"),
+    path("customers/contacts/", ct.CustomerContactsView.as_view(), name="customer-contacts"),
     path("payees/<int:pk>/", sv.SupplierDetailView.as_view(), name="payee-detail"),
     path(
         "payees/<int:pk>/bank-accounts/",

@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router";
 
 import { getStock, listMovements, stockKey, type StockRow } from "../api/stock";
 import DataTable from "../components/DataTable";
+import SimpleReport from "../components/SimpleReport";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import JournalLink from "../components/JournalLink";
 import DetailArrow from "../components/DetailArrow";
@@ -142,6 +143,30 @@ export default function StockPage() {
           </div>
         </section>
       )}
+      <h2>{t("istatus.title")}</h2>
+      <p className="muted">{t("istatus.help")}</p>
+      <div className="toolbar">
+        <label>
+          <input type="checkbox" checked={params.get("by") === "supplier"} onChange={(e) => set("by", e.target.checked ? "supplier" : "")} /> {t("istatus.bySupplier")}
+        </label>
+      </div>
+      <SimpleReport
+        path="/stock/status/"
+        params={{ by: params.get("by") ?? "" }}
+        label={t("istatus.title")}
+        columns={[
+          ...(params.get("by") === "supplier" ? [{ key: "supplier", label: t("istatus.supplier") }] : []),
+          { key: "code", label: t("istatus.code") },
+          { key: "name", label: t("istatus.item") },
+          { key: "unit", label: t("istatus.unit") },
+          { key: "on_hand", label: t("istatus.onHand"), kind: "number" as const },
+          { key: "on_order", label: t("istatus.onOrder"), kind: "number" as const },
+          { key: "available", label: t("istatus.available"), kind: "number" as const },
+          ...(params.get("by") === "supplier" ? [] : [{ key: "supplier", label: t("istatus.supplier") }]),
+          { key: "last_price", label: t("istatus.lastPrice") },
+          ...(stock.data?.sees_values ? [{ key: "value", label: t("istatus.value"), kind: "money" as const }] : []),
+        ]}
+      />
     </main>
   );
 }

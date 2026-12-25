@@ -7,6 +7,7 @@ import DataTable from "../components/DataTable";
 import SimpleReport from "../components/SimpleReport";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import JournalLink from "../components/JournalLink";
+import DetailArrow from "../components/DetailArrow";
 
 /** Stock on hand (spec 5A.3): balances worked out from the stock movements, with their value
  * at the PO price, and the movements behind them. */
@@ -56,9 +57,12 @@ export default function StockPage() {
               header: t("po.item"),
               value: (r) => `${r.item.code} ${r.item.name}`,
               cell: (r) => (
-                <button type="button" className="link-button" onClick={() => set("item", String(r.item.id))}>
-                  <span className="mono">{r.item.code}</span> {r.item.name}
-                </button>
+                <span className="with-arrow">
+                  <button type="button" className="link-button" onClick={() => set("item", String(r.item.id))}>
+                    <span className="mono">{r.item.code}</span> {r.item.name}
+                  </button>
+                  <DetailArrow kind="item" id={r.item.id} label={r.item.name} />
+                </span>
               ),
             },
             { id: "store", header: t("stock.store"), value: (r) => `${r.store.code} · ${t(`stock.kinds.${r.store.kind}`)}` },

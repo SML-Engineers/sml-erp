@@ -6,6 +6,7 @@ import { BUCKETS, getAging, receivablesKey, type AgingRow } from "../api/receiva
 import BarChart from "../components/BarChart";
 import DataTable from "../components/DataTable";
 import ExportLinks from "../components/ExportLinks";
+import DetailArrow from "../components/DetailArrow";
 import { sumDecimal } from "../lib/decimal";
 
 /** Receivables aging (P2-08): what each customer owes on its invoices by days past due, next
@@ -54,7 +55,12 @@ export default function ReceivablesPage() {
               id: "customer",
               header: t("quotations.customer"),
               value: (r) => `${r.code} ${r.customer}`,
-              cell: (r) => <Link to={`/receivables/${r.customer_id}`}>{`${r.code} ${r.customer}`}</Link>,
+              cell: (r) => (
+                <span className="with-arrow">
+                  <Link to={`/receivables/${r.customer_id}`}>{`${r.code} ${r.customer}`}</Link>
+                  <DetailArrow kind="customer" id={r.customer_id} label={r.customer} />
+                </span>
+              ),
             },
             ...BUCKETS.map((b) => ({ id: b, header: t(`ar.buckets.${b}`), value: (r: AgingRow) => r[b], money: true })),
             { id: "total", header: t("ar.total"), value: (r) => r.total, money: true },

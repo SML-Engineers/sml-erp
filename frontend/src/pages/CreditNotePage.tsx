@@ -26,6 +26,8 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { factoryToday, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import { PrintLink } from "../components/PrintLink";
+import RelationshipMapLink from "../components/RelationshipMapLink";
+import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -56,6 +58,7 @@ export default function CreditNotePage() {
     <main className="page">
       <p>
         <Link to="/credit-notes">{t("cn.backToList")}</Link>
+        <RelationshipMapLink kind="credit_note" id={Number(id)} />
       </p>
       <h1>{isNew ? t("cn.new") : data ? (data.number ? `${t("cn.one")} ${data.number}` : t("cn.draftNo", { id: data.id })) : t("cn.one")}</h1>
       {isNew && invoice.data && (
@@ -69,7 +72,7 @@ export default function CreditNotePage() {
       {data && (
         <>
           <p className="muted">
-            {creditNoteStatus(t, data)} · {data.customer.name} · <Link to={`/tax-invoices/${data.invoice.id}`}>{data.invoice.number}</Link>
+            {creditNoteStatus(t, data)} · <WithArrow kind="customer" id={data.customer.id}>{data.customer.name}</WithArrow> · <Link to={`/tax-invoices/${data.invoice.id}`}>{data.invoice.number}</Link>
             {data.journal_entry && (
               <>
                 {" · "}

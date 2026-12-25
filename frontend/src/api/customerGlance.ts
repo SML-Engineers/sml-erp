@@ -13,6 +13,8 @@ export interface GlanceOwed {
   credit_limit: string | null;
   headroom_lkr: string | null;
   over_limit: boolean;
+  /** As on the company snapshot: weighted by amount, over the last 364 days. */
+  days_to_pay: { average_days: string | null; average_late: string | null; paid_lkr: string };
   buckets: { key: Bucket; label: string; amount_lkr: string }[];
   open_invoices: {
     id: number;

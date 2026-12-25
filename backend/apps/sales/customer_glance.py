@@ -14,11 +14,12 @@ Each part follows the person's own rights and divisions, the same as the list it
 a part they may not see is left out (None), never shown with figures hidden from them.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.utils import timezone
 
+from apps.accounting import snapshot
 from apps.core.access import effective_access
 from apps.core.models import User
 from apps.masters.models import Customer
@@ -72,6 +73,8 @@ def _owed(user: User, customer: Customer, today: date) -> dict | None:
         # As the snapshot works it out: the limit less open invoices less advances held.
         "headroom_lkr": None if limit is None else _money(limit - owed),
         "over_limit": limit is not None and owed > limit,
+        # The company snapshot's figure, over the last 364 days, so the two pages agree.
+        "days_to_pay": snapshot.days_to_pay(user, today - timedelta(days=364), today, customer),
         "buckets": [
             {"key": key, "label": label, "amount_lkr": _money(buckets[key])}
             for key, label in receivables.BUCKETS

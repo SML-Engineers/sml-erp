@@ -30,6 +30,8 @@ import { formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import FileInput from "../components/FileInput";
+import RelationshipMapLink from "../components/RelationshipMapLink";
+import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -62,14 +64,15 @@ export default function GoodsReceiptPage() {
     <main className="page">
       <p>
         <Link to="/goods-receipts">{t("grn.backToList")}</Link>
+        <RelationshipMapLink kind="goods_receipt" id={Number(id)} />
       </p>
       <h1>{`${t("grn.one")} ${data?.number ?? ""}`}</h1>
       {data && (
         <>
           <p className="muted">
             {grnStatus(t, data)} · {data.receipt_date} · {data.division} · {t("grn.po")}{" "}
-            <Link to={`/purchase-orders/${data.purchase_order.id}`}>{data.purchase_order.label}</Link> · {data.supplier.code}{" "}
-            {data.supplier.name} · {t("grn.store")} {data.store}
+            <Link to={`/purchase-orders/${data.purchase_order.id}`}>{data.purchase_order.label}</Link> ·{" "}
+            <WithArrow kind="supplier" id={data.supplier.id} label={data.supplier.name}>{`${data.supplier.code} ${data.supplier.name}`}</WithArrow> · {t("grn.store")} {data.store}
           </p>
           {data.confirmed_by && data.confirmed_at && (
             <p className="muted">
@@ -163,7 +166,7 @@ function ReceiptForm({ grn }: { grn: GRNDetail }) {
             {grn.lines.map((l, i) => (
               <tr key={l.po_line}>
                 <td className="card-title">
-                  <span className="mono">{l.item.code}</span> {l.description}
+                  <span className="mono"><WithArrow kind="item" id={l.item.id}>{l.item.code}</WithArrow></span> {l.description}
                 </td>
                 <td className="num" data-label={t("grn.ordered")}>
                   {formatQuantity(l.ordered_quantity)} {l.unit}
@@ -252,7 +255,7 @@ function ReadOnly({ grn }: { grn: GRNDetail }) {
             {grn.lines.map((l) => (
               <tr key={l.line_no}>
                 <td>
-                  <span className="mono">{l.item.code}</span> {l.description}
+                  <span className="mono"><WithArrow kind="item" id={l.item.id}>{l.item.code}</WithArrow></span> {l.description}
                   {l.notes && <div className="muted">{l.notes}</div>}
                 </td>
                 <td className="num">{formatQuantity(l.outstanding_quantity)}</td>

@@ -7,6 +7,7 @@ import { can } from "../api/access";
 import type { CurrentUser } from "../api/auth";
 import { ApiError } from "../api/client";
 import { getJournal, journalKey, listJournal, reverseJournal, type JournalFilter } from "../api/journal";
+import { WithArrow } from "../components/DetailArrow";
 import DataTable from "../components/DataTable";
 import { formatDecimal, sumDecimal } from "../lib/decimal";
 import { useSure } from "../components/ConfirmDialog";
@@ -31,7 +32,10 @@ function ErrorLine({ error }: { error: unknown }) {
 export default function JournalPage({ me }: { me: CurrentUser }) {
   const { t } = useTranslation();
   const [params] = useSearchParams();
-  const start: JournalFilter = params.get("q") ? { q: params.get("q") ?? "" } : {};
+  const start: JournalFilter = {
+    ...(params.get("q") ? { q: params.get("q") ?? "" } : {}),
+    ...(params.get("account") ? { account: params.get("account") ?? "" } : {}),
+  };
   const [draft, setDraft] = useState<JournalFilter>(start);
   const [filter, setFilter] = useState<JournalFilter>(start);
   const [selected, setSelected] = useState<number | null>(params.get("entry") ? Number(params.get("entry")) : null);
@@ -68,7 +72,20 @@ export default function JournalPage({ me }: { me: CurrentUser }) {
           <input value={draft.q ?? ""} onChange={(e) => field("q")(e.target.value)} />
         </label>
         <button type="submit">{t("journal.show")}</button>
+        {filter.account && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setDraft(({ account: _, ...rest }) => rest);
+              setFilter(({ account: _, ...rest }) => rest);
+            }}
+          >
+            {t("journal.allAccounts")}
+          </button>
+        )}
       </form>
+      {filter.account && <p className="muted">{t("journal.oneAccount")}</p>}
 
       {entries.data && (
         <DataTable
@@ -166,8 +183,17 @@ function EntryPanel({ id, canReverse }: { id: number; canReverse: boolean }) {
             {e.lines.map((line) => (
               <tr key={line.line_no}>
                 <td>
-                  {`${line.account.number} ${line.account.name}`.trim()}
-                  {line.supplier && <span className="muted"> · {line.supplier.name}</span>}
+                  <WithArrow kind="account" id={line.account.id}>
+                    {`${line.account.number} ${line.account.name}`.trim()}
+                  </WithArrow>
+                  {line.supplier && (
+                    <span className="muted">
+                      {" · "}
+                      <WithArrow kind="supplier" id={line.supplier.id}>
+                        {line.supplier.name}
+                      </WithArrow>
+                    </span>
+                  )}
                 </td>
                 <td>{line.division ?? ""}</td>
                 <td>{line.description}</td>

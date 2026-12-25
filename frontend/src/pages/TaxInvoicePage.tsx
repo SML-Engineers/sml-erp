@@ -23,6 +23,8 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { factoryToday, formatDate, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import { PrintLink } from "../components/PrintLink";
+import RelationshipMapLink from "../components/RelationshipMapLink";
+import { WithArrow } from "../components/DetailArrow";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -46,12 +48,13 @@ export default function TaxInvoicePage() {
     <main className="page">
       <p>
         <Link to="/tax-invoices">{t("ti.backToList")}</Link>
+        <RelationshipMapLink kind="tax_invoice" id={Number(id)} />
       </p>
       <h1>{data ? (data.number ? `${t("ti.one")} ${data.number}` : t("ti.draftNo", { id: data.id })) : t("ti.one")}</h1>
       {data && (
         <>
           <p className="muted">
-            {invoiceStatus(t, data)} · {data.customer.name} ·{" "}
+            {invoiceStatus(t, data)} · <WithArrow kind="customer" id={data.customer.id}>{data.customer.name}</WithArrow> ·{" "}
             {data.order ? <Link to={`/sales-orders/${data.order.id}`}>{data.order.number}</Link> : t("ti.fromQuickBooks")}
             {data.journal_entry && (
               <>

@@ -69,6 +69,15 @@ function Tiles({ g }: { g: CustomerGlance }) {
             </span>
             {owed.credit_limit !== null && <span className="muted">{t("glance.ofLimit", { amount: formatDecimal(owed.credit_limit) })}</span>}
           </a>
+          <a className="tile" href="#receipts">
+            <span className="tile-label">{t("glance.daysToPay")}</span>
+            <span className="tile-figure">
+              {owed.days_to_pay.average_days === null ? "–" : t("glance.days", { days: owed.days_to_pay.average_days })}
+            </span>
+            <span className="muted">
+              {owed.days_to_pay.average_late === null ? t("glance.noPayments") : t("glance.daysLate", { days: owed.days_to_pay.average_late })}
+            </span>
+          </a>
         </>
       )}
       {orders && (

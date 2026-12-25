@@ -26,6 +26,8 @@ import { formatDate, formatDateTime } from "../lib/time";
 import { listQuotations } from "../api/quotations";
 import { cancelledNote } from "../lib/cancelled";
 import { useSure } from "../components/ConfirmDialog";
+import RelationshipMapLink from "../components/RelationshipMapLink";
+import { WithArrow } from "../components/DetailArrow";
 import IncotermMeaning from "../components/IncotermMeaning";
 
 function ErrorLine({ error }: { error: unknown }) {
@@ -49,6 +51,7 @@ export default function SalesOrderPage() {
     <main className="page">
       <p>
         <Link to="/sales-orders">{t("salesOrders.backToList")}</Link>
+        <RelationshipMapLink kind="sales_order" id={Number(id)} />
       </p>
       <h1>
         {t("salesOrders.order")} {data?.number}
@@ -56,7 +59,8 @@ export default function SalesOrderPage() {
       {data && (
         <>
           <p className="muted">
-            {salesOrderStatus(t, data)} · {data.order_date} · {data.division} · {data.customer.code} {data.customer.name}
+            {salesOrderStatus(t, data)} · {data.order_date} · {data.division} ·{" "}
+            <WithArrow kind="customer" id={data.customer.id} label={data.customer.name}>{`${data.customer.code} ${data.customer.name}`}</WithArrow>
             {data.quotation && (
               <>
                 {" · "}

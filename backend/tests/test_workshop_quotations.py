@@ -45,6 +45,7 @@ from .test_quotation_costing import (  # noqa: F401 - fixtures
     shaft,
     unilever,
 )
+from .test_quotations import vat  # noqa: F401 - fixture
 
 pytestmark = pytest.mark.django_db
 
@@ -373,6 +374,42 @@ def test_the_costing_workbook_has_the_offer_and_every_line(costed, executive):
     assert len(summary) == 2  # the line's quantity and its quantity break
     line = [c for row in book["Line 1"].iter_rows(values_only=True) for c in row if c]
     assert "Bearing 6205" in line and "FIT Fitter" in line
+
+
+def test_the_offer_sheet_reads_like_the_quotation(executive, unilever, rates, lathe, mill, vat):
+    """Owner's test, 25 Dec 2026: taxes one by one as on the quotation page, one total for an
+    LKR quotation and no exchange rate, "40" not "40.", and "Markup" as on the page."""
+    from apps.accounting.models import TaxCode
+
+    q = services.save(
+        executive,
+        None,
+        customer=unilever,
+        division=Division.objects.get(code="WS"),
+        lines=[
+            LineInput(
+                description="Knob",
+                quantity="40",
+                unit_price="1000",
+                tax_code=TaxCode.objects.get(code="VAT-SSCL"),
+            )
+        ],
+    )
+    costing.save(executive, q, 1, shaft(rates, lathe, mill))
+    book = load_workbook(io.BytesIO(costing_excel.costing_workbook(q)))
+    offer = book["Offer"]
+    labels = {row[8]: row[9] for row in offer.iter_rows(values_only=True) if row[8]}
+    assert labels["SSCL 2.5%"] == 1000 and labels["VAT 18%"] == 7380
+    assert "Taxes" not in labels and "Total in LKR" not in labels
+    assert labels["Total (LKR)"] == 48380
+    firsts = [row[0] for row in offer.iter_rows(values_only=True)]
+    assert "Exchange rate" not in firsts
+    quantity = next(c for row in offer.iter_rows() for c in row if c.value == 40)
+    assert quantity.number_format == "#,##0"
+    summary = [c for row in book["Costing summary"].iter_rows(values_only=True) for c in row]
+    assert "Markup" in summary and "Margin" not in summary
+    line = [c for row in book["Line 1"].iter_rows(values_only=True) for c in row]
+    assert "Markup % on cost" in line
 
 
 def test_only_those_who_see_the_costing_get_the_workbook(costed, other_executive):

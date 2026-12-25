@@ -16,12 +16,14 @@ import io
 import zipfile
 from decimal import Decimal, InvalidOperation
 
+from django.utils import timezone
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.utils.exceptions import InvalidFileException
 
 from . import costing
+from .document_pdf import tax_rows
 from .models import Quotation, QuotationCosting
 from .services import SalesError
 
@@ -29,6 +31,7 @@ MAX_BYTES = 5 * 1024 * 1024
 MAX_ITEMS = costing.MAX_MATERIAL_ITEMS
 MONEY = "#,##0.00"
 QTY = "#,##0.###"
+WHOLE = "#,##0"  # a whole quantity: "40", not Excel's "40." from QTY
 INTERNAL = "INTERNAL – contains costing. Do not send this workbook to the customer."
 BOLD = Font(bold=True)
 HEADER_FILL = PatternFill("solid", fgColor="DDE4EE")
@@ -167,11 +170,17 @@ def _heading(sheet, row: int, values: list) -> None:
         cell.alignment = Alignment(wrap_text=True, vertical="top")
 
 
+def _format(value, number_format: str) -> str:
+    if number_format == QTY and isinstance(value, (Decimal, int)) and value == int(value):
+        return WHOLE
+    return number_format
+
+
 def _put(sheet, row: int, values: list, formats: dict | None = None) -> None:
     for column, value in enumerate(values, start=1):
         cell = sheet.cell(row=row, column=column, value=value)
         if formats and column in formats:
-            cell.number_format = formats[column]
+            cell.number_format = _format(value, formats[column])
 
 
 def _widths(sheet, widths) -> None:
@@ -194,9 +203,10 @@ def _top(sheet, quotation: Quotation, title: str) -> int:
         ("Customer", f"{quotation.customer.code} {quotation.customer.name}"),
         ("Division", quotation.division.code),
         ("Currency", quotation.currency.code),
-        ("Exchange rate", quotation.exchange_rate),
         ("Status", status),
     ]
+    if quotation.currency.code != "LKR":
+        facts.insert(-1, ("Exchange rate", quotation.exchange_rate))
     for n, (label, value) in enumerate(facts, start=4):
         sheet.cell(row=n, column=1, value=label).font = BOLD
         cell = sheet.cell(row=n, column=2, value=value)
@@ -264,13 +274,21 @@ def _offer(workbook, quotation: Quotation) -> None:
                 money,
             )
     row += 2
-    for label, value in (
+    # Each tax with its rate, as on the quotation page and the printed quotation (SSCL is on
+    # the net amount, VAT on the net plus SSCL).
+    taxes = [
+        (f"{t['name']} {t['rate']}%", Decimal(t["amount"]))
+        for t in tax_rows(quotation.lines.select_related("tax_code"), quotation.quote_date)
+    ]
+    totals = [
         (f"Discount {quotation.discount_pct.normalize():f}%", quotation.discount_total),
         ("Subtotal", quotation.subtotal),
-        ("Taxes", quotation.tax_total),
+        *taxes,
         (f"Total ({currency})", quotation.total_amount),
-        ("Total (LKR)", quotation.total_lkr),
-    ):
+    ]
+    if currency != "LKR":
+        totals.append(("Total in LKR", quotation.total_lkr))
+    for label, value in totals:
         sheet.cell(row=row, column=9, value=label).font = BOLD
         sheet.cell(row=row, column=10, value=value).number_format = MONEY
         row += 1
@@ -299,7 +317,7 @@ SUMMARY_COLUMNS = [
     ("Direct cost", "direct_cost"),
     ("Overhead", "overhead"),
     ("Cost", "cost"),
-    ("Margin", "margin"),
+    ("Markup", "margin"),
     ("Tooling share", "tooling"),
     ("Suggested price (LKR)", "suggested_price_lkr"),
     ("Quoted price (LKR)", "quoted_price_lkr"),
@@ -312,7 +330,13 @@ def _summary(workbook, quotation: Quotation, lines) -> None:
     _heading(
         sheet,
         row,
-        ["Line", "Quantity", *(t for t, _k in SUMMARY_COLUMNS), "Margin on price %", "Below cost"],
+        [
+            "Line",
+            "Quantity",
+            *(t for t, _k in SUMMARY_COLUMNS),
+            "Margin of the price quoted (% of the price)",
+            "Below cost",
+        ],
     )
     formats = {n: MONEY for n in range(3, 3 + len(SUMMARY_COLUMNS))} | {2: QTY}
     for line, saved in lines:
@@ -354,7 +378,7 @@ def _line_sheet(workbook, quotation: Quotation, line, saved: QuotationCosting, a
     sheet = workbook.create_sheet(f"Line {line.line_no}")
     row = _top(sheet, quotation, f"Line {line.line_no}: {line.description[:80]}")
     sheet.cell(row=row, column=1, value="Quantity").font = BOLD
-    sheet.cell(row=row, column=2, value=line.quantity).number_format = QTY
+    sheet.cell(row=row, column=2, value=line.quantity).number_format = _format(line.quantity, QTY)
     sheet.cell(row=row + 1, column=1, value="Rates of").font = BOLD
     sheet.cell(row=row + 1, column=2, value=saved.rates_date).number_format = "dd/mm/yyyy"
     row += 3
@@ -461,7 +485,7 @@ def _line_sheet(workbook, quotation: Quotation, line, saved: QuotationCosting, a
     )
     for label, value in (
         ("Overhead % on direct cost", saved.overhead_pct),
-        ("Margin % on cost", saved.margin_pct),
+        ("Markup % on cost", saved.margin_pct),
     ):
         sheet.cell(row=row, column=1, value=label).font = BOLD
         sheet.cell(row=row, column=2, value=value)
@@ -473,9 +497,19 @@ def _line_sheet(workbook, quotation: Quotation, line, saved: QuotationCosting, a
     if analysis is not None and analysis.result:
         row += 1
         result = analysis.result
+        when = timezone.localtime(analysis.requested_at)
         sheet.cell(row=row, column=1, value="From the drawing (Claude's reading)").font = Font(
             bold=True, size=12
         )
+        row += 1
+        sheet.cell(
+            row=row,
+            column=1,
+            value=(
+                f"Claude's notes when it read the drawing on {when:%d/%m/%Y %H:%M}. They are "
+                "not updated afterwards: the costing above may already deal with them."
+            ),
+        ).font = Font(italic=True)
         row += 1
         for title, entries in (
             ("Summary", [result.get("summary", "")]),

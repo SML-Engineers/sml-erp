@@ -48,6 +48,7 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { addDays, daysBetween, factoryToday, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import FileInput from "../components/FileInput";
+import IncotermMeaning from "../components/IncotermMeaning";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -363,19 +364,25 @@ function QuotationForm({ quotation }: { quotation?: QuotationDetail }) {
       </label>
       <label>
         {t("quotations.leadTime")}
-        <input value={values.delivery_lead_time} maxLength={100} onChange={(e) => set("delivery_lead_time")(e.target.value)} />
+        <input value={values.delivery_lead_time} maxLength={100} inputMode="numeric" onChange={(e) => set("delivery_lead_time")(e.target.value)} />
       </label>
-      <label>
-        {t("customers.field.incoterm")}
-        <select value={values.incoterm} onChange={(e) => set("incoterm")(e.target.value)}>
-          <option value="">—</option>
-          {INCOTERMS.map((term) => (
-            <option key={term} value={term}>
-              {t(`customers.incoterms.${term}`)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="field-with-hint">
+        <label>
+          {t("customers.field.incoterm")}
+          <select
+            value={values.incoterm}
+            aria-describedby={values.incoterm ? "incoterm-meaning" : undefined}
+            onChange={(e) => set("incoterm")(e.target.value)}>
+            <option value="">—</option>
+            {INCOTERMS.map((term) => (
+              <option key={term} value={term}>
+                {t(`customers.incoterms.${term}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <IncotermMeaning id="incoterm-meaning" term={values.incoterm} />
+      </div>
       <label>
         {t("quotations.discountPct")}
         <input inputMode="decimal" className="num" value={values.discount_pct} placeholder="0" onChange={(e) => set("discount_pct")(e.target.value)} />
@@ -576,7 +583,12 @@ function ReadOnly({ quotation }: { quotation: QuotationDetail }) {
         {t("quotations.validUntil")} {quotation.valid_until}
         {quotation.payment_terms && ` · ${t("quotations.paymentTermsShort", { terms: quotation.payment_terms })}`}
         {quotation.incoterm && ` · ${quotation.incoterm}`}
-        {quotation.delivery_lead_time && ` · ${quotation.delivery_lead_time}`}
+        {quotation.delivery_lead_time &&
+          ` · ${
+            /^\d+$/.test(quotation.delivery_lead_time.trim())
+              ? t("quotations.leadTimeDays", { count: Number(quotation.delivery_lead_time) })
+              : quotation.delivery_lead_time
+          }`}
       </p>
       <div className="table-wrap">
         <table aria-label={t("quotations.lines")}>

@@ -1942,3 +1942,15 @@ input.key-input {
   border-radius: 8px;
   box-shadow: 0 4px 12px rgb(16 24 40 / 20%);
 }
+
+/* A form box with a short explanation under it, e.g. what the chosen delivery term means. */
+.field-with-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field-hint {
+  font-size: 0.8125rem;
+  font-weight: 400;
+}

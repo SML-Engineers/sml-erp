@@ -20,6 +20,11 @@ export interface LayoutBlock {
   font?: Font;
   bold?: boolean;
   colour?: string;
+  /** Lines and boxes ("line-…", "box-…"): thickness in points; a box's light fill. */
+  weight?: number;
+  fill?: string;
+  /** Pictures ("pic-…"): the uploaded picture. */
+  image?: number;
 }
 
 export type Font = "helvetica" | "times" | "courier";
@@ -55,7 +60,18 @@ export interface Design {
 
 /** What a block prints, described by the server for the designer (print_layout.describe). */
 export type Piece =
-  | { t: "p"; text: string; size: number; leading: number; bold: boolean; font?: Font; align: Align; colour: string | null; before: number; after: number }
+  | {
+      t: "p";
+      text: string;
+      size: number;
+      leading: number;
+      bold: boolean;
+      font?: Font;
+      align: Align;
+      colour: string | null;
+      before: number;
+      after: number;
+    }
   | { t: "table"; cols: (number | null)[]; width: number; rows: Cell[][] }
   | { t: "image"; src: string; w: number; h: number }
   | { t: "rule" }
@@ -109,46 +125,88 @@ export interface TemplatePage {
 }
 
 export const templatesKey = ["print-templates"] as const;
-export const templateKey = (document: string, design?: number | null) => ["print-templates", document, design ?? "default"] as const;
-export const choicesKey = (document: string) => ["print-templates", document, "choices"] as const;
+export const templateKey = (document: string, design?: number | null) =>
+  ["print-templates", document, design ?? "default"] as const;
+export const choicesKey = (document: string) =>
+  ["print-templates", document, "choices"] as const;
 
 const base = (document: string) => `/print-templates/${document}/`;
 const withDesign = (design?: number | null) => (design ? { design } : {});
 
 export function listTemplates() {
-  return apiGet<{ documents: TemplateSummary[]; can_edit: boolean }>("/print-templates/");
+  return apiGet<{ documents: TemplateSummary[]; can_edit: boolean }>(
+    "/print-templates/",
+  );
 }
 
 export function getTemplate(document: string, design?: number | null) {
-  return apiGet<TemplatePage>(`${base(document)}${design ? `?design=${design}` : ""}`);
+  return apiGet<TemplatePage>(
+    `${base(document)}${design ? `?design=${design}` : ""}`,
+  );
 }
 
-export function saveTemplate(document: string, layout: Layout, note: string, design?: number | null) {
-  return apiPost<TemplatePage>(base(document), { layout, note, ...withDesign(design) });
+export function saveTemplate(
+  document: string,
+  layout: Layout,
+  note: string,
+  design?: number | null,
+) {
+  return apiPost<TemplatePage>(base(document), {
+    layout,
+    note,
+    ...withDesign(design),
+  });
 }
 
 export function resetTemplate(document: string, design?: number | null) {
-  return apiPost<TemplatePage>(base(document), { reset: true, ...withDesign(design) });
+  return apiPost<TemplatePage>(base(document), {
+    reset: true,
+    ...withDesign(design),
+  });
 }
 
-export function restoreTemplate(document: string, version: number, design?: number | null) {
-  return apiPost<TemplatePage>(base(document), { restore: version, ...withDesign(design) });
+export function restoreTemplate(
+  document: string,
+  version: number,
+  design?: number | null,
+) {
+  return apiPost<TemplatePage>(base(document), {
+    restore: version,
+    ...withDesign(design),
+  });
 }
 
 /** A new named template, starting as a copy of another. */
-export function copyDesign(document: string, name: string, copyFrom?: number | null) {
-  return apiPost<TemplatePage>(`${base(document)}designs/`, { name, copy_from: copyFrom ?? null });
+export function copyDesign(
+  document: string,
+  name: string,
+  copyFrom?: number | null,
+) {
+  return apiPost<TemplatePage>(`${base(document)}designs/`, {
+    name,
+    copy_from: copyFrom ?? null,
+  });
 }
 
 export type DesignAction = "rename" | "make_default" | "archive" | "bring_back";
 
-export function changeDesign(document: string, design: number, action: DesignAction, name?: string) {
-  return apiPost<TemplatePage>(`${base(document)}designs/${design}/`, { action, ...(name !== undefined ? { name } : {}) });
+export function changeDesign(
+  document: string,
+  design: number,
+  action: DesignAction,
+  name?: string,
+) {
+  return apiPost<TemplatePage>(`${base(document)}designs/${design}/`, {
+    action,
+    ...(name !== undefined ? { name } : {}),
+  });
 }
 
 /** The templates anyone printing may choose from, the default first. */
 export function printChoices(document: string) {
-  return apiGet<{ templates: { id: number; name: string; is_default: boolean }[] }>(`${base(document)}choices/`);
+  return apiGet<{
+    templates: { id: number; name: string; is_default: boolean }[];
+  }>(`${base(document)}choices/`);
 }
 
 /** What each block prints for the latest real document (Admin and Director only). */
@@ -170,7 +228,11 @@ export function uploadImage(file: File, name: string) {
   const form = new FormData();
   form.append("file", file);
   form.append("name", name);
-  return apiUpload<{ id: number; images: PrintImage[] }>("/print-images/", form, "POST");
+  return apiUpload<{ id: number; images: PrintImage[] }>(
+    "/print-images/",
+    form,
+    "POST",
+  );
 }
 
 export function archiveImage(id: number) {

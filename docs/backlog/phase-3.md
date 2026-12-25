@@ -1030,7 +1030,7 @@ boxes; preview, reset and history; the Admin and the Director edit. About 15 PRs
     small, and marks where the items table ends. A box too small grows instead of its
     contents being left off (the invoice's signature lines were cut). "table_height":
     "fixed" (the standards) keeps the blocks below the table in place; "fit" moves them up.
-- [ ] **TD-11 Fonts, bold, colours, logo choice and ticks for single details** (owner, 25 Dec
+- [x] **TD-11 Fonts, bold, colours, logo choice and ticks for single details** (owner, 25 Dec
   2026). The tax invoice's required details can't be made too small or faint, or unticked.
-- [ ] **TD-12 Lines, boxes and pictures, with step-by-step undo and redo, a grid and zoom**
+- [x] **TD-12 Lines, boxes and pictures, with step-by-step undo and redo, a grid and zoom**
   (owner, 25 Dec 2026). Nothing may cover the tax invoice's required boxes.

@@ -2144,3 +2144,42 @@ input.key-input {
   margin-top: 8px;
   border: 1px solid var(--color-border);
 }
+
+/* Designer tools: zoom, grid, and lines, boxes and pictures (owner, 25 Dec 2026). */
+.designer-tools {
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.designer-zoom {
+  overflow: auto;
+  max-height: 80vh;
+}
+
+.designer-page.has-grid {
+  background-image:
+    linear-gradient(to right, rgba(29, 36, 51, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(29, 36, 51, 0.08) 1px, transparent 1px);
+}
+
+.designer-page .designer-block.is-shape {
+  background: transparent;
+  padding: 0;
+}
+
+.designer-page .designer-shape-line,
+.designer-page .designer-shape-box {
+  position: absolute;
+}
+
+.designer-page .designer-shape-box {
+  inset: 0;
+}
+
+.designer-page .designer-shape-picture {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}

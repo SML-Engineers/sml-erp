@@ -6227,7 +6227,9 @@
       "align": "Alignment",
       "text": "Text",
       "font": "Font",
-      "colour": "Colour"
+      "colour": "Colour",
+      "weight": "Thickness (pt)",
+      "fill": "Shade colour"
     },
     "align": {
       "left": "Left",
@@ -6310,6 +6312,29 @@
       "tin": "TIN",
       "vat_no": "VAT registration no.",
       "registration_no": "Business registration no."
+    },
+    "tools": "Designer tools",
+    "stepBack": "Undo",
+    "stepForward": "Redo",
+    "grid": "Show grid (5 mm)",
+    "snap": "Snap to",
+    "snapTo": "{{mm}} mm",
+    "snapOff": "Off",
+    "zoomOut": "Zoom out",
+    "zoomIn": "Zoom in",
+    "zoom": "{{zoom}}%",
+    "centre": "Centre on the page",
+    "fullWidth": "Full page width",
+    "addLine": "Add a line",
+    "addBox": "Add a box",
+    "addPicture": "Add a picture",
+    "uploadFirst": "Upload a picture under Letterhead first.",
+    "shaded": "Shade the inside",
+    "removeShape": "Remove",
+    "shapes": {
+      "line": "Line {{n}}",
+      "box": "Box {{n}}",
+      "pic": "Picture {{n}}"
     }
   },
   "notice": {

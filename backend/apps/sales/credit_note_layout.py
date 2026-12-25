@@ -15,7 +15,7 @@ from apps.core.models import Company
 from apps.core.print_layout import ALIGN
 from apps.vouchers.printing import Table, _logo
 
-from .credit_note_printing import _day, total_rows
+from .credit_note_printing import _day, printed_lines, total_rows
 from .document_pdf import GRID, SHADE, money, qty
 from .models import CreditNote
 
@@ -180,7 +180,7 @@ def contents(note: CreditNote, widths: dict[str, float]) -> dict:
                 _p(f"Amount ({unit})", head),
             ]
         ]
-        for line in note.lines.select_related("invoice_line"):
+        for line, amount in printed_lines(note):
             il = line.invoice_line
             per = "" if il.unit == "pcs" else f" {il.unit}"
             rows.append(
@@ -188,7 +188,7 @@ def contents(note: CreditNote, widths: dict[str, float]) -> dict:
                     _p(il.product_code, body),
                     _p(il.description, body),
                     _p(qty(line.quantity) + per if line.quantity else "", right),
-                    _p(money(line.amount), right),
+                    _p(money(amount), right),
                 ]
             )
         first_total = len(rows)

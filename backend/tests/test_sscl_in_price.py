@@ -360,3 +360,32 @@ def test_a_repeat_order_typed_in_takes_the_customer_s_setting(executive, custome
         ],
     )
     assert (o.sscl_in_price, o.total_amount) == (False, D("51561.79"))
+
+
+def test_the_credit_note_shows_ssc_l_inside_too_and_the_books_keep_it_apart(
+    executive, director, stores, accountant, customer, code
+):
+    from apps.sales import credit_note_printing, credit_notes
+
+    order = confirmed_order(executive, director, customer, code)
+    deliver(stores, order, "40")
+    invoice = invoices.issue(accountant, invoices.create(executive, order))
+    line = invoice.lines.get()
+    # The whole line back: its net 42,787.17, SSCL 909.23, VAT 7,865.35.
+    note = credit_notes.create(
+        executive,
+        invoice,
+        lines=[credit_notes.LineInput(line, line.net, "40")],
+        kind="return",
+        reason="Wrong material",
+    )
+    assert [(t.label, t.amount) for t in note.taxes.all()] == [
+        ("SSCL", D("909.23")),
+        ("VAT", D("7865.35")),
+    ]
+    assert note.total_amount == invoice.total_amount == D("51561.75")
+    text = credit_note_printing.render(note, compress=False)
+    for expected in (b"43,696.40", b"7,865.35", b"51,561.75"):
+        assert expected in text, expected
+    for hidden in (b"SSCL", b"909.23", b"42,787.17"):
+        assert hidden not in text, hidden

@@ -99,6 +99,7 @@ import WorkRulesPage from "./pages/WorkRulesPage";
 import HolidaysPage from "./pages/HolidaysPage";
 import PurchaseRequestsPage from "./pages/PurchaseRequestsPage";
 import ReorderPage from "./pages/ReorderPage";
+import StockAvailabilityPage from "./pages/StockAvailabilityPage";
 import StoresPage from "./pages/settings/StoresPage";
 import SalesOrdersPage from "./pages/SalesOrdersPage";
 import PayPage from "./pages/PayPage";
@@ -199,6 +200,7 @@ export default function App() {
         <Route path="purchase-requests" element={<WithMe page={(me) => <PurchaseRequestsPage me={me} />} />} />
         <Route path="purchase-requests/:id" element={<PurchaseRequestPage />} />
         <Route path="reorder" element={<ReorderPage />} />
+        <Route path="stock-to-promise" element={<StockAvailabilityPage />} />
         <Route path="cheques" element={<ChequesPage />} />
         <Route path="bank-statements" element={<BankStatementsPage />} />
         <Route path="reconciliation" element={<ReconciliationPage />} />

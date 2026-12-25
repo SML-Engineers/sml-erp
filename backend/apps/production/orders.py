@@ -24,7 +24,7 @@ from datetime import date
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.db import transaction
-from django.db.models import F, Q, QuerySet, Sum
+from django.db.models import Q, QuerySet, Sum
 from django.utils import timezone
 
 from apps.core.access import division_scope, effective_access
@@ -32,8 +32,9 @@ from apps.core.audit import audit_context
 from apps.core.models import Division, User
 from apps.core.notifications import notify
 from apps.core.numbering import NumberSeriesError, allocate
+from apps.inventory import availability
 from apps.inventory import items as item_master
-from apps.inventory.models import Item, StockMovement, Store
+from apps.inventory.models import Item
 from apps.purchasing import requests as purchase_requests
 from apps.purchasing.models import (
     PurchaseOrder,
@@ -493,8 +494,8 @@ def _lines(order: ProductionOrder) -> list[dict]:
 
 # Retest round 4: only what has been sent for approval counts as coming; a draft request or
 # purchase order nobody has sent must not hide a shortage.
-COMING = tuple(s for s in purchase_requests.COMING if s != PurchaseOrder.Status.DRAFT)
-REQUESTED = tuple(s for s in purchase_requests.REQUESTED if s != PurchaseRequest.Status.DRAFT)
+COMING = availability.PO_COMING
+REQUESTED = availability.REQUEST_SENT
 
 
 def requirements(order: ProductionOrder) -> list[dict]:
@@ -503,34 +504,10 @@ def requirements(order: ProductionOrder) -> list[dict]:
     lines = [x for x in _lines(order) if x["component"] is not None]
     items = {x["component"].pk for x in lines}
     division = order.division_id
-    stock = dict(
-        StockMovement.objects.filter(
-            item_id__in=items, store__kind=Store.Kind.MAIN, store__division_id=division
-        )
-        .values("item_id")
-        .annotate(total=Sum("quantity"))
-        .values_list("item_id", "total")
-    )
-    ordered = dict(
-        PurchaseOrderLine.objects.filter(
-            item_id__in=items,
-            order__division_id=division,
-            order__status__in=COMING,
-        )
-        .values("item_id")
-        .annotate(total=Sum(F("quantity") - F("received_quantity")))
-        .values_list("item_id", "total")
-    )
-    requested = dict(
-        PurchaseRequestLine.objects.filter(
-            item_id__in=items,
-            request__division_id=division,
-            request__status__in=REQUESTED,
-        )
-        .values("item_id")
-        .annotate(total=Sum("quantity"))
-        .values_list("item_id", "total")
-    )
+    # The shared stock figures (owner, 25 Dec 2026: one calculation for every stock page).
+    stock = {i: q for (i, _), q in availability.in_stock(items, {division}).items()}
+    ordered = {i: q for (i, _), q in availability.on_order(items, {division}).items()}
+    requested = {i: q for (i, _), q in availability.requested(items, {division}).items()}
     # Drafts nobody has sent yet are shown apart, as a reminder, but never cover a shortage.
     drafts = dict(
         PurchaseRequestLine.objects.filter(

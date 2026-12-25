@@ -363,6 +363,12 @@
     "welcome": "Welcome, {{name}}",
     "changePassword": "Change password",
     "language": "Language",
+    "theme": "Theme",
+    "themes": {
+      "system": "Same as this device",
+      "light": "Light",
+      "dark": "Dark"
+    },
     "timeNote": "Times are Sri Lanka time, 24-hour clock."
   },
   "table": {

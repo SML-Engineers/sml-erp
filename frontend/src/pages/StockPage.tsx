@@ -15,7 +15,10 @@ export default function StockPage() {
   const [params, setParams] = useSearchParams();
   const lots = params.get("lots") ?? "";
   const item = params.get("item") ?? "";
-  const stock = useQuery({ queryKey: [...stockKey, "on-hand", lots], queryFn: () => getStock({ lots }) });
+  // Stock at the end of a past day (owner, 25 Dec 2026, from SAP's MB5B).
+  const asAt = params.get("as_at") ?? "";
+  const stock = useQuery({ queryKey: [...stockKey, "on-hand", lots, asAt], queryFn: () => getStock({ lots, as_at: asAt }) });
+  const exportQuery = `${lots ? "&lots=1" : ""}${asAt ? `&as_at=${asAt}` : ""}`;
   const moves = useQuery({ queryKey: [...stockKey, "movements", item], queryFn: () => listMovements({ item }), enabled: Boolean(item) });
   const set = (name: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -32,9 +35,13 @@ export default function StockPage() {
         <label>
           <input type="checkbox" checked={lots === "1"} onChange={(e) => set("lots", e.target.checked ? "1" : "")} /> {t("stock.byLot")}
         </label>
+        <label>
+          {t("stock.asAt")}
+          <input type="date" value={asAt} onChange={(e) => set("as_at", e.target.value)} />
+        </label>
         {stock.data?.sees_values && <strong>{t("stock.totalValue", { value: formatDecimal(stock.data.total_value) })}</strong>}
         <span className="export-links">
-          <a href={`/api/v1/stock/?export=xlsx${lots ? "&lots=1" : ""}`}>Excel</a> · <a href={`/api/v1/stock/?export=pdf${lots ? "&lots=1" : ""}`}>PDF</a>
+          <a href={`/api/v1/stock/?export=xlsx${exportQuery}`}>Excel</a> · <a href={`/api/v1/stock/?export=pdf${exportQuery}`}>PDF</a>
         </span>
       </div>
       {stock.data && (

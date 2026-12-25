@@ -37,15 +37,18 @@ export default function SimpleReport({
   path,
   params,
   label,
-  columns,
+  columns: given,
   note,
   above,
   rowsOf = (data) => (data as { rows: Row[] }).rows,
+  columnsOf,
 }: {
   path: string;
   params: Record<string, string>;
   label: string;
   columns: ReportColumn[];
+  /** Columns that depend on the reply (e.g. one per month found), added after `columns`. */
+  columnsOf?: (data: unknown) => ReportColumn[];
   note?: string;
   above?: (data: unknown) => ReactNode;
   rowsOf?: (data: unknown) => Row[];
@@ -53,6 +56,7 @@ export default function SimpleReport({
   const { t } = useTranslation();
   const report = useQuery({ queryKey: ["simple-report", path, params], queryFn: () => apiGet<unknown>(`${path}${query(params)}`) });
   const rows = report.data ? rowsOf(report.data) : [];
+  const columns = report.data && columnsOf ? [...given, ...columnsOf(report.data)] : given;
   return (
     <section className="panel" aria-label={label}>
       <ExportLinks path={path} params={params} label={label} />

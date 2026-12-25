@@ -42,7 +42,7 @@ function query(filters: Record<string, string>) {
   return text ? `?${text}` : "";
 }
 
-export const getStock = (filters: { division?: string; lots?: string }) =>
+export const getStock = (filters: { division?: string; lots?: string; as_at?: string }) =>
   apiGet<{ sees_values: boolean; total_value: string | null; rows: StockRow[] }>(`/stock/${query(filters)}`);
 export const listMovements = (filters: { item?: string; lot?: string; division?: string }) =>
   apiGet<Movement[]>(`/stock/movements/${query(filters)}`);

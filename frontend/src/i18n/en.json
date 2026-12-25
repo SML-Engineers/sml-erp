@@ -2881,7 +2881,8 @@
       "delivered": "Delivered to the customer",
       "undeliver": "Delivery cancelled",
       "cust_ret": "Returned by the customer"
-    }
+    },
+    "asAt": "Stock at the end of"
   },
   "si": {
     "title": "Supplier invoices",
@@ -6477,7 +6478,8 @@
       "closed": "Entries in closed months",
       "voided": "Cancelled and deleted",
       "vat": "Lines with no tax code",
-      "fx": "Exchange gains and losses"
+      "fx": "Exchange gains and losses",
+      "fa": "Fixed asset balances"
     },
     "columns": "Columns",
     "by": "By",
@@ -6516,7 +6518,24 @@
     "realisedTotal": "Total realised",
     "unrealisedTotal": "Total unrealised",
     "netGain": "Net exchange gain (loss)",
-    "fxNote": "Lines on the exchange gain, exchange loss and unrealised exchange accounts. Gains are positive, losses negative."
+    "fxNote": "Lines on the exchange gain, exchange loss and unrealised exchange accounts. Gains are positive, losses negative.",
+    "faNote": "Cost and depreciation of each asset for the period: at the start, bought, sold or scrapped, the posted depreciation, and at the end. Totals per class and for all.",
+    "fa": {
+      "class": "Class",
+      "asset": "Asset",
+      "name": "Name",
+      "cost_start": "Cost at start",
+      "additions": "Additions",
+      "disposals": "Disposals",
+      "cost_end": "Cost at end",
+      "dep_start": "Depreciation at start",
+      "charge": "Charge for period",
+      "dep_disposed": "On disposals",
+      "dep_end": "Depreciation at end",
+      "book_end": "Book value at end",
+      "totalOf": "Total {{name}}",
+      "total": "Total"
+    }
   },
   "packs": {
     "title": "Report packs",
@@ -6659,11 +6678,15 @@
     "help": "Hours by pay type for a division's pay month, and the employee list, each in Excel or PDF.",
     "tabs": {
       "time": "Time summary by pay type",
-      "people": "Employee list"
+      "people": "Employee list",
+      "items": "Pay items by month",
+      "leave": "Leave balances"
     },
     "notes": {
       "time": "From the attendance and the division's work rule, as the payroll uses them. Hours are decimal (2.25 = 2 hours 15 minutes).",
-      "people": "NIC, date of birth, address and bank details are not in this list; they leave the system only through the personal data export."
+      "people": "NIC, date of birth, address and bank details are not in this list; they leave the system only through the personal data export.",
+      "items": "Totals of each earning, deduction and employer item, then gross and net pay, from approved payrolls. No one's own pay is shown.",
+      "leave": "Every active employee's leave for the year: granted, taken, waiting for approval and left, as on their own leave page."
     },
     "number": "No.",
     "name": "Name",
@@ -6684,12 +6707,51 @@
     "month": "Pay month",
     "includeLeft": "Include those who have left",
     "showing": "{{division}}, {{period}}.",
-    "notConfirmed": "Attendance for this month is not yet confirmed."
+    "notConfirmed": "Attendance for this month is not yet confirmed.",
+    "code": "Code",
+    "payItem": "Pay item",
+    "kind": "Kind",
+    "year": "Year",
+    "total": "Total",
+    "kinds": {
+      "earning": "Earning",
+      "deduction": "Deduction",
+      "employer": "Paid by the employer",
+      "total": "Total"
+    },
+    "leave": {
+      "granted": "granted",
+      "taken": "taken",
+      "pending": "waiting",
+      "left": "left"
+    }
   },
   "files": {
     "dropOne": "Drop a file here, or choose one:",
     "dropMany": "Drop files here, or choose them:",
     "oneOnly": "Drop one file at a time here.",
     "wrongKind": "“{{name}}” cannot be used here. This box takes {{kinds}} files."
+  },
+  "pdr": {
+    "title": "Planning reports",
+    "help": "Material against what released production orders still need, and how full each moulding machine is in the plan.",
+    "tabs": {
+      "needs": "Stock against requirements",
+      "load": "Capacity load"
+    },
+    "shortOnly": "Only items that are short",
+    "start": "First day",
+    "days": "Days",
+    "item": "Item",
+    "unit": "Unit",
+    "onHand": "In main stores",
+    "coming": "Coming",
+    "needed": "Still needed",
+    "balance": "Balance",
+    "orders": "Orders",
+    "machine": "Machine",
+    "cell": "{{planned}} of {{available}} minutes planned",
+    "needsNote": "Coming = purchase orders and requests already sent. Still needed = the released orders' needs less what approved shift reports took. A negative balance is a shortage.",
+    "loadNote": "Planned minutes as a share of the working minutes of the shifts with crew rostered that day. ! = work planned on a day with nobody rostered."
   }
 }

@@ -4036,7 +4036,7 @@
   },
   "rb": {
     "title": "Report builder",
-    "help": "Build your own report: start from a data source or a ready-made report, choose the columns and drag them into order, add filters, group with subtotals, sort, and spread an amount over months or divisions. Save it, share it with a role, download it in Excel or PDF, or email it. Everyone sees only what their own access and divisions allow.",
+    "help": "Build your own report: start from a data source or a ready-made report, choose the columns and drag them into order, add filters (dates can be moving periods such as last month), group with subtotals or show totals only, sort, and spread an amount over months or divisions. Save it, share it with a role, download it in Excel or PDF, email it, or have it emailed by itself every day, week or month. Everyone sees only what their own access and divisions allow.",
     "start": "Start",
     "source": "Data source",
     "chooseSource": "Choose a data source",
@@ -4060,7 +4060,10 @@
       "equals": "is",
       "contains": "contains",
       "from": "from",
-      "to": "to"
+      "to": "to",
+      "not": "is not",
+      "in": "is in",
+      "upto": "up to the end of"
     },
     "remove": "Remove",
     "addFilter": "Add a filter",
@@ -4089,7 +4092,33 @@
     "emailSubject": "Subject",
     "emailBody": "Message",
     "send": "Send with the Excel file",
-    "sent": "Sent."
+    "sent": "Sent.",
+    "summary": "Totals only (one line for each name, code or date)",
+    "emailedOn": "emailed {{when}}",
+    "scheduleTitle": "Email it by itself",
+    "scheduleHelp": "The report is emailed at 6:30 in the morning on the day chosen, with the Excel file. Each person gets it as their own access shows it, so someone who may not see this data is left out. Moving periods such as last month are worked out on the day it goes.",
+    "frequency": "How often",
+    "daily": "Every day",
+    "weekly": "Every week",
+    "monthly": "Every month",
+    "weekday": "On",
+    "dayOfMonth": "On day",
+    "days": {
+      "monday": "Monday",
+      "tuesday": "Tuesday",
+      "wednesday": "Wednesday",
+      "thursday": "Thursday",
+      "friday": "Friday",
+      "saturday": "Saturday",
+      "sunday": "Sunday"
+    },
+    "scheduleOn": "Emails switched on",
+    "sendTo": "Send to",
+    "saveSchedule": "Save the emailing",
+    "stopSchedule": "Stop emailing",
+    "scheduleSaved": "Saved: {{when}}.",
+    "scheduleStopped": "Emailing stopped.",
+    "lastSent": "Last sent on {{date}}"
   },
   "mig": {
     "title": "Opening balances from QuickBooks",

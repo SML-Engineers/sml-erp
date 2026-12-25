@@ -354,7 +354,15 @@
     "sales": "Sales",
     "purchasing": "Purchasing and stores",
     "people": "People and payroll",
-    "production": "Production"
+    "production": "Production",
+    "reports": "Reports",
+    "rg": {
+      "financials": "Financials",
+      "salesPurchasing": "Sales and purchasing",
+      "inventory": "Inventory",
+      "production": "Production",
+      "hr": "Human resources"
+    }
   },
   "layout": {
     "menu": "Menu",
@@ -1631,6 +1639,19 @@
       "DPU": "DPU – Delivered at place unloaded",
       "DDP": "DDP – Delivered duty paid"
     },
+    "incotermMeaning": {
+      "EXW": "Seller makes goods available at their premises; buyer handles almost all transport, export clearance, costs, and risk.",
+      "FCA": "Seller delivers goods to the buyer's carrier or named location and handles export clearance; risk shifts there.",
+      "FAS": "Seller places goods next to the vessel at the port of loading; buyer handles loading and onward shipping.",
+      "FOB": "Seller gets goods loaded on board the vessel at the named port; risk transfers there.",
+      "CFR": "Seller pays ocean freight to the destination port, but risk transfers once loaded on board.",
+      "CIF": "Like CFR, with the seller also providing minimum marine insurance.",
+      "CPT": "Seller pays freight to the named destination, but risk transfers to the buyer once handed to the first carrier.",
+      "CIP": "Same as CPT, plus the seller buys cargo insurance.",
+      "DAP": "Seller delivers goods ready for unloading at the destination (import duties usually stay with the buyer).",
+      "DPU": "Seller delivers and unloads goods at the named destination (replaces the older DAT).",
+      "DDP": "Seller covers nearly everything (transport, export/import clearance, and duties) up to the destination."
+    },
     "contacts": "Contacts",
     "noContacts": "No contacts yet. The first one added becomes the main contact.",
     "contact": {
@@ -1739,7 +1760,9 @@
     "validUntil": "Valid until",
     "paymentTerms": "Payment terms",
     "paymentTermsShort": "payment terms {{terms}}",
-    "leadTime": "Delivery lead time",
+    "leadTime": "Delivery lead time (days)",
+    "leadTimeDays_one": "{{count}} day",
+    "leadTimeDays_other": "{{count}} days",
     "onReceipt": "On receipt",
     "lines": "Lines",
     "lineN": "Line {{n}}",

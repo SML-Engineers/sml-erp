@@ -28,6 +28,7 @@ import {
 import DataTable from "../components/DataTable";
 import { formatDecimal } from "../lib/decimal";
 import FileInput from "../components/FileInput";
+import IncotermMeaning from "../components/IncotermMeaning";
 
 function warningsOf(error: unknown): string[] {
   if (!(error instanceof ApiError) || error.status !== 409) return [];
@@ -286,17 +287,23 @@ function CustomerForm(props: { me: CurrentUser; customer?: Customer; onDone: (id
               {t("customers.field.country")}
               <input value={values.country} required disabled={!canEnter} onChange={(e) => set("country")(e.target.value)} />
             </label>
-            <label>
-              {t("customers.field.incoterm")}
-              <select value={values.incoterm} disabled={!canEnter} onChange={(e) => set("incoterm")(e.target.value)}>
-                <option value="">—</option>
-                {INCOTERMS.map((term) => (
-                  <option key={term} value={term}>
-                    {t(`customers.incoterms.${term}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="field-with-hint">
+              <label>
+                {t("customers.field.incoterm")}
+                <select
+                  value={values.incoterm}
+                  aria-describedby={values.incoterm ? "incoterm-meaning" : undefined}
+                  disabled={!canEnter} onChange={(e) => set("incoterm")(e.target.value)}>
+                  <option value="">—</option>
+                  {INCOTERMS.map((term) => (
+                    <option key={term} value={term}>
+                      {t(`customers.incoterms.${term}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <IncotermMeaning id="incoterm-meaning" term={values.incoterm} />
+            </div>
             <label>
               {t("customers.field.port_of_destination")}
               <input value={values.port_of_destination} disabled={!canEnter} onChange={(e) => set("port_of_destination")(e.target.value)} />

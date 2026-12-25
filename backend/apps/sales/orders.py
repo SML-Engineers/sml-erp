@@ -150,8 +150,12 @@ def _new(user: User, *, source, customer, division, currency, **values) -> Sales
 
 def lead_time_date(text: str, start: date) -> date:
     """The delivery date a lead time such as "3 weeks", "14 days", "10 working days" or
-    "2 months" gives from a start day (retest round 6); the start day if it says none."""
-    found = re.search(r"(\d+)\s*(working\s+days?|days?|weeks?|months?)", (text or "").lower())
+    "2 months" gives from a start day (retest round 6); the start day if it says none.
+    The field is entered in days (25 Dec 2026), so a plain number such as "14" is 14 days."""
+    text = (text or "").strip().lower()
+    if text.isdigit():
+        return start + timedelta(days=int(text))
+    found = re.search(r"(\d+)\s*(working\s+days?|days?|weeks?|months?)", text)
     if not found:
         return start
     n, unit = int(found.group(1)), found.group(2)

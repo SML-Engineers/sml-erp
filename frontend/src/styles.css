@@ -496,6 +496,14 @@ tr.flagged {
   color: var(--color-heading);
 }
 
+/* A sub-heading inside a menu section (the Reports menu's areas). */
+.menu-section .menu-group {
+  margin: 10px 20px 2px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
 .menu-section ul {
   list-style: none;
   margin: 0;
@@ -2117,7 +2125,7 @@ input.key-input {
   display: block;
 }
 .bar-chart-bar {
-  fill: var(--color-primary);
+  fill: var(--color-primary-fill);
 }
 .bar-chart-bar.active {
   opacity: 0.8;
@@ -2135,4 +2143,16 @@ input.key-input {
 }
 .bar-chart g:focus .bar-chart-bar {
   opacity: 0.8;
+}
+
+/* A form box with a short explanation under it, e.g. what the chosen delivery term means. */
+.field-with-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field-hint {
+  font-size: 0.8125rem;
+  font-weight: 400;
 }

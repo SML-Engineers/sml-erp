@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 
 import { can, canDo } from "../api/access";
 import type { CurrentUser } from "../api/auth";
@@ -50,9 +51,19 @@ const FIELDS = [
 
 export default function PayeesPage({ me }: { me: CurrentUser }) {
   const { t } = useTranslation();
-  const [search, setSearch] = useState("");
-  const [inactive, setInactive] = useState(false);
-  const [selected, setSelected] = useState<number | "new" | null>(null);
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(params.get("q") ?? "");
+  const [inactive, setInactive] = useState(params.get("inactive") === "1");
+  const [selected, setSelected] = useState<number | "new" | null>(() => Number(params.get("open")) || null);
+  // Opened from the search box at the top of every page: the record's code narrows the
+  // list and the record opens, also when this page is already showing.
+  useEffect(() => {
+    const open = Number(params.get("open"));
+    if (!open) return;
+    setSearch(params.get("q") ?? "");
+    setInactive(params.get("inactive") === "1");
+    setSelected(open);
+  }, [params]);
   const payees = useQuery({
     queryKey: [...payeesKey, search, inactive],
     queryFn: () => listPayees(search, inactive),

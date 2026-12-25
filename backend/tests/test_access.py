@@ -228,6 +228,9 @@ def test_every_endpoint_declares_its_access():
         # The names of a document's print templates, for whoever prints it (owner, 25 Dec 2026);
         # no business data, and the print itself checks the document's own access.
         "PrintChoicesView",
+        # One search box for everything (owner, 25 Dec 2026): each kind of record checks its
+        # own list page's area and the user's divisions (apps/core/search.py, test_search.py).
+        "SearchView",
     }
 
     def walk(patterns):

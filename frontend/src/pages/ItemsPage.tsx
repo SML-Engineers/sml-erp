@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 
 import { listDivisions } from "../api/admin";
 import { ApiError } from "../api/client";
@@ -40,10 +41,20 @@ function ErrorLine({ error }: { error: unknown }) {
  * whether QC inspects it, and the account it is valued in. */
 export default function ItemsPage() {
   const { t } = useTranslation();
-  const [search, setSearch] = useState("");
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(params.get("q") ?? "");
   const [category, setCategory] = useState("");
-  const [inactive, setInactive] = useState(false);
-  const [selected, setSelected] = useState<number | "new" | "import" | null>(null);
+  const [inactive, setInactive] = useState(params.get("inactive") === "1");
+  const [selected, setSelected] = useState<number | "new" | "import" | null>(() => Number(params.get("open")) || null);
+  // Opened from the search box at the top of every page: the record's code narrows the
+  // list and the record opens, also when this page is already showing.
+  useEffect(() => {
+    const open = Number(params.get("open"));
+    if (!open) return;
+    setSearch(params.get("q") ?? "");
+    setInactive(params.get("inactive") === "1");
+    setSelected(open);
+  }, [params]);
   const options = useQuery({ queryKey: [...itemsKey, "options"], queryFn: getItemOptions });
   const rows = useQuery({
     queryKey: [...itemsKey, "list", search, category, inactive],

@@ -6881,7 +6881,11 @@
     "noReceipts": "තවම ලදුපත් නැත.",
     "receipt": "ලදුපත",
     "reference": "යොමුව",
-    "amountLkr": "මුදල (LKR)"
+    "amountLkr": "මුදල (LKR)",
+    "daysToPay": "ගෙවීමට ගත් දින (පසුගිය මාස 12)",
+    "days": "දින {{days}}",
+    "daysLate": "ගෙවිය යුතු දිනයෙන් දින {{days}}ක් පසු",
+    "noPayments": "පසුගිය මාස 12 තුළ ගෙවීම් නැත"
   },
   "pdr": {
     "title": "සැලසුම් වාර්තා",

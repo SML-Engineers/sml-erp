@@ -6881,7 +6881,11 @@
     "noReceipts": "No receipts yet.",
     "receipt": "Receipt",
     "reference": "Reference",
-    "amountLkr": "Amount (LKR)"
+    "amountLkr": "Amount (LKR)",
+    "daysToPay": "Days to pay (last 12 months)",
+    "days": "{{days}} days",
+    "daysLate": "{{days}} days past the due date",
+    "noPayments": "No payments in the last 12 months"
   },
   "pdr": {
     "title": "Planning reports",

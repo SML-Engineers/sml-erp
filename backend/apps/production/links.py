@@ -40,7 +40,8 @@ def for_sales_line(line) -> list[dict]:
     for job in JobOrder.objects.filter(sales_line=line).select_related("set_part").order_by("pk"):
         row = _row("job", job, job_cards.finished(job))
         # A part of a set (owner, 25 Dec 2026): which part the job makes.
-        row["set_part"] = job.set_part.description if job.set_part_id else ""
+        if job.set_part_id:
+            row["set_part"] = job.set_part.description
         out.append(row)
     return out
 

@@ -95,7 +95,11 @@ urlpatterns = [
         mv.MachineJobFinishView.as_view(),
         name="machine-job-finish",
     ),
+    path("stock-requirements/", v.StockRequirementsView.as_view(), name="stock-requirements"),
     path("production-plan/", v.PlanView.as_view(), name="production-plan"),
+    path(
+        "production-plan/capacity/", v.CapacityLoadView.as_view(), name="production-plan-capacity"
+    ),
     path("production-plan/copy/", v.PlanCopyView.as_view(), name="production-plan-copy"),
     path("production-plan/mine/", v.MyPlanView.as_view(), name="production-plan-mine"),
     path("production-plan/<int:pk>/", v.PlanEntryView.as_view(), name="production-plan-entry"),

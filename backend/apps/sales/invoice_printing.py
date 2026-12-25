@@ -84,16 +84,19 @@ def total_rows(invoice: TaxInvoice) -> list[tuple]:
     net plus tax, total including VAT. With SSCL inside the customer's price there is no
     SSCL row: the subtotal already holds it, and VAT follows."""
     out = []
-    shown = printed_lines(invoice)
-    subtotal = sum((amount for _, _, amount, _ in shown), Decimal("0"))
-    discount = sum((d for _, _, _, d in shown), Decimal("0"))
+    inside = getattr(invoice, "sscl_in_price", False)
+    subtotal, discount = invoice.subtotal, invoice.discount_total
+    if inside:
+        shown = printed_lines(invoice)
+        subtotal = sum((amount for _, _, amount, _ in shown), Decimal("0"))
+        discount = sum((d for _, _, _, d in shown), Decimal("0"))
     net = subtotal - discount
     out.append(("Subtotal", money(subtotal), True, "", ""))
     if discount:
         out.append(("Discount", f"-{money(discount)}", False, "", ""))
         out.append(("Subtotal after discount", money(net), True, "", ""))
-    taxes = list(invoice.taxes.select_related("component"))
-    if invoice.sscl_in_price:
+    taxes = list(invoice.taxes.all())
+    if inside:
         taxes = [t for t in taxes if t.on_tax or not pricing.goes_inside(t.component)]
     before = [t for t in taxes if not t.on_tax]
     after = [t for t in taxes if t.on_tax]

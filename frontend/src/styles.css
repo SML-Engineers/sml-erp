@@ -2135,3 +2135,12 @@ input.key-input {
   font-size: 0.8125rem;
   font-weight: 400;
 }
+
+/* A picture chosen for a print template, shown small. */
+.print-picture {
+  display: block;
+  max-height: 64px;
+  max-width: 200px;
+  margin-top: 8px;
+  border: 1px solid var(--color-border);
+}

@@ -6225,7 +6225,9 @@
       "h": "Height (mm)",
       "size": "Text size",
       "align": "Alignment",
-      "text": "Text"
+      "text": "Text",
+      "font": "Font",
+      "colour": "Colour"
     },
     "align": {
       "left": "Left",
@@ -6276,7 +6278,39 @@
     "tableFitNote": "The dashed line is where the items end on this document: when printed, the parts below the table move up by {{mm}} mm.",
     "tableLonger": "On this document the items table is longer than its box: when printed, the parts below it move down, onto the next page if needed.",
     "tooSmall": "Too small for what it prints: it needs {{mm}} mm. Make it taller, or when printed it grows downwards over what is below it.",
-    "printWith": "Print with"
+    "printWith": "Print with",
+    "lawSize": "The law asks for this part on every tax document: its text stays at size {{size}} or more.",
+    "fonts": {
+      "helvetica": "Helvetica (plain)",
+      "times": "Times (serif)",
+      "courier": "Courier (typewriter)"
+    },
+    "bold": "Bold",
+    "black": "Back to black",
+    "fontForAll": "Use this font for every part",
+    "letterhead": "Logo and company details",
+    "letterheadHelp": "What the letterhead shows. Save as a new version to keep the changes; the parts on the page show them a moment after each change.",
+    "logo": "Logo",
+    "logos": {
+      "company": "The company's logo (Settings → Company profile)",
+      "none": "No logo",
+      "picture": "Another picture"
+    },
+    "picture": "Picture",
+    "archivedPicture": "A picture taken off the list",
+    "uploadPicture": "Upload a picture (PNG or JPEG, up to 2 MB)",
+    "upload": "Upload",
+    "removePicture": "Take this picture off the list",
+    "detailsTitle": "Company details in the letterhead",
+    "detail": {
+      "address": "Address",
+      "phone": "Telephone",
+      "email": "Email",
+      "website": "Web site",
+      "tin": "TIN",
+      "vat_no": "VAT registration no.",
+      "registration_no": "Business registration no."
+    }
   },
   "notice": {
     "label": "Notice",

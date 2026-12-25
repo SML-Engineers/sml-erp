@@ -10,22 +10,29 @@ may it be hidden), its standard layout, the key of its items table, and how to p
 its documents with a layout.
 """
 
+import re
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+from io import BytesIO
 
+from django.core.files.base import ContentFile
 from django.db import transaction
 
 from . import print_layout
 from .access import effective_access
 from .audit import audit_context
-from .models import PrintDesign, PrintTemplate, User
+from .models import PrintDesign, PrintImage, PrintTemplate, User
 from .print_layout import ALIGN, PAGE_H_MM, PAGE_W_MM
 
 MAX_TEXT_BLOCKS = 10
 TABLE_HEIGHTS = ("fit", "fixed")  # the items table shrinks to its items, or keeps its box
 MAX_DESIGNS = 20  # named templates per document, archived ones not counted
+# The tax invoice and credit note (Gazette 2481/22, spec 6.1): what the law asks for stays easy
+# to read in every template. TAX INVOICE stays prominent.
+TAX_MIN_SIZES = {"title": 12, "*": 7}
+MIN_CONTRAST = 4.5  # text against the white paper (the WCAG level for normal text)
 
 
 class TemplateError(Exception):
@@ -40,6 +47,11 @@ class DocumentKind:
     table: str
     sample: object  # () -> a document to preview with, or None
     print_with: object  # (document, layout) -> PDF bytes
+    # The company details its letterhead shows unless the template ticks others.
+    details: frozenset = frozenset({"address", "phone", "email", "vat_no"})
+    # Tax documents (spec 6.1): the smallest text size of the boxes the law asks for, by box
+    # ("*" for any required box).
+    min_sizes: dict | None = None
 
 
 def _documents() -> dict[str, DocumentKind]:
@@ -84,6 +96,8 @@ def _documents() -> dict[str, DocumentKind]:
                 or TaxInvoice.objects.order_by("-pk").first()
             ),
             print_with=invoice_printing.render_with_layout,
+            details=frozenset({"email"}),
+            min_sizes=TAX_MIN_SIZES,
         ),
         PrintTemplate.Document.CREDIT_NOTE: DocumentKind(
             label="Credit note",
@@ -95,6 +109,7 @@ def _documents() -> dict[str, DocumentKind]:
                 or CreditNote.objects.order_by("-pk").first()
             ),
             print_with=credit_note_printing.render_with_layout,
+            min_sizes=TAX_MIN_SIZES,
         ),
         PrintTemplate.Document.QUOTATION: DocumentKind(
             label="Quotation",
@@ -144,6 +159,9 @@ def _documents() -> dict[str, DocumentKind]:
             table="lines",
             sample=lambda: Voucher.objects.exclude(number="").order_by("-pk").first(),
             print_with=voucher_printing.render_with_layout,
+            details=frozenset(
+                {"address", "phone", "email", "website", "vat_no", "registration_no"}
+            ),
         ),
     }
 
@@ -267,10 +285,19 @@ def clean(document: str, layout) -> dict:
         }
         if block["x"] + block["w"] > PAGE_W_MM + 0.05 or block["y"] + block["h"] > PAGE_H_MM + 0.05:
             raise TemplateError(f"{name} goes past the edge of the page.")
+        required = not own and not labels[key][1]
         if raw.get("hidden"):
-            if not own and not labels[key][1]:
+            if required:
                 raise TemplateError(f"{name} must stay on the document.")
             block["hidden"] = True
+        _look(raw, block, name)
+        if required and spec.min_sizes:
+            smallest = spec.min_sizes.get(key, spec.min_sizes.get("*", 6))
+            if block["size"] < smallest:
+                raise TemplateError(
+                    f"{name}: the law asks for it on every {spec.label.lower()}, so its text "
+                    f"size must be at least {smallest}."
+                )
         if own:
             texts += 1
             text = str(raw.get("text", "")).strip()
@@ -286,7 +313,54 @@ def clean(document: str, layout) -> dict:
     cleaned = {"blocks": out}
     if layout.get("table_height") in TABLE_HEIGHTS:
         cleaned["table_height"] = layout["table_height"]
+    details = layout.get("details")
+    if details:
+        if not isinstance(details, dict) or any(k not in print_layout.DETAILS for k in details):
+            raise TemplateError("Unknown company detail.")
+        cleaned["details"] = {k: bool(v) for k, v in details.items()}
+    logo = layout.get("logo")
+    if logo not in (None, "", "company"):
+        if logo == "none":
+            cleaned["logo"] = "none"
+        else:
+            try:
+                picture = PrintImage.objects.filter(pk=int(logo)).first()
+            except (TypeError, ValueError):
+                picture = None
+            if picture is None:
+                raise TemplateError("That logo picture does not exist.")
+            cleaned["logo"] = picture.pk
     return cleaned
+
+
+def _contrast(colour: str) -> float:
+    """How well a colour reads on white paper: 1 (white) to 21 (black)."""
+
+    def channel(hex2: str) -> float:
+        c = int(hex2, 16) / 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (channel(colour[i : i + 2]) for i in (1, 3, 5))
+    return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05)
+
+
+def _look(raw: dict, block: dict, name: str) -> None:
+    """The block's font, bold and colour (owner, 25 Dec 2026)."""
+    font = raw.get("font")
+    if font not in (None, "", "helvetica"):
+        if font not in print_layout.FONTS:
+            raise TemplateError(f"{name}: unknown font.")
+        block["font"] = font
+    if raw.get("bold"):
+        block["bold"] = True
+    colour = raw.get("colour")
+    if colour not in (None, "", "#000000"):
+        colour = str(colour).lower()
+        if not re.fullmatch(r"#[0-9a-f]{6}", colour):
+            raise TemplateError(f"{name}: the colour must be like #1f3a93.")
+        if _contrast(colour) < MIN_CONTRAST:
+            raise TemplateError(f"{name}: that colour is too light to read on white paper.")
+        block["colour"] = colour
 
 
 def save(user: User, document: str, layout, note: str = "", design_id=None) -> PrintTemplate:
@@ -465,6 +539,13 @@ def page(user: User, document: str, design_id=None) -> dict:
         "designs": _designs(document),
         "page": {"width": PAGE_W_MM, "height": PAGE_H_MM},
         "blocks": [{"key": k, "label": label, "may_hide": h} for k, label, h in spec.blocks],
+        "fonts": list(print_layout.FONTS),
+        "details": [
+            {"key": k, "label": label, "standard": k in spec.details}
+            for k, label in print_layout.DETAILS.items()
+        ],
+        "min_sizes": spec.min_sizes or {},
+        "images": images(),
         "table": spec.table,
         "standard": spec.standard,
         "layout": found.layout if found else spec.standard,
@@ -507,3 +588,60 @@ def documents() -> list[dict]:
             }
         )
     return out
+
+
+# --- Pictures for templates (owner, 25 Dec 2026) -----------------------------------------
+IMAGE_MAX_BYTES = 2 * 1024 * 1024
+IMAGE_MAX_SIDE = 5000
+
+
+def images() -> list[dict]:
+    return [
+        {"id": i.pk, "name": i.name, "width": i.width, "height": i.height}
+        for i in PrintImage.objects.filter(archived=False)
+    ]
+
+
+def upload_image(user: User, uploaded, name: str = "") -> PrintImage:
+    """A PNG or JPEG picture for templates: a logo or a picture on the page."""
+    from PIL import Image as Picture
+
+    from .organisation import OrganisationError, image_extension
+
+    _refuse_unless_editor(user)
+    if uploaded is None:
+        raise TemplateError("Choose a picture to upload.")
+    if uploaded.size > IMAGE_MAX_BYTES:
+        raise TemplateError("The picture must be 2 MB or smaller.")
+    content = uploaded.read()
+    try:
+        extension = image_extension(content, "The picture")
+    except OrganisationError as error:
+        raise TemplateError(str(error)) from None
+    try:
+        with Picture.open(BytesIO(content)) as picture:
+            picture.verify()
+        with Picture.open(BytesIO(content)) as picture:
+            width, height = picture.size
+    except Exception:  # noqa: BLE001 - any unreadable picture is refused the same way
+        raise TemplateError("The picture cannot be read.") from None
+    if max(width, height) > IMAGE_MAX_SIDE:
+        raise TemplateError(f"The picture must be at most {IMAGE_MAX_SIDE} pixels wide and high.")
+    name = " ".join(str(name or getattr(uploaded, "name", "") or "Picture").split())[:60]
+    with transaction.atomic(), audit_context("print_image_uploaded"):
+        image = PrintImage(name=name, width=width, height=height, created_by=user)
+        image.file.save(f"picture.{extension}", ContentFile(content), save=False)
+        image.save()
+    return image
+
+
+def archive_image(user: User, pk) -> PrintImage:
+    """Take a picture off the list; templates that use it keep printing it."""
+    _refuse_unless_editor(user)
+    image = PrintImage.objects.filter(pk=pk).first()
+    if image is None:
+        raise TemplateError("That picture does not exist.")
+    with transaction.atomic(), audit_context("print_image_archived"):
+        image.archived = True
+        image.save(update_fields=["archived"])
+    return image

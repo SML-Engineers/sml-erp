@@ -89,11 +89,151 @@ def _flowables(block: dict, contents: dict[str, Contents]) -> list:
     size = float(block.get("size") or 9)
     align = block.get("align") or "left"
     if block["key"].startswith("text-"):
-        return text_block(block.get("text", ""), size, align)
-    return contents[block["key"]](size, align)
+        flows = text_block(block.get("text", ""), size, align)
+    else:
+        flows = contents[block["key"]](size, align)
+    if block.get("font") or block.get("bold") or block.get("colour"):
+        flows = restyle(flows, block.get("font"), bool(block.get("bold")), block.get("colour"))
+    return flows
 
 
-def render(
+# --- Fonts, bold and colour of a block (owner, 25 Dec 2026) ------------------------------
+# The PDF's own fonts, so nothing needs embedding: each with its bold.
+FONTS = {
+    "helvetica": ("Helvetica", "Helvetica-Bold"),
+    "times": ("Times-Roman", "Times-Bold"),
+    "courier": ("Courier", "Courier-Bold"),
+}
+
+
+def family(font_name: str) -> str:
+    name = (font_name or "").lower()
+    if name.startswith("times"):
+        return "times"
+    return "courier" if name.startswith("courier") else "helvetica"
+
+
+def _is_bold(font_name: str) -> bool:
+    return "bold" in (font_name or "").lower()
+
+
+def _style_of(style: ParagraphStyle, font: str | None, bold: bool, colour) -> ParagraphStyle:
+    regular, heavy = FONTS[font or family(style.fontName)]
+    return style.clone(
+        f"{style.name}-own",
+        fontName=heavy if bold or _is_bold(style.fontName) else regular,
+        textColor=colors.HexColor(colour) if colour else style.textColor,
+    )
+
+
+def restyle(flows: list, font: str | None, bold: bool, colour: str | None) -> list:
+    """The same contents in another font, in bold, or in another colour. Bold is only ever
+    added: what the document prints in bold stays bold (e.g. TAX INVOICE)."""
+    out = []
+    for flow in flows:
+        if isinstance(flow, Paragraph):
+            out.append(Paragraph(flow.text, _style_of(flow.style, font, bold, colour)))
+        elif isinstance(flow, Table):
+            rows = flow._cellvalues
+            for row in rows:
+                for c, value in enumerate(row):
+                    if isinstance(value, Paragraph):
+                        row[c] = _style_of_paragraph(value, font, bold, colour)
+                    elif isinstance(value, list | tuple):
+                        row[c] = restyle(list(value), font, bold, colour)
+            regular, heavy = FONTS[font or "helvetica"]
+            extra = []
+            if font or bold:  # words typed straight into cells (e.g. signature lines)
+                extra.append(("FONTNAME", (0, 0), (-1, -1), heavy if bold else regular))
+            if colour:
+                extra.append(("TEXTCOLOR", (0, 0), (-1, -1), colors.HexColor(colour)))
+            if extra:
+                flow.setStyle(extra)
+            out.append(flow)
+        elif hasattr(flow, "_content"):
+            flow._content = restyle(list(flow._content), font, bold, colour)
+            out.append(flow)
+        else:
+            out.append(flow)
+    return out
+
+
+def _style_of_paragraph(p: Paragraph, font, bold, colour) -> Paragraph:
+    return Paragraph(p.text, _style_of(p.style, font, bold, colour))
+
+
+# --- Details of the letterhead and the logo (owner, 25 Dec 2026) -------------------------
+# Ticks for single details of the company in the letterhead, as in QuickBooks; a detail with
+# no tick in the layout keeps the document's own choice.
+DETAILS = {
+    "address": "Address",
+    "phone": "Telephone",
+    "email": "Email",
+    "website": "Web site",
+    "tin": "TIN",
+    "vat_no": "VAT registration no.",
+    "registration_no": "Business registration no.",
+}
+_details: ContextVar[dict | None] = ContextVar("print_layout_details", default=None)
+# The logo of this print: None (the company's), "none", or the id of an uploaded picture.
+_logo_choice: ContextVar[object] = ContextVar("print_layout_logo", default=None)
+
+
+def shows(detail: str, default: bool) -> bool:
+    """Does the letterhead show this detail of the company?"""
+    chosen = (_details.get() or {}).get(detail)
+    return default if chosen is None else bool(chosen)
+
+
+def company_lines(company, para, style, defaults: set[str], skip: tuple = ()) -> list:
+    """The company's details under its name, as ticked: the address; telephone, email and web
+    site on one line; TIN, VAT and registration numbers on another."""
+    lines = []
+    if company.address and "address" not in skip and shows("address", "address" in defaults):
+        lines.append(para(company.address, style))
+    contact = ", ".join(
+        f"{label}: {value}"
+        for key, label, value in (
+            ("phone", "Tel", company.phone),
+            ("email", "Email", company.email),
+            ("website", "Web", getattr(company, "website", "")),
+        )
+        if value and key not in skip and shows(key, key in defaults)
+    )
+    if contact:
+        lines.append(para(contact, style))
+    numbers = ", ".join(
+        f"{label}: {value}"
+        for key, label, value in (
+            ("tin", "TIN", company.tin),
+            ("vat_no", "VAT No", company.vat_no),
+            ("registration_no", "Reg. No", company.registration_no),
+        )
+        if value and key not in skip and shows(key, key in defaults)
+    )
+    if numbers:
+        lines.append(para(numbers, style))
+    return lines
+
+
+def logo_choice():
+    return _logo_choice.get()
+
+
+def render(layout: dict, contents: dict[str, Contents], **options) -> bytes:
+    """The document printed from the layout: see _render. The layout's letterhead details
+    and logo apply while it prints."""
+    details = layout.get("details") or {}
+    t1 = _details.set(details if isinstance(details, dict) else {})
+    t2 = _logo_choice.set(layout.get("logo"))
+    try:
+        return _render(layout, contents, **options)
+    finally:
+        _details.reset(t1)
+        _logo_choice.reset(t2)
+
+
+def _render(
     layout: dict,
     contents: dict[str, Contents],
     *,
@@ -258,6 +398,7 @@ def _paragraph(p: Paragraph) -> dict:
         "size": float(style.fontSize),
         "leading": float(style.leading or style.fontSize * 1.2),
         "bold": bold,
+        "font": family(style.fontName),
         "align": {TA_CENTER: "center", TA_RIGHT: "right"}.get(style.alignment, "left"),
         "colour": _colour(style.textColor),
         "before": _mm(p.getSpaceBefore()),

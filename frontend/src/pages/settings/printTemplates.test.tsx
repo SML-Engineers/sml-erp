@@ -251,3 +251,46 @@ test("each part shows what it prints, a part too small says so, and the table's 
   await waitFor(() => expect(calls).toHaveBeenCalledWith(URL_, expect.objectContaining({ method: "POST" })));
   expect(sentLayout(calls).layout.table_height).toBe("fixed");
 });
+
+const looks = (extra: Partial<TemplatePage> = {}) =>
+  named(MAIN, {
+    fonts: ["helvetica", "times", "courier"],
+    details: [
+      { key: "address", label: "Address", standard: true },
+      { key: "phone", label: "Telephone", standard: true },
+      { key: "website", label: "Web site", standard: false },
+    ],
+    images: [{ id: 3, name: "ISO mark", width: 60, height: 30 }],
+    ...extra,
+  });
+
+test("a part gets another font, bold and a colour; the letterhead's details and logo are chosen", async () => {
+  const calls = mockApi({ ...LIST, [`GET ${URL_}`]: { body: looks() }, [`POST ${URL_}`]: { body: looks({ version: 3 }) } });
+  renderAt("/settings/printed-documents", <PrintTemplatesPage />);
+  fireEvent.focus(await screen.findByRole("button", { name: "Customer and delivery address" }));
+  const form = screen.getByRole("form", { name: "Customer and delivery address" });
+  fireEvent.change(within(form).getByLabelText("Font"), { target: { value: "times" } });
+  fireEvent.click(within(form).getByLabelText("Bold"));
+  fireEvent.change(within(form).getByLabelText("Colour"), { target: { value: "#1f3a93" } });
+  const letterhead = screen.getByRole("region", { name: "Logo and company details" });
+  fireEvent.click(within(letterhead).getByLabelText("Telephone"));
+  fireEvent.click(within(letterhead).getByLabelText("Web site"));
+  fireEvent.click(within(letterhead).getByLabelText("Another picture"));
+  fireEvent.click(screen.getByRole("button", { name: "Save as new version" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith(URL_, expect.objectContaining({ method: "POST" })));
+  const { layout } = sentLayout(calls);
+  expect(layout.blocks.find((b: LayoutBlock) => b.key === "customer")).toMatchObject({ font: "times", bold: true, colour: "#1f3a93" });
+  expect(layout.details).toEqual({ phone: false, website: true });
+  expect(layout.logo).toBe(3);
+});
+
+test("a tax invoice's required part cannot be set below the size the law needs", async () => {
+  mockApi({ ...LIST, [`GET ${URL_}`]: { body: looks({ min_sizes: { title: 12, "*": 7 } }) } });
+  renderAt("/settings/printed-documents", <PrintTemplatesPage />);
+  fireEvent.focus(await screen.findByRole("button", { name: "Customer and delivery address" }));
+  const form = screen.getByRole("form", { name: "Customer and delivery address" });
+  expect(within(form).getByLabelText("Text size")).toHaveAttribute("min", "7");
+  expect(within(form).getByText(/its text stays at size 7 or more/)).toBeInTheDocument();
+  fireEvent.focus(screen.getByRole("button", { name: "Slogan" }));
+  expect(within(screen.getByRole("form", { name: "Slogan" })).getByLabelText("Text size")).toHaveAttribute("min", "6");
+});

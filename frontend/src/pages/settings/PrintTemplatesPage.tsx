@@ -4,9 +4,13 @@ import { useTranslation } from "react-i18next";
 
 import { ApiError } from "../../api/client";
 import { useSure } from "../../components/ConfirmDialog";
+import FileInput from "../../components/FileInput";
 import {
+  archiveImage,
   changeDesign,
   copyDesign,
+  imageUrl,
+  uploadImage,
   getTemplate,
   layoutContents,
   listTemplates,
@@ -21,6 +25,7 @@ import {
   type Cell,
   type Contents,
   type DesignAction,
+  type Font,
   type Layout,
   type LayoutBlock,
   type Piece,
@@ -212,6 +217,8 @@ function Designer({ data }: { data: TemplatePage }) {
   const queryClient = useQueryClient();
   const [blocks, setBlocks] = useState<LayoutBlock[]>(data.layout.blocks);
   const [tableHeight, setTableHeight] = useState<TableHeight>(data.layout.table_height ?? "fit");
+  const [details, setDetails] = useState<Record<string, boolean>>(data.layout.details ?? {});
+  const [logo, setLogo] = useState<Layout["logo"]>(data.layout.logo ?? null);
   const [selected, setSelected] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [changed, setChanged] = useState(false);
@@ -221,7 +228,12 @@ function Designer({ data }: { data: TemplatePage }) {
   const design = data.design?.id ?? null;
   const size = data.page;
   const labels = Object.fromEntries(data.blocks.map((b) => [b.key, b]));
-  const layout: Layout = { blocks, table_height: tableHeight };
+  const layout: Layout = {
+    blocks,
+    table_height: tableHeight,
+    ...(Object.keys(details).length ? { details } : {}),
+    ...(logo ? { logo } : {}),
+  };
   // What each block prints for the latest real document, asked again a moment after a change
   // (sizes change how text wraps). Only the Admin and the Director: it shows a real document.
   const [asked, setAsked] = useState<Layout>(layout);
@@ -313,6 +325,12 @@ function Designer({ data }: { data: TemplatePage }) {
 
   const chosen = blocks.find((b) => b.key === selected);
   const pct = (mm: number, of: number) => `${(mm / of) * 100}%`;
+  // Tax documents: a box the law asks for keeps a readable text size (spec 6.1).
+  const minSize = (block: LayoutBlock) => {
+    const sizes = data.min_sizes ?? {};
+    if (block.key.startsWith("text-") || labels[block.key]?.may_hide) return 6;
+    return sizes[block.key] ?? sizes["*"] ?? 6;
+  };
   const needs = (block: LayoutBlock) => shown?.blocks[block.key]?.needed ?? 0;
   const tooSmall = (block: LayoutBlock) => !block.hidden && block.key !== data.table && needs(block) > block.h + 0.5;
   const items = blocks.find((b) => b.key === data.table);
@@ -405,8 +423,14 @@ function Designer({ data }: { data: TemplatePage }) {
                 needs={tooSmall(chosen) ? Math.ceil(needs(chosen)) : null}
                 label={label(chosen)}
                 mayHide={chosen.key.startsWith("text-") || !!labels[chosen.key]?.may_hide}
+                minSize={minSize(chosen)}
+                fonts={data.fonts ?? ["helvetica"]}
                 edit={edit}
                 onChange={(c) => update(chosen.key, c)}
+                onAllFonts={(font) => {
+                  setBlocks((now) => now.map((b) => ({ ...b, font })));
+                  setChanged(true);
+                }}
                 onRemove={() => remove(chosen.key)}
               />
             ) : (
@@ -439,6 +463,8 @@ function Designer({ data }: { data: TemplatePage }) {
               onClick={() => {
                 setBlocks(data.layout.blocks);
                 setTableHeight(data.layout.table_height ?? "fit");
+                setDetails(data.layout.details ?? {});
+                setLogo(data.layout.logo ?? null);
                 setChanged(false);
               }}
             >
@@ -458,6 +484,20 @@ function Designer({ data }: { data: TemplatePage }) {
         )}
         <ErrorLine error={save.error ?? preview.error ?? reset.error ?? restore.error} />
       </section>
+      <Letterhead
+        data={data}
+        edit={edit}
+        details={details}
+        logo={logo ?? null}
+        onDetails={(next) => {
+          setDetails(next);
+          setChanged(true);
+        }}
+        onLogo={(next) => {
+          setLogo(next);
+          setChanged(true);
+        }}
+      />
       <History data={data} onRestore={(v) => restore.mutate(v)} busy={restore.isPending} />
     </>
   );
@@ -469,8 +509,12 @@ function BlockForm(props: {
   needs: number | null;
   label: string;
   mayHide: boolean;
+  /** The smallest text size allowed (a tax document's required box). */
+  minSize: number;
+  fonts: Font[];
   edit: boolean;
   onChange: (change: Partial<LayoutBlock>) => void;
+  onAllFonts: (font: Font) => void;
   onRemove: () => void;
 }) {
   const { t } = useTranslation();
@@ -501,7 +545,43 @@ function BlockForm(props: {
       {number("y", 0, 269)}
       {number("w", 5, 182)}
       {number("h", 4, 269)}
-      {number("size", 6, 24)}
+      {number("size", props.minSize, 24)}
+      {props.minSize > 6 && <p className="wide muted">{t("printTemplates.lawSize", { size: props.minSize })}</p>}
+      <label>
+        {t("printTemplates.field.font")}
+        <select value={block.font ?? "helvetica"} disabled={!edit} onChange={(e) => onChange({ font: e.target.value as Font })}>
+          {props.fonts.map((f) => (
+            <option key={f} value={f}>
+              {t(`printTemplates.fonts.${f}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        {t("printTemplates.field.colour")}
+        <input
+          type="color"
+          value={block.colour ?? "#000000"}
+          disabled={!edit}
+          onChange={(e) => onChange({ colour: e.target.value === "#000000" ? undefined : e.target.value })}
+        />
+      </label>
+      <label className="check wide">
+        <input type="checkbox" checked={!!block.bold} disabled={!edit} onChange={(e) => onChange({ bold: e.target.checked || undefined })} />
+        {t("printTemplates.bold")}
+      </label>
+      {edit && (
+        <div className="wide row-actions">
+          {block.colour && (
+            <button type="button" className="secondary small" onClick={() => onChange({ colour: undefined })}>
+              {t("printTemplates.black")}
+            </button>
+          )}
+          <button type="button" className="secondary small" onClick={() => props.onAllFonts(block.font ?? "helvetica")}>
+            {t("printTemplates.fontForAll")}
+          </button>
+        </div>
+      )}
       <label>
         {t("printTemplates.field.align")}
         <select value={block.align} disabled={!edit} onChange={(e) => onChange({ align: e.target.value as Align })}>
@@ -537,6 +617,110 @@ function BlockForm(props: {
         </div>
       )}
     </form>
+  );
+}
+
+/** The letterhead's logo and the company details it shows, ticked one by one (owner, 25 Dec
+ * 2026, as QuickBooks' Basic Customisation). Pictures are uploaded here for the logo. */
+function Letterhead(props: {
+  data: TemplatePage;
+  edit: boolean;
+  details: Record<string, boolean>;
+  logo: "none" | number | null;
+  onDetails: (details: Record<string, boolean>) => void;
+  onLogo: (logo: "none" | number | null) => void;
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const { data, edit, details, logo } = props;
+  const [file, setFile] = useState<File | null>(null);
+  const [images, setImages] = useState(data.images ?? []);
+  const upload = useMutation({
+    mutationFn: () => uploadImage(file!, file!.name),
+    onSuccess: (answer) => {
+      setImages(answer.images);
+      setFile(null);
+      props.onLogo(answer.id);
+      void queryClient.invalidateQueries({ queryKey: ["print-templates"] });
+    },
+  });
+  const archive = useMutation({
+    mutationFn: (id: number) => archiveImage(id),
+    onSuccess: (answer) => setImages(answer.images),
+  });
+  const choice = logo === null ? "company" : logo === "none" ? "none" : "picture";
+  const picked = typeof logo === "number" ? logo : null;
+  return (
+    <section className="panel" aria-label={t("printTemplates.letterhead")}>
+      <h2>{t("printTemplates.letterhead")}</h2>
+      <p className="muted">{t("printTemplates.letterheadHelp")}</p>
+      <fieldset disabled={!edit}>
+        <legend>{t("printTemplates.logo")}</legend>
+        {(["company", "none", "picture"] as const).map((value) => (
+          <label key={value} className="check">
+            <input
+              type="radio"
+              name="logo"
+              checked={choice === value}
+              disabled={value === "picture" && images.length === 0 && picked === null}
+              onChange={() => props.onLogo(value === "company" ? null : value === "none" ? "none" : (images[0]?.id ?? null))}
+            />
+            <span>{t(`printTemplates.logos.${value}`)}</span>
+          </label>
+        ))}
+        {choice === "picture" && (
+          <label>
+            {t("printTemplates.picture")}
+            <select value={picked ?? ""} onChange={(e) => props.onLogo(Number(e.target.value))}>
+              {picked !== null && !images.some((i) => i.id === picked) && <option value={picked}>{t("printTemplates.archivedPicture")}</option>}
+              {images.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {picked !== null && <img className="print-picture" src={imageUrl(picked)} alt={t("printTemplates.logo")} />}
+      </fieldset>
+      {edit && (
+        <div className="row-actions">
+          <label>
+            {t("printTemplates.uploadPicture")}
+            <FileInput accept="image/png,image/jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </label>
+          <button type="button" className="secondary" disabled={!file || upload.isPending} onClick={() => upload.mutate()}>
+            {t("printTemplates.upload")}
+          </button>
+          {picked !== null && images.some((i) => i.id === picked) && (
+            <button type="button" className="secondary" onClick={() => archive.mutate(picked)}>
+              {t("printTemplates.removePicture")}
+            </button>
+          )}
+        </div>
+      )}
+      <ErrorLine error={upload.error ?? archive.error} />
+      {(data.details ?? []).length > 0 && (
+        <fieldset disabled={!edit}>
+          <legend>{t("printTemplates.detailsTitle")}</legend>
+          {(data.details ?? []).map((d) => (
+            <label key={d.key} className="check">
+              <input
+                type="checkbox"
+                checked={details[d.key] ?? d.standard}
+                onChange={(e) => {
+                  const next = { ...details };
+                  if (e.target.checked === d.standard) delete next[d.key];
+                  else next[d.key] = e.target.checked;
+                  props.onDetails(next);
+                }}
+              />
+              <span>{t(`printTemplates.detail.${d.key}`, { defaultValue: d.label })}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </section>
   );
 }
 
@@ -585,6 +769,12 @@ function History({ data, onRestore, busy }: { data: TemplatePage; onRestore: (ve
   );
 }
 
+const FAMILIES: Record<Font, string> = {
+  helvetica: "Helvetica, Arial, sans-serif",
+  times: '"Times New Roman", Times, serif',
+  courier: '"Courier New", Courier, monospace',
+};
+
 /** A block drawn with what it prints: text at its size, tables with their ruled lines, the logo.
  * Sizes are in millimetres of the page, drawn as a share of the page's width (cqw), so the block
  * looks as printed at any screen size. */
@@ -603,6 +793,7 @@ function Printed({ contents, page }: { contents: BlockContents; page: number }) 
 function PrintedPiece({ piece, u, pt }: { piece: Piece; u: (mm: number) => string; pt: (points: number) => string }) {
   if (piece.t === "p") {
     const style: CSSProperties = {
+      fontFamily: FAMILIES[piece.font ?? "helvetica"],
       fontSize: pt(piece.size),
       lineHeight: pt(piece.leading),
       fontWeight: piece.bold ? 700 : 400,

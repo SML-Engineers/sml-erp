@@ -2,12 +2,17 @@
 Admin and the Director save, reset, bring back and preview; anyone with Settings view sees
 the layouts and their history."""
 
-from django.http import HttpResponse
+import mimetypes
+
+from django.http import FileResponse, HttpResponse
+from django.shortcuts import get_object_or_404
 from rest_framework import status
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import print_templates
+from .models import PrintImage
 from .permissions import AreaAccess, IsFullyAuthenticated
 from .print_templates import TemplateError
 
@@ -129,3 +134,35 @@ class PrintTemplateContentsView(_Templates):
             )
         except TemplateError as error:
             return _error(error)
+
+
+class PrintImageListView(_Templates):
+    parser_classes = [MultiPartParser]
+
+    def post(self, request):
+        """Upload a picture for templates (Admin and Director)."""
+        try:
+            image = print_templates.upload_image(
+                request.user, request.FILES.get("file"), request.data.get("name", "")
+            )
+        except TemplateError as error:
+            return _error(error)
+        return Response(
+            {"id": image.pk, "images": print_templates.images()}, status=status.HTTP_201_CREATED
+        )
+
+
+class PrintImageView(_Templates):
+    def get(self, request, pk):
+        """The picture itself, to show in the designer."""
+        image = get_object_or_404(PrintImage, pk=pk)
+        content_type = mimetypes.guess_type(image.file.name)[0] or "application/octet-stream"
+        return FileResponse(image.file.open("rb"), content_type=content_type)
+
+    def post(self, request, pk):
+        """Take the picture off the list (templates using it keep printing it)."""
+        try:
+            print_templates.archive_image(request.user, pk)
+        except TemplateError as error:
+            return _error(error)
+        return Response({"images": print_templates.images()})

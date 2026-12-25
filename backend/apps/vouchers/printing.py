@@ -20,8 +20,8 @@ from reportlab.lib.units import mm
 from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer
 from reportlab.platypus import Table as _Table
 
-from apps.core import approvals
-from apps.core.models import ApprovalLog, Company
+from apps.core import approvals, print_layout
+from apps.core.models import ApprovalLog, Company, PrintImage
 from apps.core.words import amount_in_words
 
 from .models import Voucher, VoucherPrint
@@ -62,10 +62,19 @@ def signatures(voucher: Voucher) -> dict:
 
 
 def _logo(company: Company, height: float):
-    if not company.logo:
+    """The logo at this height: the company's, or the one the template designer chose for this
+    print (another picture, or none; owner, 25 Dec 2026)."""
+    choice = print_layout.logo_choice()
+    if choice == "none":
+        return None
+    source = company.logo
+    if isinstance(choice, int):
+        picture = PrintImage.objects.filter(pk=choice).first()
+        source = picture.file if picture else company.logo
+    if not source:
         return None
     try:
-        with company.logo.open("rb") as handle:
+        with source.open("rb") as handle:
             data = BytesIO(handle.read())
         image = Image(data)
         ratio = image.imageWidth / image.imageHeight
@@ -108,16 +117,30 @@ def letterhead_part(st: _Styles) -> list:
     lines = []
     if company:
         lines.append(p(company.name, st.head))
-        if company.address:
+        # The details ticked in the template designer (owner, 25 Dec 2026); by default all
+        # but the TIN, as before.
+        shows = print_layout.shows
+        if company.address and shows("address", True):
             lines.append(p(company.address, st.muted))
-        contact = " · ".join(x for x in (company.phone, company.email, company.website) if x)
+        contact = " · ".join(
+            value
+            for key, value in (
+                ("phone", company.phone),
+                ("email", company.email),
+                ("website", company.website),
+            )
+            if value and shows(key, True)
+        )
         if contact:
             lines.append(p(contact, st.muted))
         numbers = " · ".join(
             x
             for x in (
-                f"Reg. no. {company.registration_no}" if company.registration_no else "",
-                f"VAT no. {company.vat_no}" if company.vat_no else "",
+                f"TIN {company.tin}" if company.tin and shows("tin", False) else "",
+                f"Reg. no. {company.registration_no}"
+                if company.registration_no and shows("registration_no", True)
+                else "",
+                f"VAT no. {company.vat_no}" if company.vat_no and shows("vat_no", True) else "",
             )
             if x
         )

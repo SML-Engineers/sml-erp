@@ -1057,6 +1057,28 @@ class PrintDesign(models.Model):
         return f"{self.document}: {self.name}"
 
 
+class PrintImage(models.Model):
+    """A picture for printed documents (owner, 25 Dec 2026): another logo for a template, or a
+    picture placed on the page (e.g. an ISO mark). Uploaded by the Admin or the Director; kept
+    once used (a template's history may point at it), so it is archived, never deleted."""
+
+    name = models.CharField(max_length=60)
+    file = models.FileField(upload_to="print-images/")
+    width = models.PositiveIntegerField()
+    height = models.PositiveIntegerField()
+    archived = models.BooleanField(default=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name", "pk"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class PrintTemplate(models.Model):
     """One saved layout of a printed document (owner, 13 Nov 2026: the template designer).
     Every save is a new version of one named template (PrintDesign) and old versions are kept

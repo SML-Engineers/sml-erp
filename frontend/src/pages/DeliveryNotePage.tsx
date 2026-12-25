@@ -11,6 +11,7 @@ import {
   deliveryPdfUrl,
   dnKey,
   getDeliveryNote,
+  invoiceWholeSet,
   issueDeliveryNote,
   orderForDelivery,
   recordReceipt,
@@ -342,6 +343,14 @@ function ReadOnly({ note }: { note: DNDetail }) {
                       <td className="num">{compareDecimal(p.cost, "0") !== 0 ? formatDecimal(p.cost) : "–"}</td>
                     </tr>
                   ))}
+                {(l.set_parts ?? []).length > 0 && (
+                  <tr className="set-part-row">
+                    <td />
+                    <td colSpan={5}>
+                      <WholeSet note={note} line={l} />
+                    </td>
+                  </tr>
+                )}
               </Fragment>
             ))}
           </tbody>
@@ -349,6 +358,39 @@ function ReadOnly({ note }: { note: DNDetail }) {
       </div>
       {note.notes && <p>{note.notes}</p>}
     </section>
+  );
+}
+
+/** What a set line invoices; with the customer's agreement, the full set before its last parts. */
+function WholeSet({ note, line }: { note: DNDetail; line: DNOrderLine }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [reason, setReason] = useState("");
+  const act = useMutation({
+    mutationFn: () => invoiceWholeSet(note.id, line.note_line ?? 0, reason),
+    onSuccess: (saved) => {
+      queryClient.setQueryData([...dnKey, "one", String(saved.id)], saved);
+      void queryClient.invalidateQueries({ queryKey: dnKey });
+    },
+  });
+  return (
+    <div>
+      <p className="muted">{t("dn.setInvoices", { sets: formatQuantity(line.invoice_quantity ?? "0"), unit: line.unit })}</p>
+      {line.whole_set && <p className="muted">{t("dn.wholeSetDone", { name: line.whole_set.by, reason: line.whole_set.reason })}</p>}
+      {line.can_invoice_whole_set && (
+        <div className="inline-form">
+          <label>
+            {t("dn.wholeSetReason")}
+            <input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <button type="button" className="secondary" disabled={act.isPending || !reason.trim()} onClick={() => act.mutate()}>
+            {t("dn.wholeSet")}
+          </button>
+          <p className="muted">{t("dn.wholeSetHelp")}</p>
+        </div>
+      )}
+      <ErrorLine error={act.error} />
+    </div>
   );
 }
 

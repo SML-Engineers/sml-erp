@@ -60,6 +60,11 @@ export interface DNOrderLine {
   schedule: { due_date: string; quantity: string }[];
   /** A set (owner, 25 Dec 2026): each part, which may be delivered before the others. */
   set_parts?: DNSetPart[];
+  /** Sets this note's line invoices; the line on the note; the full-set invoice agreed. */
+  invoice_quantity?: string | null;
+  note_line?: number | null;
+  whole_set?: { by: string; at: string; reason: string } | null;
+  can_invoice_whole_set?: boolean;
 }
 
 export interface DNSetPart {
@@ -139,6 +144,9 @@ export const createDeliveryNote = (input: DNInput) => apiSend<DNDetail>("POST", 
 export const updateDeliveryNote = (id: number, input: DNInput) => apiSend<DNDetail>("PUT", `/delivery-notes/${id}/`, input);
 export const deleteDeliveryNote = (id: number) => apiSend<null>("DELETE", `/delivery-notes/${id}/`);
 export const issueDeliveryNote = (id: number) => apiSend<DNDetail>("POST", `/delivery-notes/${id}/issue/`, {});
+/** The customer agreed to the full invoice of a set before its last parts (owner, 25 Dec 2026). */
+export const invoiceWholeSet = (id: number, line: number, reason: string) =>
+  apiSend<DNDetail>("POST", `/delivery-notes/${id}/lines/${line}/whole-set/`, { reason });
 export const cancelDeliveryNote = (id: number, reason: string) => apiSend<DNDetail>("POST", `/delivery-notes/${id}/cancel/`, { reason });
 export function recordReceipt(id: number, receivedBy: string, receivedOn: string, file: File | null) {
   const form = new FormData();

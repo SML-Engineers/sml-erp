@@ -1,3 +1,4 @@
+# ruff: noqa: F811 - the fixtures imported from other tests are used by name
 """A set after the quotation (owner, 25 Dec 2026): the order has one line in sets, each part of
 the set is made on its own job, and a set may be delivered part by part ("sometimes we deliver
 it partially"). Only whole sets are invoiced (the owner has not said otherwise yet). The parts
@@ -11,7 +12,8 @@ from django.utils import timezone
 
 from apps.accounting.models import TaxCode
 from apps.inventory.models import Item, StockMovement
-from apps.production import jobs, orders as production_orders
+from apps.production import jobs
+from apps.production import orders as production_orders
 from apps.production.jobs import JobError
 from apps.production.orders import OrderError
 from apps.sales import deliveries, delivery_printing, invoices
@@ -21,6 +23,7 @@ from apps.sales.services import LineInput as QuoteLine
 from apps.sales.services import SalesError
 
 from .test_access import as_user, person
+from .test_customer_receipts import bank, cashier, pay  # noqa: F401 - fixtures
 from .test_job_orders import stocked
 from .test_tax_invoices import (  # noqa: F401 - fixtures
     accountant,
@@ -253,3 +256,88 @@ def test_parts_made_on_jobs_leave_stock_part_by_part(order, planner, accountant,
     back = StockMovement.objects.filter(kind="undeliver")
     assert sorted(m.quantity for m in back) == [2, 4]
     assert Item.objects.get(code="SR-104")
+
+
+# --- The full set invoiced early, when the customer agrees (owner, 25 Dec 2026) -------------
+
+
+def test_the_customer_agrees_to_the_full_invoice_before_the_last_parts(
+    order, stores, accountant, cashier, bank
+):
+    first = deliver(stores, order, "2", "2")  # ID 104 rings still to come
+    row = first.lines.get()
+    assert deliveries.can_invoice_whole_set(accountant, row)
+    with pytest.raises(SalesError, match="what the customer agreed"):
+        deliveries.invoice_whole_set(accountant, first, row.pk, "")
+    deliveries.invoice_whole_set(accountant, first, row.pk, "Full invoice agreed by phone")
+    row.refresh_from_db()
+    assert row.invoice_quantity == 2 and row.whole_set_by == accountant
+    invoice = invoices.issue(accountant, invoices.create(accountant, order))
+    assert invoice.lines.get().quantity == 2 and invoice.lines.get().amount == Decimal("18000.00")
+    # The rings still to come stay on the order and are delivered later, never invoiced again.
+    left = {
+        x["part"].drawing_no: x["left"] for x in deliveries.set_progress(order)[the_line(order).pk]
+    }
+    assert left["SR-104"] == 4
+    assert status_of(order) == OS.PARTLY_DELIVERED
+    last = deliver(stores, order, None, None, "4")
+    assert last.lines.get().quantity == 2 and last.lines.get().invoice_quantity == 0
+    assert not invoices.orders_to_invoice(accountant).filter(pk=order.pk).exists()
+    # Everything delivered and invoiced: the order is complete.
+    assert status_of(order) == OS.COMPLETED
+    # The customer may pay part of the invoice.
+    receipt = pay(cashier, bank, (invoice, "5000.00"))
+    assert receipt.allocations.get().amount == Decimal("5000.00")
+
+
+def test_a_set_is_never_invoiced_in_full_twice(order, stores, accountant):
+    first = deliver(stores, order, "1")
+    deliveries.invoice_whole_set(accountant, first, first.lines.get().pk, "Agreed")
+    second = deliver(stores, order, "1")
+    assert not deliveries.can_invoice_whole_set(accountant, second.lines.get())
+    with pytest.raises(SalesError, match="every set is already invoiced"):
+        deliveries.invoice_whole_set(accountant, second, second.lines.get().pk, "Agreed")
+    with pytest.raises(SalesError, match="every set is already invoiced"):
+        deliveries.invoice_whole_set(accountant, first, first.lines.get().pk, "Again")
+
+
+def test_one_whole_set_then_the_rest_in_full(order, stores, accountant):
+    first = deliver(stores, order, "1", "1", "2")  # one whole set
+    invoices.issue(accountant, invoices.create(accountant, order))
+    second = deliver(stores, order, "1")
+    deliveries.invoice_whole_set(accountant, second, second.lines.get().pk, "Agreed")
+    assert second.lines.get().invoice_quantity == 1
+    assert invoices.create(accountant, order).lines.get().quantity == 1
+    assert first.lines.get().invoice_quantity == 1
+
+
+def test_only_those_who_prepare_invoices_invoice_a_set_early(order, stores):
+    first = deliver(stores, order, "1")
+    assert not deliveries.can_invoice_whole_set(stores, first.lines.get())
+    with pytest.raises(SalesError, match="prepare tax invoices"):
+        deliveries.invoice_whole_set(stores, first, first.lines.get().pk, "Agreed")
+
+
+def test_an_issued_line_changes_only_by_the_full_set_invoice(order, stores):
+    from django.db import IntegrityError, InternalError, transaction
+
+    from apps.sales.models import DeliveryNoteLine, DeliveryNoteSetPart
+
+    row = deliver(stores, order, "1").lines.get()
+    with pytest.raises((IntegrityError, InternalError, Exception)), transaction.atomic():
+        DeliveryNoteLine.objects.filter(pk=row.pk).update(quantity=1)
+    with pytest.raises((IntegrityError, InternalError, Exception)), transaction.atomic():
+        DeliveryNoteSetPart.objects.filter(line=row).update(quantity=5)
+
+
+def test_the_screen_invoices_the_full_set(order, stores, executive):
+    first = deliver(stores, order, "2")
+    client = as_user(executive)
+    body = client.get(f"/api/v1/delivery-notes/{first.pk}/").json()
+    line = body["lines"][0]
+    assert line["can_invoice_whole_set"] and line["invoice_quantity"] == "0.000"
+    url = f"/api/v1/delivery-notes/{first.pk}/lines/{line['note_line']}/whole-set/"
+    response = client.post(url, {"reason": "Customer agreed"}, format="json")
+    assert response.status_code == 200, response.content
+    line = response.json()["lines"][0]
+    assert line["invoice_quantity"] == "2.000" and line["whole_set"]["reason"] == "Customer agreed"

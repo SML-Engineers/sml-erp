@@ -2300,7 +2300,12 @@
     "setHelp": "A set: type whole sets here, or the pieces of each part going now below.",
     "setPart": "Part: {{part}} ({{per}} {{unit}} per set)",
     "piecesOf": "Pieces now, line {{n}}, {{part}}",
-    "stockPartOf": "Part from stock, line {{n}}, {{part}}"
+    "stockPartOf": "Part from stock, line {{n}}, {{part}}",
+    "setInvoices": "This note invoices {{sets}} {{unit}}: a set is invoiced once all its parts are delivered.",
+    "wholeSetDone": "Full set invoiced before the last parts, by {{name}}: {{reason}}",
+    "wholeSetReason": "What the customer agreed",
+    "wholeSet": "Invoice the full set now",
+    "wholeSetHelp": "Only when the customer agrees to the full invoice now. The parts still to come stay on the order and are delivered later, and are not invoiced again."
   },
   "ti": {
     "title": "Tax invoices",

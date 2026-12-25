@@ -1092,6 +1092,15 @@ class DeliveryNoteLine(models.Model):
         "inventory.Item", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
     cost = models.DecimalField(max_digits=18, decimal_places=2, default=0)
+    # What is invoiced for this line: its quantity; for a set, the whole sets it completes,
+    # or every set not yet invoiced when the customer agreed to a full invoice before the
+    # last parts (owner, 25 Dec 2026). A set is never invoiced twice.
+    invoice_quantity = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    whole_set_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    whole_set_at = models.DateTimeField(null=True, blank=True)
+    whole_set_reason = models.CharField(max_length=300, blank=True)
 
     class Meta:
         ordering = ["note", "order_line__line_no"]
@@ -1100,6 +1109,9 @@ class DeliveryNoteLine(models.Model):
             # A set may go in parts (owner, 25 Dec 2026): the line then counts the sets this
             # note makes complete, which may be none; its parts say what leaves.
             models.CheckConstraint(condition=models.Q(quantity__gte=0), name="sales_dn_line_qty"),
+            models.CheckConstraint(
+                condition=models.Q(invoice_quantity__gte=0), name="sales_dn_line_invoice_qty"
+            ),
         ]
 
     def __str__(self):

@@ -233,7 +233,7 @@ class OrdersToInvoiceView(_Invoices):
                     order=o,
                     status__in=invoices.DELIVERED,
                     lines__invoice_line__isnull=True,
-                    lines__quantity__gt=0,
+                    lines__invoice_quantity__gt=0,
                 )
                 .distinct()
                 .order_by("delivery_date", "number")

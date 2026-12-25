@@ -294,6 +294,11 @@ urlpatterns = [
         name="delivery-cancel",
     ),
     path(
+        "delivery-notes/<int:pk>/lines/<int:line>/whole-set/",
+        delivery_views.DeliveryWholeSetView.as_view(),
+        name="delivery-whole-set",
+    ),
+    path(
         "delivery-notes/<int:pk>/pdf/",
         delivery_views.DeliveryPdfView.as_view(),
         name="delivery-pdf",

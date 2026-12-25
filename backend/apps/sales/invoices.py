@@ -102,7 +102,7 @@ def orders_to_invoice(user: User) -> QuerySet[SalesOrder]:
     # A note that delivered only some parts of a set completes no set: nothing to invoice
     # (the set is invoiced once it is whole).
     waiting = DeliveryNoteLine.objects.filter(
-        note__status__in=DELIVERED, invoice_line__isnull=True, quantity__gt=0
+        note__status__in=DELIVERED, invoice_line__isnull=True, invoice_quantity__gt=0
     ).values("note__order_id")
     rows = SalesOrder.objects.filter(pk__in=waiting, division__in=division_scope(user)).exclude(
         status=OS.CANCELLED
@@ -349,7 +349,7 @@ def create(user: User, order: SalesOrder, notes: list[DeliveryNote] | None = Non
             note__order=order,
             note__status__in=DELIVERED,
             invoice_line__isnull=True,
-            quantity__gt=0,
+            invoice_quantity__gt=0,
         ).select_related("note", "order_line__tax_code", "item")
         if notes:
             waiting = waiting.filter(note__in=[n.pk for n in notes])
@@ -380,7 +380,7 @@ def create(user: User, order: SalesOrder, notes: list[DeliveryNote] | None = Non
             tax_code = sales_tax_code(order.customer, ol.tax_code)
             priced = pricing.price(
                 tax_code,
-                row.quantity,
+                row.invoice_quantity,
                 ol.unit_price,
                 order.discount_pct,
                 invoice.invoice_date,
@@ -399,7 +399,7 @@ def create(user: User, order: SalesOrder, notes: list[DeliveryNote] | None = Non
                 ),
                 po_no=order.customer_po,
                 unit=ol.unit,
-                quantity=row.quantity,
+                quantity=row.invoice_quantity,
                 rate=ol.unit_price,
                 amount=priced.amount,
                 discount=priced.discount,
@@ -576,7 +576,7 @@ def _complete_order(order_id: int) -> None:
     if order.status != OS.DELIVERED:
         return
     open_lines = DeliveryNoteLine.objects.filter(
-        note__order=order, note__status__in=DELIVERED
+        note__order=order, note__status__in=DELIVERED, invoice_quantity__gt=0
     ).exclude(invoice_line__invoice__status=St.ISSUED)
     if not open_lines.exists():
         with audit_context("sales_order_invoiced"):

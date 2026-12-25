@@ -55,7 +55,7 @@ def _summary(n: DeliveryNote, invoiced: set[int] | None = None) -> dict:
     }
 
 
-def _order_lines(order: SalesOrder, note: DeliveryNote | None) -> list[dict]:
+def _order_lines(order: SalesOrder, note: DeliveryNote | None, user=None) -> list[dict]:
     """Each line of the order: ordered, delivered by other notes, still to deliver, and the
     quantity on this note."""
     done = deliveries.delivered(order, besides=note)
@@ -86,6 +86,17 @@ def _order_lines(order: SalesOrder, note: DeliveryNote | None) -> list[dict]:
                 if line.pk in here and here[line.pk].item_id
                 else ("" if line.pk in here else (getattr(finished.part_for(line), "code", ""))),
                 "cost": str(here[line.pk].cost) if line.pk in here else "0.00",
+                # Sets invoiced for this line; a full set invoice agreed with the customer.
+                "invoice_quantity": f"{here[line.pk].invoice_quantity:.3f}"
+                if line.pk in here
+                else None,
+                "whole_set": _whole_set(here.get(line.pk)),
+                "note_line": here[line.pk].pk if line.pk in here else None,
+                "can_invoice_whole_set": bool(
+                    user is not None
+                    and line.pk in here
+                    and deliveries.can_invoice_whole_set(user, here[line.pk])
+                ),
                 "schedule": [
                     {"due_date": d.due_date, "quantity": str(d.quantity)}
                     for d in line.schedule.all()
@@ -121,6 +132,16 @@ def _order_lines(order: SalesOrder, note: DeliveryNote | None) -> list[dict]:
     return rows
 
 
+def _whole_set(row) -> dict | None:
+    if row is None or row.whole_set_by_id is None:
+        return None
+    return {
+        "by": row.whole_set_by.full_name,
+        "at": row.whole_set_at,
+        "reason": row.whole_set_reason,
+    }
+
+
 def _detail(n: DeliveryNote, user) -> dict:
     body = _summary(n, deliveries.invoiced_notes([n.pk]))
     body |= {
@@ -136,7 +157,7 @@ def _detail(n: DeliveryNote, user) -> dict:
             {"id": i.pk, "number": i.number, "status": i.status}
             for i in TaxInvoice.objects.filter(lines__delivery_line__note=n).distinct()
         ],
-        "lines": _order_lines(n.order, n),
+        "lines": _order_lines(n.order, n, user),
         "can_edit": deliveries.can_edit(user, n),
         "can_issue": deliveries.can_issue(user, n),
         "can_receive": deliveries.can_receive(user, n),
@@ -344,6 +365,19 @@ class DeliveryCancelView(_Deliveries):
         try:
             deliveries.cancel(
                 request.user, _get(request.user, pk), str(request.data.get("reason", ""))
+            )
+        except SalesError as error:
+            return _error(error)
+        return Response(_detail(_get(request.user, pk), request.user))
+
+
+class DeliveryWholeSetView(_Deliveries):
+    """Invoice the full set now: the customer agreed before its last parts are delivered."""
+
+    def post(self, request, pk, line):
+        try:
+            deliveries.invoice_whole_set(
+                request.user, _get(request.user, pk), line, str(request.data.get("reason", ""))
             )
         except SalesError as error:
             return _error(error)

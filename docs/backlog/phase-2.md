@@ -665,6 +665,11 @@ Status: `[ ]` to do · `[x]` done
   purchase orders by item and by supplier, requests not yet ordered and orders still to make
   (ME2M, ME2L, ME5A, COOIS). New "Planning reports" page; the rest join the stock, accountant
   and payroll report pages. All in Excel and PDF.
+- [x] **P2-26i One Reports menu** (owner, 25 Dec 2026)
+  All report pages in one Reports menu, grouped by area as in SAP's: Financials, Sales and
+  purchasing, Inventory, Production, Human resources, with the report builder and report packs
+  on top. Paths and access rules are unchanged: old links still work, and each user sees only
+  the reports their role allows.
 
 - [x] **P2-27 Pay Now and invoice tracking** (spec 7A)
   The emailed invoice links to a customer page with the PDF, a Pay Now button through a Sri

@@ -39,6 +39,15 @@ def panel(user, path):
 # --- Customer ----------------------------------------------------------------------------------
 
 
+def test_a_customer_panel_lists_orders_still_to_deliver(order, executive):
+    (o,) = panel(executive, f"customer/{order.customer_id}").json()["open_orders"]
+    assert (o["number"], o["status"], o["link"]) == (
+        order.number,
+        "open",
+        f"/sales-orders/{order.pk}",
+    )
+
+
 def test_a_customer_panel_shows_what_it_owes_and_its_open_orders(overdue, accountant, executive):
     customer = overdue.customer
     body = panel(executive, f"customer/{customer.pk}").json()
@@ -55,9 +64,8 @@ def test_a_customer_panel_shows_what_it_owes_and_its_open_orders(overdue, accoun
         "overdue_count": 1,
         "ledger": total,
     }
-    # 30 shafts are delivered but not yet invoiced, so the order is still open.
-    (o,) = body["open_orders"]
-    assert (o["number"], o["link"]) == (overdue.order.number, f"/sales-orders/{overdue.order.pk}")
+    # Every shaft is delivered, so the order is no longer open (as on the Open orders report).
+    assert body["open_orders"] == []
     # The Accountant sees the same balance.
     assert panel(accountant, f"customer/{customer.pk}").json()["balance"]["open"] == total
 

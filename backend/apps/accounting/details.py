@@ -26,7 +26,7 @@ from apps.purchasing import orders as purchase_orders
 from apps.purchasing import payables
 from apps.purchasing.models import PurchaseOrder, PurchaseOrderLine
 from apps.sales import invoices, orders, receivables
-from apps.sales.models import SalesOrder
+from apps.sales import reports as sales_reports
 
 from . import sources
 from .catalogue import TYPES
@@ -90,15 +90,6 @@ def _require(allowed: bool) -> None:
 # --- Customer ----------------------------------------------------------------------------------
 
 
-# Orders not yet finished: a delivered order is open until it is invoiced and completed.
-OPEN_ORDER = (
-    SalesOrder.Status.AWAITING_APPROVAL,
-    SalesOrder.Status.OPEN,
-    SalesOrder.Status.PARTLY_DELIVERED,
-    SalesOrder.Status.DELIVERED,
-)
-
-
 def customer(user: User, customer: Customer, today: date | None = None) -> dict:
     _require(can_see_customer(user))
     today = today or timezone.localdate()
@@ -132,7 +123,7 @@ def customer(user: User, customer: Customer, today: date | None = None) -> dict:
     if effective_access(user).has("sales", "view"):
         rows = (
             orders.visible(user)
-            .filter(customer=customer, status__in=OPEN_ORDER)
+            .filter(customer=customer, status__in=sales_reports.OPEN_ORDERS)
             .select_related("currency")
             .order_by("-order_date", "-id")
         )

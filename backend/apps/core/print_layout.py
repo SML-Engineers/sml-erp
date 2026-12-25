@@ -251,6 +251,8 @@ def _render(
     capture = _capture.get()
     if capture is not None:
         for block in layout["blocks"]:
+            if is_shape(block["key"]):
+                continue
             flows = _flowables(block, contents)
             capture[block["key"]] = {
                 "items": describe(flows),
@@ -261,8 +263,11 @@ def _render(
     blocks = [b for b in layout["blocks"] if not b.get("hidden")]
     items = next(b for b in blocks if b["key"] == table)
     before = [b for b in blocks if b is not items and b["y"] < items["y"]]
+    # Lines, boxes and pictures first, so text prints over them.
+    before.sort(key=lambda b: not is_shape(b["key"]))
     after = sorted(
-        (b for b in blocks if b is not items and b["y"] >= items["y"]), key=lambda b: b["y"]
+        (b for b in blocks if b is not items and b["y"] >= items["y"]),
+        key=lambda b: (not is_shape(b["key"]), b["y"]),
     )
     buffer = BytesIO()
     canvas = Canvas(buffer, pagesize=A4, pageCompression=1 if compress else 0)
@@ -295,6 +300,9 @@ def _render(
     def place(block: dict, top: float) -> None:
         """A block in its box; a box too small for what it holds grows downwards, so nothing
         is ever left off the print (the designer warns about it)."""
+        if is_shape(block["key"]):
+            draw_shape(canvas, block, top)
+            return
         flows = _flowables(block, contents)
         height = max(block["h"], measure(flows, block["w"]) + 0.5)
         height = min(height, PAGE_H_MM - top)
@@ -539,3 +547,58 @@ def describe(flows: list) -> list:
                 h = 0
             out.append({"t": "space", "h": _mm(h)})
     return out
+
+
+# --- Lines, boxes and pictures (owner, 25 Dec 2026, as in QuickBooks' Layout Designer) ----
+SHAPES = ("line-", "box-", "pic-")
+
+
+def is_shape(key: str) -> bool:
+    return key.startswith(SHAPES)
+
+
+def draw_shape(canvas, block: dict, top: float) -> None:
+    """A line along the longer side of its box (through its middle), a box with an optional
+    light fill, or a picture fitted inside its box."""
+    x = (MARGIN_MM + block["x"]) * mm
+    y_top = A4[1] - (MARGIN_MM + top) * mm
+    w, h = block["w"] * mm, block["h"] * mm
+    colour = colors.HexColor(block.get("colour") or "#000000")
+    canvas.saveState()
+    canvas.setStrokeColor(colour)
+    canvas.setLineWidth(float(block.get("weight") or 0.75))
+    kind = block["key"].split("-", 1)[0]
+    if kind == "line":
+        if w >= h:
+            canvas.line(x, y_top - h / 2, x + w, y_top - h / 2)
+        else:
+            canvas.line(x + w / 2, y_top, x + w / 2, y_top - h)
+    elif kind == "box":
+        fill = block.get("fill")
+        if fill:
+            canvas.setFillColor(colors.HexColor(fill))
+        canvas.rect(
+            x, y_top - h, w, h, stroke=1 if block.get("weight", 0.75) else 0, fill=1 if fill else 0
+        )
+    elif kind == "pic":
+        reader = _picture(block.get("image"))
+        if reader is not None:
+            canvas.drawImage(
+                reader, x, y_top - h, w, h, preserveAspectRatio=True, anchor="c", mask="auto"
+            )
+    canvas.restoreState()
+
+
+def _picture(image_id):
+    from reportlab.lib.utils import ImageReader
+
+    from .models import PrintImage
+
+    picture = PrintImage.objects.filter(pk=image_id).first() if image_id else None
+    if picture is None:
+        return None
+    try:
+        with picture.file.open("rb") as handle:
+            return ImageReader(BytesIO(handle.read()))
+    except Exception:  # noqa: BLE001 - a missing picture must not stop the print
+        return None

@@ -168,3 +168,64 @@ def test_restyle_keeps_bold_parts_bold():
     heavy = Paragraph("TAX INVOICE", ParagraphStyle("t", fontName="Helvetica-Bold"))
     (out,) = print_layout.restyle([heavy], "times", False, None)
     assert out.style.fontName == "Times-Bold"
+
+
+# --- Lines, boxes and pictures (owner, 25 Dec 2026) -----------------------------------------
+
+
+def test_lines_boxes_and_pictures_print_where_they_are_put(admin, note, memory_storage):
+    picture = print_templates.upload_image(
+        admin, SimpleUploadedFile("iso.png", png((50, 50), (0, 0, 200))), "ISO mark"
+    )
+    layout = standard()
+    layout["blocks"] += [
+        {"key": "line-1", "x": 0, "y": 60, "w": 182, "h": 2, "weight": 1.5, "colour": "#1F3A93"},
+        {"key": "box-1", "x": 0, "y": 175, "w": 182, "h": 20, "weight": 0.5, "fill": "#f2f2f2"},
+        {"key": "pic-1", "x": 150, "y": 240, "w": 30, "h": 20, "image": picture.pk},
+    ]
+    saved = print_templates.save(admin, DOC, layout)
+    assert block(saved.layout, "line-1") == {
+        "key": "line-1", "x": 0.0, "y": 60.0, "w": 182.0, "h": 2.0, "weight": 1.5,
+        "colour": "#1f3a93",
+    }  # fmt: skip
+    pdf = delivery_printing.render(note, compress=False)
+    assert b".121569 .227451 .576471 RG" in pdf  # the line's colour
+    assert b"1.5 w" in pdf  # its thickness
+    assert b".94902 .94902 .94902 rg" in pdf  # the box's fill
+    assert b"/Width 50" in pdf  # the picture
+    # The designer is not asked what they print: they are drawn as they are.
+    assert "line-1" not in print_templates.contents(admin, DOC, saved.layout)["blocks"]
+
+
+@pytest.mark.parametrize(
+    "shape,message",
+    [
+        ({"key": "box-1", "x": 0, "y": 0, "w": 50, "h": 20, "fill": "#333333"}, "must be a light"),
+        ({"key": "line-1", "x": 0, "y": 0, "w": 50, "h": 2, "weight": 0}, "needs a thickness"),
+        ({"key": "pic-1", "x": 0, "y": 0, "w": 50, "h": 20, "image": 999}, "uploaded pictures"),
+        ({"key": "line-1", "x": 170, "y": 0, "w": 50, "h": 2}, "past the edge"),
+    ],
+)
+def test_a_shape_that_cannot_print_well_is_refused(admin, shape, message):
+    layout = standard()
+    layout["blocks"].append(shape)
+    with pytest.raises(TemplateError, match=message):
+        print_templates.save(admin, DOC, layout)
+
+
+def test_nothing_may_cover_what_the_law_asks_for_on_a_tax_invoice(admin, memory_storage):
+    picture = print_templates.upload_image(admin, SimpleUploadedFile("a.png", png()), "Stamp")
+    layout = copy.deepcopy(invoice_layout.STANDARD)
+    parties = block(layout, "parties")
+    over = {"key": "pic-1", "x": 10, "y": parties["y"] + 2, "w": 30, "h": 10, "image": picture.pk}
+    with pytest.raises(TemplateError, match="lies over Supplier and purchaser"):
+        print_templates.save(admin, "tax_invoice", layout | {"blocks": [*layout["blocks"], over]})
+    shaded = {"key": "box-1", "x": 0, "y": parties["y"], "w": 182, "h": 10, "fill": "#f5f5f5"}
+    with pytest.raises(TemplateError, match="lies over"):
+        print_templates.save(admin, "tax_invoice", layout | {"blocks": [*layout["blocks"], shaded]})
+    # A plain frame or a line over it is fine; so is a picture in the letterhead's corner.
+    frame = {"key": "box-2", "x": 0, "y": parties["y"], "w": 182, "h": 20}
+    clear = over | {"x": 150, "y": 0, "h": 8}
+    print_templates.save(
+        admin, "tax_invoice", layout | {"blocks": [*layout["blocks"], frame, clear]}
+    )

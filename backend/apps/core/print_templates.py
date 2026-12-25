@@ -27,6 +27,8 @@ from .models import PrintDesign, PrintImage, PrintTemplate, User
 from .print_layout import ALIGN, PAGE_H_MM, PAGE_W_MM
 
 MAX_TEXT_BLOCKS = 10
+MAX_SHAPES = 30  # lines, boxes and pictures
+SHAPE_NAMES = {"line": "A line", "box": "A box", "pic": "A picture"}
 TABLE_HEIGHTS = ("fit", "fixed")  # the items table shrinks to its items, or keeps its box
 MAX_DESIGNS = 20  # named templates per document, archived ones not counted
 # The tax invoice and credit note (Gazette 2481/22, spec 6.1): what the law asks for stays easy
@@ -262,17 +264,21 @@ def clean(document: str, layout) -> dict:
     if not isinstance(layout, dict) or not isinstance(layout.get("blocks"), list):
         raise TemplateError("The layout has no blocks.")
     labels = {key: (label, may_hide) for key, label, may_hide in spec.blocks}
-    seen, out, texts = set(), [], 0
+    seen, out, texts, shapes = set(), [], 0, 0
     for raw in layout["blocks"]:
         if not isinstance(raw, dict):
             raise TemplateError("A block is not readable.")
         key = str(raw.get("key", ""))
         own = key.startswith("text-")
-        if not own and key not in labels:
+        if not own and key not in labels and not print_layout.is_shape(key):
             raise TemplateError(f"Unknown block {key!r}.")
         if key in seen:
             raise TemplateError(f"The block {key!r} is there twice.")
         seen.add(key)
+        if print_layout.is_shape(key):
+            shapes += 1
+            out.append(_shape(raw, key))
+            continue
         name = "Your text" if own else labels[key][0]
         block = {
             "key": key,
@@ -310,6 +316,10 @@ def clean(document: str, layout) -> dict:
         raise TemplateError(f"The layout must have every block: {', '.join(missing)} missing.")
     if texts > MAX_TEXT_BLOCKS:
         raise TemplateError(f"At most {MAX_TEXT_BLOCKS} text blocks.")
+    if shapes > MAX_SHAPES:
+        raise TemplateError(f"At most {MAX_SHAPES} lines, boxes and pictures.")
+    if spec.min_sizes:
+        _nothing_covers_the_law(spec, out, labels)
     cleaned = {"blocks": out}
     if layout.get("table_height") in TABLE_HEIGHTS:
         cleaned["table_height"] = layout["table_height"]
@@ -331,6 +341,74 @@ def clean(document: str, layout) -> dict:
                 raise TemplateError("That logo picture does not exist.")
             cleaned["logo"] = picture.pk
     return cleaned
+
+
+def _colour(raw, name: str) -> str:
+    colour = str(raw).lower()
+    if not re.fullmatch(r"#[0-9a-f]{6}", colour):
+        raise TemplateError(f"{name}: the colour must be like #1f3a93.")
+    return colour
+
+
+def _shape(raw: dict, key: str) -> dict:
+    """A line, a box or a picture placed on the page (owner, 25 Dec 2026)."""
+    kind = key.split("-", 1)[0]
+    name = SHAPE_NAMES[kind]
+    shape = {
+        "key": key,
+        "x": _number(raw.get("x"), f"{name}: left", 0, PAGE_W_MM - 1),
+        "y": _number(raw.get("y"), f"{name}: top", 0, PAGE_H_MM - 1),
+        "w": _number(raw.get("w"), f"{name}: width", 1, PAGE_W_MM),
+        "h": _number(raw.get("h"), f"{name}: height", 1 if kind != "pic" else 4, PAGE_H_MM),
+    }
+    if shape["x"] + shape["w"] > PAGE_W_MM + 0.05 or shape["y"] + shape["h"] > PAGE_H_MM + 0.05:
+        raise TemplateError(f"{name} goes past the edge of the page.")
+    if kind in ("line", "box"):
+        shape["weight"] = _number(raw.get("weight", 0.75), f"{name}: thickness", 0, 4)
+        if kind == "line" and not shape["weight"]:
+            raise TemplateError("A line needs a thickness.")
+        if raw.get("colour") not in (None, "", "#000000"):
+            shape["colour"] = _colour(raw["colour"], name)
+    if kind == "box" and raw.get("fill"):
+        fill = _colour(raw["fill"], name)
+        if _contrast(fill) > 1.6:
+            raise TemplateError(
+                "A box's fill must be a light colour, so text on it stays readable."
+            )
+        shape["fill"] = fill
+    if kind == "pic":
+        try:
+            picture = PrintImage.objects.filter(pk=int(raw.get("image"))).first()
+        except (TypeError, ValueError):
+            picture = None
+        if picture is None:
+            raise TemplateError("A picture on the page must be one of the uploaded pictures.")
+        shape["image"] = picture.pk
+    return shape
+
+
+def _nothing_covers_the_law(spec: DocumentKind, blocks: list, labels: dict) -> None:
+    """On a tax document no picture or filled box may lie over a box the law asks for."""
+
+    def overlap(a, b):
+        return (
+            a["x"] < b["x"] + b["w"]
+            and b["x"] < a["x"] + a["w"]
+            and a["y"] < b["y"] + b["h"]
+            and b["y"] < a["y"] + a["h"]
+        )
+
+    required = [b for b in blocks if b["key"] in labels and not labels[b["key"]][1]]
+    for shape in blocks:
+        if not (shape["key"].startswith("pic-") or shape.get("fill")):
+            continue
+        for box in required:
+            if overlap(shape, box):
+                raise TemplateError(
+                    f"{SHAPE_NAMES[shape['key'].split('-', 1)[0]]} lies over "
+                    f"{labels[box['key']][0]}, which the law asks for on every "
+                    f"{spec.label.lower()}: move it clear."
+                )
 
 
 def _contrast(colour: str) -> float:
@@ -355,9 +433,7 @@ def _look(raw: dict, block: dict, name: str) -> None:
         block["bold"] = True
     colour = raw.get("colour")
     if colour not in (None, "", "#000000"):
-        colour = str(colour).lower()
-        if not re.fullmatch(r"#[0-9a-f]{6}", colour):
-            raise TemplateError(f"{name}: the colour must be like #1f3a93.")
+        colour = _colour(colour, name)
         if _contrast(colour) < MIN_CONTRAST:
             raise TemplateError(f"{name}: that colour is too light to read on white paper.")
         block["colour"] = colour

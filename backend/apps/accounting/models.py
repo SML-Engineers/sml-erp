@@ -874,6 +874,62 @@ class ReportSchedule(models.Model):
         return f"{self.report.name}: {self.get_frequency_display()}"
 
 
+class ReportPack(models.Model):
+    """Several fixed reports for one moving period, emailed together on a schedule (owner,
+    25 Dec 2026; QuickBooks' "Process multiple reports"). Each person gets each report as
+    their own access shows it."""
+
+    class Frequency(models.TextChoices):
+        DAILY = "daily", "Every day"
+        WEEKLY = "weekly", "Every week"
+        MONTHLY = "monthly", "Every month"
+
+    name = models.CharField(max_length=100)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    items = models.JSONField(default=list)  # [{"report": key, "options": {...}}]
+    period = models.CharField(max_length=20)  # a moving period, e.g. last_month
+    format = models.CharField(max_length=4, default="xlsx")
+    note = models.TextField(blank=True)
+    frequency = models.CharField(max_length=10, choices=Frequency.choices)
+    weekday = models.PositiveSmallIntegerField(null=True, blank=True)
+    day_of_month = models.PositiveSmallIntegerField(null=True, blank=True)
+    recipients = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="+")
+    is_active = models.BooleanField(default=True)
+    last_sent_on = models.DateField(null=True, blank=True)
+    last_result = models.TextField(blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["name", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(frequency="daily")
+                    | models.Q(
+                        frequency="weekly",
+                        weekday__isnull=False,
+                        weekday__gte=0,
+                        weekday__lte=6,
+                    )
+                    | models.Q(
+                        frequency="monthly",
+                        day_of_month__isnull=False,
+                        day_of_month__gte=1,
+                        day_of_month__lte=28,
+                    )
+                ),
+                name="accounting_report_pack_day",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(format__in=["xlsx", "pdf"]), name="accounting_report_pack_format"
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
 # --- Opening balances from QuickBooks (backlog P2-28) ------------------------------------------
 
 

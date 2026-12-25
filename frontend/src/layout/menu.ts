@@ -49,6 +49,8 @@ export const MENU: MenuSection[] = [
     label: "menu.main",
     items: [
       { label: "menu.dashboard", path: "/", area: null },
+      // Owner, 25 Dec 2026: the company snapshot, a tab per module; each tab checks its own rights.
+      { label: "menu.snapshot", path: "/snapshot", area: "dashboard" },
       // Round 8 (owner, 22 Dec 2026): every document waiting for my approval on one page.
       { label: "menu.allWaiting", path: "/approvals", area: null },
       // Self-service (P2B-11): every signed-in employee sees their own pay and leave.

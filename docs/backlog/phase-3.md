@@ -1039,3 +1039,13 @@ boxes; preview, reset and history; the Admin and the Director edit. About 15 PRs
   the same functions as Receivables, the Open orders report and the company snapshot; each part
   follows the person's rights and divisions and is left out when they may not see it.
   `apps/sales/customer_glance.py`, `tests/test_customer_glance.py`.
+
+- [x] **Company snapshot** (owner, 25 Dec 2026: "a Company Snapshot like QuickBooks, but a
+  better one", "more tabs for other modules, not only financial accounting")
+  - Done: `/snapshot`, one tab per part of the business, each checking its own rights and
+    the user's divisions on the server (`apps/accounting/snapshot.py`): Money (income and
+    costs by month; each year against the same months of earlier years, not a part year
+    beside full years; costs by group; balances to watch), Customers, One customer,
+    Suppliers, Sales, Purchasing and stock, Production, People. Every figure opens the
+    report or document behind it; every chart has its figures one click away; division
+    switch; phone layout; English and Sinhala.

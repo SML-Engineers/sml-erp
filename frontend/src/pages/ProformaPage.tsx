@@ -26,6 +26,7 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { cancelledNote } from "../lib/cancelled";
 import { useSure } from "../components/ConfirmDialog";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -48,6 +49,7 @@ export default function ProformaPage() {
     <main className="page">
       <p>
         <Link to="/proformas">{t("proformas.backToList")}</Link>
+        <RelationshipMapLink kind="proforma" id={Number(id)} />
       </p>
       <h1>
         {t("proformas.proforma")} {data?.number}

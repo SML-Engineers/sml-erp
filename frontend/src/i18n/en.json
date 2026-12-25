@@ -6456,5 +6456,75 @@
     "dropMany": "Drop files here, or choose them:",
     "oneOnly": "Drop one file at a time here.",
     "wrongKind": "“{{name}}” cannot be used here. This box takes {{kinds}} files."
+  },
+  "relMap": {
+    "open": "Relationship map",
+    "title": "Relationship map",
+    "titleOf": "Relationship map: {{document}}",
+    "backToDocument": "← Back to the document",
+    "show": "Show",
+    "views": {
+      "tree": "Document tree",
+      "posting": "Posting details",
+      "items": "Related items"
+    },
+    "help": {
+      "tree": "Every document before and after this one, left to right. Click a box to open that document, or ⤢ to draw the map from it.",
+      "posting": "The journal entries this document posted, and any entry that reversed one.",
+      "items": "The items or parts on this document's lines, with the quantity on it."
+    },
+    "nothing": {
+      "tree": "Nothing is linked to this document yet.",
+      "posting": "This document has posted nothing to the ledger.",
+      "items": "This document has no item lines."
+    },
+    "notFound": "There is no such document, or you do not have access to it.",
+    "journalClosed": "Posting details are shown to people who can open the journal (Accounts).",
+    "hidden_one": "1 linked document is not shown because you do not have access to it.",
+    "hidden_other": "{{count}} linked documents are not shown because you do not have access to them.",
+    "cut": "This map is very large: it stops after 60 documents. Draw it from a nearer document to see the rest.",
+    "mapFromHere": "Map from here",
+    "mapLabel": "Relationship map",
+    "legend": "What the lines mean",
+    "lines": {
+      "flow": "Made from",
+      "cost": "Cost charged to the job",
+      "revision": "Revision",
+      "through": "Through a document you cannot open"
+    },
+    "quantity": "Qty {{quantity}}",
+    "listTitle": "All documents on the map",
+    "cols": {
+      "document": "Document",
+      "number": "Number",
+      "date": "Date",
+      "party": "Customer / supplier",
+      "amount": "Amount",
+      "status": "Status"
+    },
+    "kinds": {
+      "quotation": "Quotation",
+      "proforma": "Proforma invoice",
+      "sales_order": "Sales order",
+      "customer_advance": "Customer advance",
+      "delivery_note": "Delivery note",
+      "tax_invoice": "Tax invoice",
+      "credit_note": "Credit note",
+      "customer_receipt": "Customer receipt",
+      "production_order": "Production order",
+      "job_order": "Job order",
+      "purchase_request": "Purchase request",
+      "purchase_order": "Purchase order",
+      "goods_receipt": "Goods received note",
+      "inspection": "Incoming inspection",
+      "supplier_invoice": "Supplier invoice",
+      "supplier_return": "Supplier return",
+      "voucher": "Voucher",
+      "supplier_payment": "Supplier payment",
+      "journal_entry": "Journal entry",
+      "item": "Item",
+      "part": "Part"
+    },
+    "reversingEntry": "Reversing entry"
   }
 }

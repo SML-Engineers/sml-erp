@@ -41,6 +41,7 @@ import { factoryToday, formatDateTime } from "../lib/time";
 import { useConfirm } from "../components/ConfirmDialog";
 import { WithJournal } from "../components/JournalLink";
 import AdvanceNotice from "../components/AdvanceNotice";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -90,6 +91,7 @@ export default function VoucherPage({ me }: { me: CurrentUser }) {
     <main className="page">
       <p>
         <Link to="/vouchers">{t("vouchers.backToList")}</Link>
+        <RelationshipMapLink kind="voucher" id={id} />
       </p>
       <div className="title-row">
         <h1>{data ? `${t("vouchers.voucher")} ${data.number}` : t("vouchers.new")}</h1>

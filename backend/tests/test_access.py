@@ -225,6 +225,10 @@ def test_every_endpoint_declares_its_access():
         "WaitingItemsView",
         # Round 8: the tax code each division's new quotation lines start with; codes only.
         "DefaultTaxCodesView",
+        # The relationship map (owner, 25 Dec 2026): any signed-in user asks; the service
+        # checks each document's own area and rows, and answers 404 for a start document the
+        # user may not open (tests/test_relationship_map.py).
+        "RelationshipMapView",
     }
 
     def walk(patterns):

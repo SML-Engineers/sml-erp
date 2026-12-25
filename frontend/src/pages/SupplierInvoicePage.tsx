@@ -39,6 +39,7 @@ import { cancelledNote } from "../lib/cancelled";
 import { useConfirm, useSure } from "../components/ConfirmDialog";
 import { WithJournal } from "../components/JournalLink";
 import FileInput from "../components/FileInput";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -70,6 +71,7 @@ export default function SupplierInvoicePage() {
     <main className="page">
       <p>
         <Link to="/supplier-invoices">{t("si.backToList")}</Link>
+        <RelationshipMapLink kind="supplier_invoice" id={Number(id)} />
       </p>
       <h1>{isNew ? t("si.new") : t("si.one", { no: data?.invoice_no ?? "", supplier: data?.supplier.name ?? "" })}</h1>
       {isNew && <InvoiceForm />}

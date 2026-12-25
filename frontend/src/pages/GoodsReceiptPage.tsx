@@ -30,6 +30,7 @@ import { formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import FileInput from "../components/FileInput";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -62,6 +63,7 @@ export default function GoodsReceiptPage() {
     <main className="page">
       <p>
         <Link to="/goods-receipts">{t("grn.backToList")}</Link>
+        <RelationshipMapLink kind="goods_receipt" id={Number(id)} />
       </p>
       <h1>{`${t("grn.one")} ${data?.number ?? ""}`}</h1>
       {data && (

@@ -17,6 +17,7 @@ import { ApiError } from "../api/client";
 import { compareDecimal, formatDecimal } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 
 /** One customer advance: its details, the Accountant's approval, and the receipt. */
 export default function AdvancePage() {
@@ -40,6 +41,7 @@ export default function AdvancePage() {
     <main className="page">
       <p>
         <Link to="/advances">{t("advances.backToList")}</Link>
+        <RelationshipMapLink kind="customer_advance" id={Number(id)} />
       </p>
       <h1>
         {t("advances.receipt")} {a?.number}

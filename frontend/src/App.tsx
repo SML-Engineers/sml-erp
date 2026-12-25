@@ -23,6 +23,7 @@ import PayablesPage from "./pages/PayablesPage";
 import SupplierStatementPage from "./pages/SupplierStatementPage";
 import SupplierStatementsPage from "./pages/SupplierStatementsPage";
 import ReceiptPage from "./pages/ReceiptPage";
+import RelationshipMapPage from "./pages/RelationshipMapPage";
 import ReceivablesPage from "./pages/ReceivablesPage";
 import StatementPage from "./pages/StatementPage";
 import ReceiptsPage from "./pages/ReceiptsPage";
@@ -284,6 +285,7 @@ export default function App() {
         <Route path="advances/:id" element={<AdvancePage />} />
         <Route path="receipts" element={<WithMe page={(me) => <ReceiptsPage me={me} />} />} />
         <Route path="receipts/:id" element={<ReceiptPage />} />
+        <Route path="relationship-map/:kind/:id" element={<RelationshipMapPage />} />
         <Route path="receivables" element={<ReceivablesPage />} />
         <Route path="receivables/:id" element={<StatementPage />} />
         <Route path="credit-holds" element={<CreditHoldsPage />} />

@@ -18,6 +18,7 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import { WithJournal } from "../components/JournalLink";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 
 /** One supplier return (P16-12): its lots, the Director's approval for accepted goods, and
  * the debit notes. */
@@ -48,6 +49,7 @@ export default function SupplierReturnPage() {
     <main className="page">
       <p>
         <Link to="/supplier-returns">{t("rtn.backToList")}</Link>
+        <RelationshipMapLink kind="supplier_return" id={Number(id)} />
       </p>
       <h1>{`${t("rtn.one")} ${data?.number ?? ""}`}</h1>
       {data && (

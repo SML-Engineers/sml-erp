@@ -16,6 +16,7 @@ import {
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -38,6 +39,9 @@ export default function PurchaseRequestPage() {
   const r = found.data;
   return (
     <main className="page">
+      <p>
+        <RelationshipMapLink kind="purchase_request" id={id} />
+      </p>
       <h1>
         {t("prq.one")} <span className="mono">{r.number}</span>
       </h1>

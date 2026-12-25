@@ -26,6 +26,7 @@ import { formatDate, formatDateTime } from "../lib/time";
 import { listQuotations } from "../api/quotations";
 import { cancelledNote } from "../lib/cancelled";
 import { useSure } from "../components/ConfirmDialog";
+import RelationshipMapLink from "../components/RelationshipMapLink";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -48,6 +49,7 @@ export default function SalesOrderPage() {
     <main className="page">
       <p>
         <Link to="/sales-orders">{t("salesOrders.backToList")}</Link>
+        <RelationshipMapLink kind="sales_order" id={Number(id)} />
       </p>
       <h1>
         {t("salesOrders.order")} {data?.number}

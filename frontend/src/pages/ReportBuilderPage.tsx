@@ -12,9 +12,12 @@ import {
   reportExportUrl,
   runReport,
   saveReport,
+  saveSchedule,
+  stopSchedule,
   type Builder,
   type Definition,
   type ReportResult,
+  type Schedule,
 } from "../api/reportBuilder";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 
@@ -99,6 +102,7 @@ export default function ReportBuilderPage() {
                   </button>{" "}
                   <span className="muted">
                     {s.mine ? (s.shared_role_name ? t("rb.sharedWith", { role: s.shared_role_name }) : t("rb.private")) : t("rb.sharedBy", { name: s.owner })}
+                    {s.mine && s.schedule?.is_active && <> · {t("rb.emailedOn", { when: s.schedule.description })}</>}
                   </span>
                 </li>
               ))}
@@ -164,6 +168,7 @@ function Designer(props: {
   const label = (key: string) => fields.find((f) => f.key === key)?.label ?? key;
   const kindOf = (key: string) => fields.find((f) => f.key === key)?.kind ?? "text";
   const set = (change: Partial<Definition>) => setDef({ ...def, ...change });
+  const moving = (op: string) => op === "in" || op === "upto";
   const move = (from: number, to: number) => {
     if (to < 0 || to >= def.columns.length) return;
     const next = [...def.columns];
@@ -233,19 +238,37 @@ function Designer(props: {
               </option>
             ))}
           </select>
-          <select aria-label={t("rb.filterOp")} value={f.op} onChange={(e) => set({ filters: filters.map((x, j) => (j === i ? { ...x, op: e.target.value } : x)) })}>
+          <select
+            aria-label={t("rb.filterOp")}
+            value={f.op}
+            onChange={(e) => {
+              const op = e.target.value;
+              const value = moving(op) ? (moving(f.op) ? f.value : "this_month") : moving(f.op) ? "" : f.value;
+              set({ filters: filters.map((x, j) => (j === i ? { ...x, op, value } : x)) });
+            }}
+          >
             {Object.keys(builder.ops[kindOf(f.field)]).map((op) => (
               <option key={op} value={op}>
                 {t(`rb.ops.${op}`)}
               </option>
             ))}
           </select>
-          <input
-            aria-label={t("rb.filterValue")}
-            type={kindOf(f.field) === "date" ? "date" : "text"}
-            value={f.value}
-            onChange={(e) => set({ filters: filters.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)) })}
-          />
+          {moving(f.op) ? (
+            <select aria-label={t("rb.filterValue")} value={f.value} onChange={(e) => set({ filters: filters.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)) })}>
+              {builder.relative.map((r) => (
+                <option key={r.key} value={r.key}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              aria-label={t("rb.filterValue")}
+              type={kindOf(f.field) === "date" ? "date" : "text"}
+              value={f.value}
+              onChange={(e) => set({ filters: filters.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)) })}
+            />
+          )}
           <button type="button" className="small secondary" onClick={() => set({ filters: filters.filter((_, j) => j !== i) })}>
             {t("rb.remove")}
           </button>
@@ -286,11 +309,14 @@ function Designer(props: {
         </label>
         <label>
           {t("rb.period")}
-          <select value={def.period ?? ""} onChange={(e) => set({ period: e.target.value as Definition["period"], measure: e.target.value ? (def.measure ?? amounts[0]?.key ?? null) : null })}>
+          <select value={def.period ?? ""} disabled={!!def.summary} onChange={(e) => set({ period: e.target.value as Definition["period"], measure: e.target.value ? (def.measure ?? amounts[0]?.key ?? null) : null })}>
             <option value="">{t("rb.noPeriod")}</option>
             <option value="month">{t("rb.byMonth")}</option>
             <option value="division">{t("rb.byDivision")}</option>
           </select>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={!!def.summary} disabled={!!def.period} onChange={(e) => set({ summary: e.target.checked })} /> {t("rb.summary")}
         </label>
         {def.period && (
           <label>
@@ -334,7 +360,112 @@ function Designer(props: {
       </div>
       {save.isSuccess && <p role="status">{t("rb.savedOk")}</p>}
       <ErrorLine error={save.error ?? remove.error} />
+      {props.savedId && (
+        <ScheduleForm
+          key={props.savedId}
+          reportId={props.savedId}
+          people={builder.people}
+          current={builder.saved.find((s) => s.id === props.savedId)?.schedule ?? null}
+        />
+      )}
     </section>
+  );
+}
+
+const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+
+/** A saved report emailed by itself (report builder part 2): every day, week or month, to the
+ * people chosen. Each gets it as their own access shows it; moving periods ("last month") are
+ * worked out on the day it goes. Only the report's owner sees this. */
+function ScheduleForm({ reportId, people, current }: { reportId: number; people: Builder["people"]; current: Schedule | null }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [frequency, setFrequency] = useState<Schedule["frequency"]>(current?.frequency ?? "monthly");
+  const [weekday, setWeekday] = useState(current?.weekday ?? 0);
+  const [day, setDay] = useState(current?.day_of_month ?? 1);
+  const [chosen, setChosen] = useState<number[]>(current?.recipients ?? []);
+  const [active, setActive] = useState(current?.is_active ?? true);
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: builderKey });
+  const save = useMutation({
+    mutationFn: () =>
+      saveSchedule(reportId, {
+        frequency,
+        weekday: frequency === "weekly" ? weekday : null,
+        day_of_month: frequency === "monthly" ? day : null,
+        recipients: chosen,
+        is_active: active,
+      }),
+    onSuccess: refresh,
+  });
+  const stop = useMutation({ mutationFn: () => stopSchedule(reportId), onSuccess: refresh });
+  const toggle = (id: number) => setChosen(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+  return (
+    <div aria-label={t("rb.scheduleTitle")} role="group">
+      <h3>{t("rb.scheduleTitle")}</h3>
+      <p className="muted">{t("rb.scheduleHelp")}</p>
+      <div className="form-grid">
+        <label>
+          {t("rb.frequency")}
+          <select value={frequency} onChange={(e) => setFrequency(e.target.value as Schedule["frequency"])}>
+            <option value="daily">{t("rb.daily")}</option>
+            <option value="weekly">{t("rb.weekly")}</option>
+            <option value="monthly">{t("rb.monthly")}</option>
+          </select>
+        </label>
+        {frequency === "weekly" && (
+          <label>
+            {t("rb.weekday")}
+            <select value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
+              {WEEKDAYS.map((w, i) => (
+                <option key={w} value={i}>
+                  {t(`rb.days.${w}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {frequency === "monthly" && (
+          <label>
+            {t("rb.dayOfMonth")}
+            <select value={day} onChange={(e) => setDay(Number(e.target.value))}>
+              {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className="check">
+          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> {t("rb.scheduleOn")}
+        </label>
+      </div>
+      <fieldset>
+        <legend>{t("rb.sendTo")}</legend>
+        <div className="checks">
+          {people.map((p) => (
+            <label key={p.id} className="check">
+              <input type="checkbox" checked={chosen.includes(p.id)} onChange={() => toggle(p.id)} /> {p.name}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="row-actions">
+        <button type="button" disabled={save.isPending || chosen.length === 0} onClick={() => save.mutate()}>
+          {t("rb.saveSchedule")}
+        </button>
+        {current && (
+          <button type="button" className="secondary" disabled={stop.isPending} onClick={() => stop.mutate()}>
+            {t("rb.stopSchedule")}
+          </button>
+        )}
+      </div>
+      {save.isSuccess && <p role="status">{t("rb.scheduleSaved", { when: save.data.description })}</p>}
+      {stop.isSuccess && <p role="status">{t("rb.scheduleStopped")}</p>}
+      {current?.last_sent_on && <p className="muted">{t("rb.lastSent", { date: current.last_sent_on })}</p>}
+      {current?.last_result && <pre className="muted">{current.last_result}</pre>}
+      <ErrorLine error={save.error ?? stop.error} />
+    </div>
   );
 }
 

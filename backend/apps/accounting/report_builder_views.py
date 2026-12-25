@@ -9,11 +9,11 @@ from rest_framework.views import APIView
 
 from apps.core import document_email, exports
 from apps.core.document_email import EmailError
-from apps.core.exports import STRONG, Column
 from apps.core.models import Role
 from apps.core.permissions import AreaAccess
 
 from . import report_builder as rb
+from . import report_schedules as schedules
 from .models import SavedReport
 from .report_builder import ReportError
 
@@ -38,6 +38,7 @@ def _saved(r: SavedReport, user) -> dict:
         "shared_role": r.shared_role.code if r.shared_role_id else None,
         "shared_role_name": r.shared_role.name if r.shared_role_id else None,
         "updated_at": r.updated_at,
+        "schedule": schedules.as_dict(getattr(r, "schedule", None)),
     }
 
 
@@ -65,19 +66,10 @@ class BuilderView(_Builder):
                     for r in Role.objects.filter(is_active=True).order_by("name")
                 ],
                 "max_rows": rb.MAX_ROWS,
+                "relative": [{"key": k, "label": v} for k, v in rb.RELATIVE.items()],
+                "people": schedules.people(),
             }
         )
-
-
-def _flat(result: dict) -> tuple[list[Column], list[dict]]:
-    columns = [
-        Column(
-            c["key"], c["label"], c["kind"] if c["kind"] in ("money", "date", "number") else "text"
-        )
-        for c in result["columns"]
-    ]
-    rows = [r["cells"] | ({STRONG: True} if r["kind"] != "line" else {}) for r in result["rows"]]
-    return columns, rows
 
 
 class RunView(_Builder):
@@ -91,12 +83,14 @@ class RunView(_Builder):
             return _error(error)
         fmt = (request.query_params.get("export") or "").lower()
         if fmt in exports.FORMATS:
-            columns, rows = _flat(result)
+            columns, rows = rb.flat(result)
             name = rb.title_of(d, request.query_params.get("name", "")[:100])
+            filters = rb.describe_filters(d)
             return exports.response(
                 fmt,
                 title=name,
-                subtitle=f"{d.source.label} · {result['count']} rows",
+                subtitle=f"{d.source.label} · {result['count']} rows"
+                + (f" · {filters}" if filters else ""),
                 columns=columns,
                 rows=rows,
                 filename="report",
@@ -124,7 +118,7 @@ class EmailView(_Builder):
         except ReportError as error:
             return _error(error)
         name = str(data.get("name") or "")[:100] or d.source.label
-        columns, rows = _flat(result)
+        columns, rows = rb.flat(result)
         content = exports.xlsx(name, d.source.label, columns, rows, False)
         try:
             record = document_email.send(
@@ -188,6 +182,35 @@ class SavedDetailView(_Builder):
     def delete(self, request, pk):
         try:
             rb.delete(request.user, get_object_or_404(rb.saved_for(request.user), pk=pk))
+        except ReportError as error:
+            return _error(error)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ScheduleView(_Builder):
+    """When a saved report is emailed by itself, and to whom (its owner only)."""
+
+    def put(self, request, pk):
+        report = get_object_or_404(rb.saved_for(request.user), pk=pk)
+        data = request.data
+        try:
+            schedule = schedules.set_schedule(
+                request.user,
+                report,
+                frequency=str(data.get("frequency", "")),
+                weekday=data.get("weekday"),
+                day_of_month=data.get("day_of_month"),
+                recipients=data.get("recipients") or [],
+                is_active=data.get("is_active", True) is not False,
+            )
+        except ReportError as error:
+            return _error(error)
+        return Response(schedules.as_dict(schedule))
+
+    def delete(self, request, pk):
+        report = get_object_or_404(rb.saved_for(request.user), pk=pk)
+        try:
+            schedules.clear(request.user, report)
         except ReportError as error:
             return _error(error)
         return Response(status=status.HTTP_204_NO_CONTENT)

@@ -42,6 +42,11 @@ urlpatterns = [
         rbv.SavedDetailView.as_view(),
         name="report-builder-saved-one",
     ),
+    path(
+        "report-builder/saved/<int:pk>/schedule/",
+        rbv.ScheduleView.as_view(),
+        name="report-builder-schedule",
+    ),
     path("cash-planner/", pv.PlannerView.as_view(), name="cash-planner"),
     path("cash-planner/what-ifs/", pv.WhatIfView.as_view(), name="cash-planner-what-ifs"),
     path(

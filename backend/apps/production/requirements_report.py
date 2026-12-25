@@ -9,11 +9,8 @@ requirements (P3-06), summed over all released orders."""
 from collections import defaultdict
 from decimal import Decimal
 
-from django.db.models import F, Sum
-
 from apps.core.models import User
-from apps.inventory.models import StockMovement, Store
-from apps.purchasing.models import PurchaseOrderLine, PurchaseRequestLine
+from apps.inventory import availability
 
 from . import orders
 from .models import OrderBomLine
@@ -46,33 +43,13 @@ def stock_requirements(user: User, division=None, short_only=False) -> list[dict
         info[key] = (x.order.division.code, x.component, x.unit)
     divisions = {d for d, _ in need}
     items = {i for _, i in need}
-    stock = {
-        (r["store__division_id"], r["item_id"]): r["t"]
-        for r in StockMovement.objects.filter(
-            item_id__in=items, store__kind=Store.Kind.MAIN, store__division_id__in=divisions
-        )
-        .values("store__division_id", "item_id")
-        .annotate(t=Sum("quantity"))
-    }
+    # The shared stock figures (owner, 25 Dec 2026: one calculation for every stock page),
+    # keyed (item, division) there and (division, item) here.
+    stock = {(d, i): q for (i, d), q in availability.in_stock(items, divisions).items()}
     coming: dict = defaultdict(lambda: ZERO)
-    for r in (
-        PurchaseOrderLine.objects.filter(
-            item_id__in=items, order__division_id__in=divisions, order__status__in=orders.COMING
-        )
-        .values("order__division_id", "item_id")
-        .annotate(t=Sum(F("quantity") - F("received_quantity")))
-    ):
-        coming[(r["order__division_id"], r["item_id"])] += max(r["t"] or ZERO, ZERO)
-    for r in (
-        PurchaseRequestLine.objects.filter(
-            item_id__in=items,
-            request__division_id__in=divisions,
-            request__status__in=orders.REQUESTED,
-        )
-        .values("request__division_id", "item_id")
-        .annotate(t=Sum("quantity"))
-    ):
-        coming[(r["request__division_id"], r["item_id"])] += r["t"] or ZERO
+    for part in (availability.on_order(items, divisions), availability.requested(items, divisions)):
+        for (i, d), q in part.items():
+            coming[(d, i)] += q
     out = []
     for key, needed in need.items():
         division_code, item, unit = info[key]

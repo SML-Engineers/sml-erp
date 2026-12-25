@@ -13,3 +13,12 @@ test("a page is allowed only when the user can view the area of the menu item th
   expect(pageAllowed("/", admin)).toBe(true);
   expect(pageAllowed("/account/notifications", admin)).toBe(true);
 });
+
+test("reports moved to the Reports menu keep their links and their access rules", () => {
+  // Owner, 25 Dec 2026: old links and bookmarks still open the same pages.
+  const accountant = { areas: { financial_reports: ["view"], accounting: ["view"] }, actions: [], divisions: "all" } as Access;
+  expect(pageAllowed("/reports/financial", accountant)).toBe(true);
+  expect(pageAllowed("/receivable-reports", accountant)).toBe(true);
+  expect(pageAllowed("/payroll-reports", accountant)).toBe(false);
+  expect(pageAllowed("/planning-reports", accountant)).toBe(false);
+});

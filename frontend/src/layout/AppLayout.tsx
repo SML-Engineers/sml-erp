@@ -59,8 +59,9 @@ export default function AppLayout({ user }: { user: CurrentUser }) {
           <div key={section.label} className="menu-section">
             <h2>{t(section.label)}</h2>
             <ul>
-              {section.items.map((item) => (
+              {section.items.map((item, i) => (
                 <li key={item.path}>
+                  {item.group && item.group !== section.items[i - 1]?.group && <h3 className="menu-group">{t(item.group)}</h3>}
                   <NavLink to={item.path} end={item.path === "/"}>
                     {t(item.label)}
                   </NavLink>

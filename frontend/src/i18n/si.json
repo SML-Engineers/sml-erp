@@ -39,7 +39,15 @@
     "sales": "විකුණුම්",
     "purchasing": "මිලදී ගැනීම් සහ ගබඩා",
     "people": "සේවකයින් සහ වැටුප්",
-    "production": "නිෂ්පාදනය"
+    "production": "නිෂ්පාදනය",
+    "reports": "වාර්තා",
+    "rg": {
+      "financials": "මූල්‍ය",
+      "salesPurchasing": "විකුණුම් සහ මිලදී ගැනීම්",
+      "inventory": "තොග",
+      "production": "නිෂ්පාදනය",
+      "hr": "මානව සම්පත්"
+    }
   },
   "login": {
     "title": "පුරනය වන්න",

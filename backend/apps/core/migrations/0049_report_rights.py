@@ -50,7 +50,7 @@ def revoke(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0045_admin_kept_from_vouchers"),
+        ("core", "0048_print_images"),
         # The Production Team Leader role and its machine time rights are made there.
         ("production", "0042_team_leader_role"),
     ]

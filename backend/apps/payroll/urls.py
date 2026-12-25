@@ -14,6 +14,12 @@ urlpatterns = [
     path("employees/", v.EmployeeListView.as_view(), name="employees"),
     path("employees/list/", rv.EmployeeListView.as_view(), name="employee-list-report"),
     path("payroll-reports/time-summary/", rv.TimeSummaryView.as_view(), name="time-summary"),
+    path("payroll-reports/pay-items/", rv.PayItemsView.as_view(), name="pay-items-report"),
+    path(
+        "payroll-reports/leave-balances/",
+        rv.LeaveBalancesView.as_view(),
+        name="leave-balances-report",
+    ),
     path("detail-changes/", v.DetailChangesView.as_view(), name="detail-changes"),
     path(
         "detail-changes/<int:pk>/<str:action>/",

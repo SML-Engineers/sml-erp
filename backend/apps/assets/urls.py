@@ -11,6 +11,7 @@ urlpatterns = [
         name="asset-class-rate-decide",
     ),
     path("fixed-assets/", v.AssetListView.as_view(), name="fixed-assets"),
+    path("fixed-assets/balances/", v.BalancesView.as_view(), name="fixed-asset-balances"),
     path("fixed-assets/waiting/", v.WaitingView.as_view(), name="fixed-assets-waiting"),
     path("fixed-assets/send-all/", v.SendAllView.as_view(), name="fixed-assets-send-all"),
     path(

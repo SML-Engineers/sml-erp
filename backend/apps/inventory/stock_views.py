@@ -39,7 +39,21 @@ def _movements(request):
         rows = rows.filter(store_id=params["store"])
     if params.get("lot"):
         rows = rows.filter(lot_no=params["lot"].strip())
+    # Stock on a past date (owner, 25 Dec 2026, SAP MB5B): the movements up to that day.
+    as_at = _as_at(request)
+    if as_at is not None:
+        rows = rows.filter(movement_date__lte=as_at)
     return rows
+
+
+def _as_at(request):
+    from datetime import date
+
+    value = request.query_params.get("as_at") or ""
+    try:
+        return date.fromisoformat(value) if value else None
+    except ValueError:
+        return None
 
 
 class StockOnHandView(_Stock):
@@ -83,7 +97,11 @@ class StockOnHandView(_Stock):
             return exports.response(
                 fmt,
                 title="Stock on hand",
-                subtitle=f"As at {timezone.localtime():%d/%m/%Y %H:%M}"
+                subtitle=(
+                    f"At the end of {_as_at(request):%d/%m/%Y}"
+                    if _as_at(request)
+                    else f"As at {timezone.localtime():%d/%m/%Y %H:%M}"
+                )
                 + (" by lot" if by_lot else ""),
                 columns=columns,
                 rows=rows,

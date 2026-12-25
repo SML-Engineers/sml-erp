@@ -19,11 +19,12 @@ import { listDivisions } from "../api/admin";
 import { ApiError } from "../api/client";
 import BarChart from "../components/BarChart";
 import ExportLinks from "../components/ExportLinks";
+import SimpleReport, { type Row } from "../components/SimpleReport";
 import { formatDecimal } from "../lib/decimal";
 import { factoryToday } from "../lib/time";
 
-type Tab = "cols" | "eq" | "ls" | "atb" | "closed" | "voided" | "vat" | "fx";
-const TABS: Tab[] = ["cols", "eq", "ls", "atb", "closed", "voided", "vat", "fx"];
+type Tab = "cols" | "eq" | "ls" | "atb" | "fa" | "closed" | "voided" | "vat" | "fx";
+const TABS: Tab[] = ["cols", "eq", "ls", "atb", "fa", "closed", "voided", "vat", "fx"];
 /** Reports for one division as well as the company. */
 const BY_DIVISION: Tab[] = ["ls", "atb"];
 
@@ -150,6 +151,7 @@ export default function AccountantReportsPage() {
       {tab === "voided" && <VoidedTab params={params} />}
       {tab === "vat" && <VatTab params={params} />}
       {tab === "fx" && <ExchangeTab params={params} />}
+      {tab === "fa" && <AssetBalancesTab params={params} />}
     </main>
   );
 }
@@ -529,5 +531,37 @@ function ExchangeTab({ params }: { params: Record<string, string> }) {
         </div>
       )}
     </Panel>
+  );
+}
+
+const ASSET_KEYS = ["cost_start", "additions", "disposals", "cost_end", "dep_start", "charge", "dep_disposed", "dep_end", "book_end"];
+
+/** Fixed asset balances for the period (owner, 25 Dec 2026, from SAP's AR01): per asset, then
+ * a total per class and for all. */
+function AssetBalancesTab({ params }: { params: Record<string, string> }) {
+  const { t } = useTranslation();
+  return (
+    <SimpleReport
+      path={PATHS.fa}
+      params={params}
+      label={t("acr.tabs.fa")}
+      note={t("acr.faNote")}
+      columns={[
+        { key: "class", label: t("acr.fa.class") },
+        { key: "code", label: t("acr.fa.asset") },
+        { key: "name", label: t("acr.fa.name") },
+        { key: "division", label: t("vouchers.division") },
+        ...ASSET_KEYS.map((key) => ({ key, label: t(`acr.fa.${key}`), kind: "money" as const })),
+      ]}
+      rowsOf={(data) => {
+        const d = data as { rows: Row[]; classes: Row[]; totals: Row };
+        if (d.rows.length === 0) return [];
+        return [
+          ...d.rows,
+          ...d.classes.map((c) => ({ ...c, class: t("acr.fa.totalOf", { name: c.class }) })),
+          { ...d.totals, class: t("acr.fa.total") },
+        ];
+      }}
+    />
   );
 }

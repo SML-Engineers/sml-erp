@@ -249,9 +249,7 @@ def test_a_copy_of_the_quotation_keeps_items_and_labour(costed, executive):
 
 
 def supplier_quote(executive, q, name="lanka-steel-Q882.pdf"):
-    record, _ = services.add_file(
-        executive, q, SimpleUploadedFile(name, PDF), supplier_quote=True
-    )
+    record, _ = services.add_file(executive, q, SimpleUploadedFile(name, PDF), supplier_quote=True)
     return record
 
 
@@ -751,6 +749,30 @@ def test_a_long_description_is_cut_at_a_word_and_kept_whole_in_the_reason(
     assert len(op["description"]) <= 100
     assert op["description"].endswith("flange…")
     assert op["reason"].startswith(long)
+
+
+def test_earlier_readings_are_kept_and_a_copy_links_back_to_them(
+    drawn, executive, claude, django_capture_on_commit_callbacks
+):
+    """Owner, 25 Dec 2026: Claude's earlier readings can be looked at again, and a copy or
+    revision of the quotation points back to the readings of the one it came from."""
+    with django_capture_on_commit_callbacks(execute=True):
+        ask(executive, drawn, instructions="First try")
+    with django_capture_on_commit_callbacks(execute=True):
+        ask(executive, drawn, instructions="Customer supplies the bar")
+    url = f"/api/v1/quotations/{drawn.pk}/costing/1/drawing-analysis/"
+    shown = as_user(executive).get(url).json()
+    assert shown["analysis"]["instructions"] == "Customer supplies the bar"
+    assert [a["instructions"] for a in shown["earlier"]] == ["First try"]
+    assert shown["earlier"][0]["result"]["summary"] == PROPOSAL["summary"]
+    assert shown["original"] is None
+
+    copy = workflow.duplicate(executive, drawn)
+    copied = (
+        as_user(executive).get(f"/api/v1/quotations/{copy.pk}/costing/1/drawing-analysis/").json()
+    )
+    assert copied["analysis"] is None and copied["earlier"] == []
+    assert copied["original"] == {"id": drawn.pk, "label": drawn.label}
 
 
 def test_a_finished_analysis_is_never_changed(

@@ -450,6 +450,10 @@ export interface DrawingAnalysis {
 export interface DrawingAnalysisState {
   configured: boolean;
   analysis: DrawingAnalysis | null;
+  /** The line's earlier readings, newest first, each kept as it was (owner, 25 Dec 2026). */
+  earlier?: DrawingAnalysis[];
+  /** For a revision or copy: the quotation it came from whose line has readings. */
+  original?: { id: number; label: string } | null;
 }
 
 export const getDrawingAnalysis = (id: number, lineNo: number) =>

@@ -661,3 +661,25 @@ def body(analysis: DrawingAnalysis) -> dict:
 
 def latest(quotation: Quotation, line_no: int) -> DrawingAnalysis | None:
     return quotation.drawing_analyses.filter(line_no=line_no).select_related("requested_by").first()
+
+
+MAX_EARLIER = 20
+
+
+def earlier(quotation: Quotation, line_no: int) -> list[dict]:
+    """The line's earlier readings, newest first after the latest (owner, 25 Dec 2026: each
+    reading is kept as it was, and can be looked at again)."""
+    rows = quotation.drawing_analyses.filter(line_no=line_no).select_related("requested_by")
+    return [body(a) for a in rows[1 : MAX_EARLIER + 1]]
+
+
+def original(quotation: Quotation, line_no: int) -> dict | None:
+    """For a revision or a copy: the quotation it came from whose line has readings, to link
+    back to (readings are not copied)."""
+    seen, source = set(), quotation.parent or quotation.copied_from
+    while source is not None and source.pk not in seen and len(seen) < 20:
+        seen.add(source.pk)
+        if source.drawing_analyses.filter(line_no=line_no).exists():
+            return {"id": source.pk, "label": source.label}
+        source = source.parent or source.copied_from
+    return None

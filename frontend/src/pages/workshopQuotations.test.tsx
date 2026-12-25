@@ -226,3 +226,22 @@ test("the costing and offer can be downloaded as Excel", async () => {
   const link = await screen.findByRole("link", { name: "Download costing and offer (Excel)" });
   expect(link).toHaveAttribute("href", "/api/v1/quotations/12/costing/excel/");
 });
+
+test("after the draft, Claude's readings stay on the costing page, the earlier ones too", async () => {
+  const first = { ...done, id: 40, instructions: "First try", requested_at: "2026-12-24T10:00:00Z", result: { ...done.result!, summary: "An older plan." } };
+  mockApi({
+    "GET /api/v1/quotations/12/costing/": { body: { ...page, can_edit: false } },
+    "GET /api/v1/quotations/12/costing/1/drawing-analysis/": {
+      body: { configured: true, analysis: done, earlier: [first], original: { id: 9, label: "QL26120901 Rev 0" } },
+    },
+  });
+  renderAt("/quotations/12/costing", <QuotationCostingPage />, "/quotations/:id/costing");
+  const saved = await screen.findByRole("region", { name: "Claude's readings of the drawing" });
+  expect(within(saved).getByText("Turn from bar, then mill two flats.")).toBeInTheDocument();
+  expect(within(saved).getByText("Earlier reading (1)")).toBeInTheDocument();
+  expect(within(saved).getByText(/2026-12-24 15:30 · Sales · First try/)).toBeInTheDocument();
+  expect(within(saved).getByText("An older plan.")).toBeInTheDocument();
+  expect(within(saved).getByRole("link", { name: "quotation QL26120901 Rev 0" })).toHaveAttribute("href", "/quotations/9/costing");
+  // Read-only: nothing can be asked or loaded into the costing.
+  expect(within(saved).queryByRole("button")).toBeNull();
+});

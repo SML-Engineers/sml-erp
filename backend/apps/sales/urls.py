@@ -118,6 +118,11 @@ urlpatterns = [
     ),
     path("receivables/aging/", receivable_views.AgingView.as_view(), name="receivables-aging"),
     path(
+        "customers/<int:pk>/glance/",
+        receivable_views.CustomerGlanceView.as_view(),
+        name="customer-glance",
+    ),
+    path(
         "receivables/statements/<int:pk>/",
         receivable_views.StatementView.as_view(),
         name="customer-statement",

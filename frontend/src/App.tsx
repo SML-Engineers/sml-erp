@@ -6,6 +6,7 @@ import AuthGate from "./components/AuthGate";
 import AppLayout, { useMe } from "./layout/AppLayout";
 import ChangePasswordPage from "./pages/ChangePasswordPage";
 import CostingRatesPage from "./pages/CostingRatesPage";
+import CustomerGlancePage from "./pages/CustomerGlancePage";
 import CustomersPage from "./pages/CustomersPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
@@ -177,6 +178,7 @@ export default function App() {
         <Route path="bank-accounts" element={<WithMe page={(me) => <BankAccountsPage me={me} />} />} />
         <Route path="payees" element={<WithMe page={(me) => <PayeesPage me={me} />} />} />
         <Route path="customers" element={<WithMe page={(me) => <CustomersPage me={me} />} />} />
+        <Route path="customers/:id/glance" element={<CustomerGlancePage />} />
         <Route path="quotations" element={<WithMe page={(me) => <QuotationsPage me={me} />} />} />
         <Route path="quotations/new" element={<QuotationPage />} />
         <Route path="quotations/:id" element={<QuotationPage />} />

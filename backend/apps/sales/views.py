@@ -704,7 +704,14 @@ class QuotationLineUsePriceView(_Sales):
     def post(self, request, pk, line_no):
         quotation = _costing_quotation(request, pk)
         try:
-            costing.use_price(request.user, quotation, line_no, request.data.get("quantity"))
+            costing.use_price(
+                request.user,
+                quotation,
+                line_no,
+                request.data.get("quantity"),
+                round_to=request.data.get("round_to"),
+                mode=request.data.get("round_mode") or "nearest",
+            )
         except SalesError as error:
             return _error(error)
         return Response(costing.page(request.user, Quotation.objects.get(pk=quotation.pk)))

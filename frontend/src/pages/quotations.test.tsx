@@ -1038,6 +1038,10 @@ test("the pictures are shown to the approver and can be left out of the email", 
         subject: "Quotation",
         body: "Dear Lars,",
         images: ["die.jpg"],
+        files: [
+          { id: 7, name: "drawing.pdf", line_no: 1, size: 2000 },
+          { id: 8, name: "internal-notes.pdf", line_no: null, size: 900 },
+        ],
       },
     },
     "POST /api/v1/quotations/12/email/": { body: { ...withPictures, status: "sent" } },
@@ -1049,10 +1053,16 @@ test("the pictures are shown to the approver and can be left out of the email", 
   const box = within(form).getByRole("checkbox", { name: /Also attach the pictures \(1\)/ });
   expect(box).toBeChecked();
   fireEvent.click(box);
+  // Uploaded files go only when ticked (owner, 25 Dec 2026).
+  const drawing = within(form).getByRole("checkbox", { name: "drawing.pdf (line 1)" });
+  expect(drawing).not.toBeChecked();
+  expect(within(form).getByRole("checkbox", { name: "internal-notes.pdf" })).not.toBeChecked();
+  fireEvent.click(drawing);
   fireEvent.click(within(form).getByRole("button", { name: "Send" }));
   await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/quotations/12/email/", expect.objectContaining({ method: "POST" })));
   const [, init] = calls.mock.calls.find(([url, i]) => url === "/api/v1/quotations/12/email/" && i?.method === "POST")!;
   expect(JSON.parse(String(init!.body)).include_images).toBe(false);
+  expect(JSON.parse(String(init!.body)).files).toEqual([7]);
 });
 
 test("asks before approving a quotation, naming the customer and the amount (testing T49)", async () => {

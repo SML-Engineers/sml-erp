@@ -10,6 +10,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core import print_templates
 from apps.core.permissions import AreaAccess
 from apps.masters.models import CompanyAccount
 
@@ -319,7 +320,9 @@ class ProformaCancelView(_Sales):
 class ProformaPdfView(_Sales):
     def get(self, request, pk):
         proforma = _get(request.user, pk)
-        response = HttpResponse(proforma_printing.render(proforma), content_type="application/pdf")
+        with print_templates.choosing(request.query_params.get("template")):
+            pdf = proforma_printing.render(proforma)
+        response = HttpResponse(pdf, content_type="application/pdf")
         disposition = "attachment" if request.query_params.get("download") else "inline"
         response["Content-Disposition"] = (
             f'{disposition}; filename="Proforma-{proforma.number}.pdf"'

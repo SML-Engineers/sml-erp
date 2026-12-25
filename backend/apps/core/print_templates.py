@@ -10,6 +10,8 @@ may it be hidden), its standard layout, the key of its items table, and how to p
 its documents with a layout.
 """
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
@@ -17,10 +19,11 @@ from django.db import transaction
 
 from .access import effective_access
 from .audit import audit_context
-from .models import PrintTemplate, User
+from .models import PrintDesign, PrintTemplate, User
 from .print_layout import ALIGN, PAGE_H_MM, PAGE_W_MM
 
 MAX_TEXT_BLOCKS = 10
+MAX_DESIGNS = 20  # named templates per document, archived ones not counted
 
 
 class TemplateError(Exception):
@@ -154,13 +157,70 @@ def can_edit(user: User) -> bool:
     return effective_access(user).can("edit_print_templates")
 
 
-def current(document: str) -> PrintTemplate | None:
-    return PrintTemplate.objects.filter(document=document).order_by("-version").first()
+def _refuse_unless_editor(user: User) -> None:
+    if not can_edit(user):
+        raise TemplateError("Only the Admin and the Director change the layout of documents.")
+
+
+# The template chosen by the person printing (owner, 25 Dec 2026: "print with" a named
+# template); set by the print views around one print, read by layout_for.
+_chosen: ContextVar[int | None] = ContextVar("print_design_chosen", default=None)
+
+
+@contextmanager
+def choosing(design_id):
+    """Print with this named template instead of the document's default. A template that is
+    unknown, archived or of another document is ignored: the default prints."""
+    try:
+        value = int(design_id) if design_id not in (None, "") else None
+    except (TypeError, ValueError):
+        value = None
+    token = _chosen.set(value)
+    try:
+        yield
+    finally:
+        _chosen.reset(token)
+
+
+def default_design(document: str) -> PrintDesign:
+    """The document's default template, made ("Main") the first time it is needed."""
+    found = PrintDesign.objects.filter(document=document, is_default=True).first()
+    if found is not None:
+        return found
+    kind(document)
+    with transaction.atomic():
+        found, _ = PrintDesign.objects.get_or_create(
+            document=document, is_default=True, defaults={"name": "Main"}
+        )
+    return found
+
+
+def design(document: str, design_id=None) -> PrintDesign:
+    """A template of this document (archived ones included), or its default."""
+    if design_id in (None, ""):
+        return default_design(document)
+    try:
+        found = PrintDesign.objects.filter(document=document, pk=int(design_id)).first()
+    except (TypeError, ValueError):
+        found = None
+    if found is None:
+        raise TemplateError("That template does not exist.")
+    return found
+
+
+def current(document: str, chosen: PrintDesign | None = None) -> PrintTemplate | None:
+    target = chosen or default_design(document)
+    return PrintTemplate.objects.filter(design=target).order_by("-version").first()
 
 
 def layout_for(document: str) -> dict | None:
-    """The layout to print with, or None for the standard print."""
-    found = current(document)
+    """The layout to print with, or None for the standard print: the template chosen for this
+    print if there is one, otherwise the document's default template."""
+    chosen = None
+    wanted = _chosen.get()
+    if wanted is not None:
+        chosen = PrintDesign.objects.filter(pk=wanted, document=document, archived=False).first()
+    found = current(document, chosen)
     return found.layout if found else None
 
 
@@ -222,38 +282,121 @@ def clean(document: str, layout) -> dict:
     return {"blocks": out}
 
 
-def save(user: User, document: str, layout, note: str = "") -> PrintTemplate:
-    if not can_edit(user):
-        raise TemplateError("Only the Admin and the Director change the layout of documents.")
+def save(user: User, document: str, layout, note: str = "", design_id=None) -> PrintTemplate:
+    _refuse_unless_editor(user)
     cleaned = clean(document, layout)
+    target = design(document, design_id)
+    if target.archived:
+        raise TemplateError("Bring this template back before changing it.")
+    return _new_version(user, target, cleaned, note)
+
+
+def _new_version(user: User, target: PrintDesign, layout: dict, note: str) -> PrintTemplate:
     with transaction.atomic(), audit_context("print_template_saved", note):
         last = (
-            PrintTemplate.objects.select_for_update().filter(document=document).order_by("-version")
+            PrintTemplate.objects.select_for_update().filter(design=target).order_by("-version")
         ).first()
         return PrintTemplate.objects.create(
-            document=document,
+            document=target.document,
+            design=target,
             version=(last.version + 1) if last else 1,
-            layout=cleaned,
+            layout=layout,
             note=str(note or "").strip()[:200],
             created_by=user,
         )
 
 
-def reset(user: User, document: str) -> PrintTemplate:
-    return save(user, document, kind(document).standard, "Back to the standard layout")
+def reset(user: User, document: str, design_id=None) -> PrintTemplate:
+    return save(user, document, kind(document).standard, "Back to the standard layout", design_id)
 
 
-def restore(user: User, document: str, version) -> PrintTemplate:
-    old = PrintTemplate.objects.filter(document=document, version=version).first()
+def restore(user: User, document: str, version, design_id=None) -> PrintTemplate:
+    target = design(document, design_id)
+    old = PrintTemplate.objects.filter(design=target, version=version).first()
     if old is None:
         raise TemplateError("That version does not exist.")
-    return save(user, document, old.layout, f"Version {old.version} brought back")
+    return save(user, document, old.layout, f"Version {old.version} brought back", design_id)
+
+
+def _name(document: str, name, exclude: int | None = None) -> str:
+    name = " ".join(str(name or "").split())
+    if not name:
+        raise TemplateError("Give the template a name.")
+    if len(name) > 60:
+        raise TemplateError("A template name is at most 60 characters.")
+    taken = PrintDesign.objects.filter(document=document, archived=False, name__iexact=name)
+    if exclude is not None:
+        taken = taken.exclude(pk=exclude)
+    if taken.exists():
+        raise TemplateError(f"There is already a template called {name!r}.")
+    return name
+
+
+def copy(user: User, document: str, name, from_id=None) -> PrintDesign:
+    """A new template starting as a copy of another (its newest version), or of the default."""
+    _refuse_unless_editor(user)
+    source = design(document, from_id)
+    if PrintDesign.objects.filter(document=document, archived=False).count() >= MAX_DESIGNS:
+        raise TemplateError(f"At most {MAX_DESIGNS} templates for one document.")
+    with transaction.atomic(), audit_context("print_design_copied", source.name):
+        new = PrintDesign.objects.create(
+            document=document, name=_name(document, name), created_by=user
+        )
+        latest = current(document, source)
+        if latest is not None:
+            _new_version(user, new, latest.layout, f"Copied from {source.name}")
+    return new
+
+
+def rename(user: User, document: str, design_id, name) -> PrintDesign:
+    _refuse_unless_editor(user)
+    target = design(document, design_id)
+    with transaction.atomic(), audit_context("print_design_renamed"):
+        target.name = _name(document, name, exclude=target.pk)
+        target.save(update_fields=["name"])
+    return target
+
+
+def make_default(user: User, document: str, design_id) -> PrintDesign:
+    _refuse_unless_editor(user)
+    target = design(document, design_id)
+    if target.archived:
+        raise TemplateError("Bring this template back before making it the default.")
+    with transaction.atomic(), audit_context("print_design_default"):
+        PrintDesign.objects.select_for_update().filter(document=document, is_default=True).exclude(
+            pk=target.pk
+        ).update(is_default=False)
+        target.is_default = True
+        target.save(update_fields=["is_default"])
+    return target
+
+
+def archive(user: User, document: str, design_id) -> PrintDesign:
+    """ "Delete" a template: it is no longer offered for printing, but its history is kept and
+    it can be brought back."""
+    _refuse_unless_editor(user)
+    target = design(document, design_id)
+    if target.is_default:
+        raise TemplateError("Make another template the default before deleting this one.")
+    with transaction.atomic(), audit_context("print_design_archived"):
+        target.archived = True
+        target.save(update_fields=["archived"])
+    return target
+
+
+def bring_back(user: User, document: str, design_id) -> PrintDesign:
+    _refuse_unless_editor(user)
+    target = design(document, design_id)
+    with transaction.atomic(), audit_context("print_design_brought_back"):
+        target.name = _name(document, target.name, exclude=target.pk)
+        target.archived = False
+        target.save(update_fields=["archived", "name"])
+    return target
 
 
 def preview(user: User, document: str, layout) -> bytes:
     """The latest document printed with an unsaved layout, to check it before saving."""
-    if not can_edit(user):
-        raise TemplateError("Only the Admin and the Director change the layout of documents.")
+    _refuse_unless_editor(user)
     spec = kind(document)
     sample = spec.sample()
     if sample is None:
@@ -263,13 +406,40 @@ def preview(user: User, document: str, layout) -> bytes:
     return spec.print_with(sample, clean(document, layout))
 
 
-def page(user: User, document: str) -> dict:
+def _designs(document: str) -> list[dict]:
+    default_design(document)
+    out = []
+    for d in PrintDesign.objects.filter(document=document).order_by(
+        "archived", "-is_default", "name"
+    ):
+        latest = current(document, d)
+        out.append(
+            {
+                "id": d.pk,
+                "name": d.name,
+                "is_default": d.is_default,
+                "archived": d.archived,
+                "version": latest.version if latest else None,
+            }
+        )
+    return out
+
+
+def page(user: User, document: str, design_id=None) -> dict:
     spec = kind(document)
-    found = current(document)
-    history = PrintTemplate.objects.filter(document=document).select_related("created_by")
+    target = design(document, design_id)
+    found = current(document, target)
+    history = PrintTemplate.objects.filter(design=target).select_related("created_by")
     return {
         "document": document,
         "label": spec.label,
+        "design": {
+            "id": target.pk,
+            "name": target.name,
+            "is_default": target.is_default,
+            "archived": target.archived,
+        },
+        "designs": _designs(document),
         "page": {"width": PAGE_W_MM, "height": PAGE_H_MM},
         "blocks": [{"key": k, "label": label, "may_hide": h} for k, label, h in spec.blocks],
         "table": spec.table,
@@ -289,11 +459,28 @@ def page(user: User, document: str) -> dict:
     }
 
 
+def choices(document: str) -> list[dict]:
+    """The templates a person printing may pick from, the default first."""
+    kind(document)
+    default_design(document)
+    return [
+        {"id": d.pk, "name": d.name, "is_default": d.is_default}
+        for d in PrintDesign.objects.filter(document=document, archived=False).order_by(
+            "-is_default", "name"
+        )
+    ]
+
+
 def documents() -> list[dict]:
     out = []
     for key, spec in _documents().items():
         found = current(key)
         out.append(
-            {"document": key, "label": spec.label, "version": found.version if found else None}
+            {
+                "document": key,
+                "label": spec.label,
+                "version": found.version if found else None,
+                "templates": PrintDesign.objects.filter(document=key, archived=False).count(),
+            }
         )
     return out

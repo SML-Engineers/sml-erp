@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounting.models import Account, TaxCode
+from apps.core import print_templates
 from apps.core.models import Division
 from apps.core.permissions import AreaAccess, IsFullyAuthenticated
 
@@ -293,7 +294,9 @@ class InvoicePdfView(_Invoices):
             return _error(
                 SalesError("This invoice was brought over from QuickBooks: print it there.")
             )
-        response = HttpResponse(invoice_printing.render(invoice), content_type="application/pdf")
+        with print_templates.choosing(request.query_params.get("template")):
+            pdf = invoice_printing.render(invoice)
+        response = HttpResponse(pdf, content_type="application/pdf")
         disposition = "attachment" if request.query_params.get("download") else "inline"
         name = invoice.number or f"draft-{invoice.pk}"
         response["Content-Disposition"] = f'{disposition}; filename="Tax-invoice-{name}.pdf"'

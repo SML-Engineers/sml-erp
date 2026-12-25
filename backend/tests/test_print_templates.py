@@ -62,14 +62,14 @@ def test_the_admin_and_the_director_save_versions_and_others_only_look(admin, di
     with pytest.raises(TemplateError, match="Only the Admin and the Director"):
         print_templates.save(stores, DOC, standard())
     assert as_user(admin).get("/api/v1/print-templates/").json()["documents"] == [
-        {"document": DOC, "label": "Delivery note", "version": 3},
-        {"document": "tax_invoice", "label": "Tax invoice", "version": None},
-        {"document": "credit_note", "label": "Credit note", "version": None},
-        {"document": "quotation", "label": "Quotation", "version": None},
-        {"document": "proforma", "label": "Proforma invoice", "version": None},
-        {"document": "purchase_order", "label": "Purchase order", "version": None},
-        {"document": "supplier_return", "label": "Goods return note", "version": None},
-        {"document": "voucher", "label": "Payment voucher", "version": None},
+        {"document": DOC, "label": "Delivery note", "version": 3, "templates": 1},
+        {"document": "tax_invoice", "label": "Tax invoice", "version": None, "templates": 1},
+        {"document": "credit_note", "label": "Credit note", "version": None, "templates": 1},
+        {"document": "quotation", "label": "Quotation", "version": None, "templates": 1},
+        {"document": "proforma", "label": "Proforma invoice", "version": None, "templates": 1},
+        {"document": "purchase_order", "label": "Purchase order", "version": None, "templates": 1},
+        {"document": "supplier_return", "label": "Goods return note", "version": None, "templates": 1},
+        {"document": "voucher", "label": "Payment voucher", "version": None, "templates": 1},
     ]
 
 

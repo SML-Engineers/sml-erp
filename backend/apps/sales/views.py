@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounting.models import TaxCode
-from apps.core import approvals
+from apps.core import approvals, print_templates
 from apps.core.models import ApprovalState, Division
 from apps.core.permissions import AreaAccess
 from apps.masters.models import Customer, CustomerContact, LabourRole, Machine, Material
@@ -907,7 +907,9 @@ class QuotationPdfView(_Sales):
     def get(self, request, pk):
         quotation = _get(request.user, pk)
         name = quotation.label.replace(" ", "-")
-        response = HttpResponse(printing.render(quotation), content_type="application/pdf")
+        with print_templates.choosing(request.query_params.get("template")):
+            pdf = printing.render(quotation)
+        response = HttpResponse(pdf, content_type="application/pdf")
         disposition = "attachment" if request.query_params.get("download") else "inline"
         response["Content-Disposition"] = f'{disposition}; filename="Quotation-{name}.pdf"'
         return response

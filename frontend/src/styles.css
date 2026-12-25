@@ -2051,3 +2051,14 @@ input.key-input {
 .qty-short {
   color: var(--color-danger-text);
 }
+/* Smaller tiles, two to a row on a phone (stock free to promise). */
+.tiles.compact {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.tiles.compact .tile {
+  padding: 10px 12px;
+}
+.tiles.compact .tile-figure {
+  font-size: 1.2rem;
+}

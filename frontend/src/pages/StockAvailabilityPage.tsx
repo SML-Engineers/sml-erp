@@ -165,7 +165,7 @@ function ItemDetail({ item, division, onClose }: { item: string; division: strin
       ) : null}
       {d && (
         <>
-          <div className="tiles">
+          <div className="tiles compact">
             {tiles.map(([key, label]) => (
               <div key={key} className={`tile${d.figures[key].startsWith("-") ? " attention" : ""}`}>
                 <span className="tile-label">{label}</span>

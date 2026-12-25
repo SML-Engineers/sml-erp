@@ -388,6 +388,20 @@ def summary(account: CompanyAccount, period_end: date) -> dict:
     }
 
 
+def changed_after(account: CompanyAccount, rec: BankReconciliation) -> list[JournalLine]:
+    """QuickBooks' reconciliation discrepancy: bank lines dated in a finished month but
+    posted after it was finished (a later entry back-dated into it)."""
+    return list(
+        JournalLine.objects.filter(
+            account=ledger(account),
+            entry__entry_date__lte=rec.period_end,
+            entry__posted_at__gt=rec.done_at,
+        )
+        .select_related("entry")
+        .order_by("entry__entry_date", "entry__number")
+    )
+
+
 def finish(user: User, account: CompanyAccount, period_end: date, note: str = ""):
     """Lock the month: every statement line to its end is in the books and the difference is
     nil. The matched cheques are marked cleared on the statement date."""

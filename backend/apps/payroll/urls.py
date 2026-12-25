@@ -5,12 +5,15 @@ from . import gratuity_views as gv
 from . import leave_views as lv
 from . import overtime_views as ov
 from . import payroll_views as pr
+from . import report_views as rv
 from . import selfservice_views as me
 from . import takeover_views as tv
 from . import views as v
 
 urlpatterns = [
     path("employees/", v.EmployeeListView.as_view(), name="employees"),
+    path("employees/list/", rv.EmployeeListView.as_view(), name="employee-list-report"),
+    path("payroll-reports/time-summary/", rv.TimeSummaryView.as_view(), name="time-summary"),
     path("detail-changes/", v.DetailChangesView.as_view(), name="detail-changes"),
     path(
         "detail-changes/<int:pk>/<str:action>/",

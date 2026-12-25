@@ -19,7 +19,8 @@ def reverse_accruals() -> int:
 
 @shared_task
 def send_scheduled_reports() -> int:
-    """Every morning (report builder part 2): saved reports due to be emailed today."""
+    """Every morning: saved reports and report packs due to be emailed today."""
+    from . import report_packs
     from .report_schedules import send_due
 
-    return send_due()
+    return send_due() + report_packs.send_due()

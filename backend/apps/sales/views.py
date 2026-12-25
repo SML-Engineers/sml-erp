@@ -28,7 +28,7 @@ from . import (
     services,
     workflow,
 )
-from .document_pdf import before_vat, tax_rows
+from .document_pdf import screen_taxes
 from .models import Quotation, QuotationFile, QuotationImage
 from .services import BreakInput, LineInput, SalesError
 
@@ -90,9 +90,12 @@ def _detail(q: Quotation, user) -> dict:
         "subtotal": str(q.subtotal),
         "tax_total": str(q.tax_total),
         "lines_total": str(sum((line.amount for line in q.lines.all()), Decimal("0"))),
-        "taxes": tax_rows(q.lines.select_related("tax_code"), q.quote_date),
-        "before_vat": before_vat(
-            q.subtotal, tax_rows(q.lines.select_related("tax_code"), q.quote_date)
+        **screen_taxes(
+            q.lines.select_related("tax_code"),
+            q.quote_date,
+            q.subtotal,
+            inside=q.sscl_in_price,
+            discount_pct=q.discount_pct,
         ),
         "created_by_id": q.created_by_id,
         "created_at": q.created_at,
@@ -303,6 +306,7 @@ class QuotationInput(serializers.Serializer):
     discount_pct = serializers.CharField(
         max_length=10, required=False, allow_blank=True, allow_null=True
     )
+    sscl_in_price = serializers.BooleanField(required=False, allow_null=True)
     lines = LineSerializer(many=True)
 
 
@@ -328,6 +332,7 @@ def _values(data: dict) -> tuple[dict, list[LineInput]]:
         "incoterm",
         "notes",
         "discount_pct",
+        "sscl_in_price",
     ):
         if name in data:
             values[name] = data[name]

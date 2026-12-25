@@ -277,6 +277,10 @@ function Totals({ proforma }: { proforma: ProformaDetail }) {
         taxes={proforma.taxes}
         beforeVat={proforma.before_vat}
         total={proforma.total_amount}
+        ssclInPrice={proforma.sscl_in_price}
+        customerPrices={proforma.lines
+          .filter((l) => proforma.customer_prices?.[l.line_no])
+          .map((l) => ({ line: String(l.line_no), price: proforma.customer_prices?.[l.line_no] ?? "" }))}
       />
       {Number(proforma.advance_pct) !== 0 && (
         <p>

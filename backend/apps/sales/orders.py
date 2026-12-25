@@ -18,7 +18,7 @@ import calendar
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import QuerySet
@@ -36,6 +36,7 @@ from apps.masters import currencies, customers
 from apps.masters.models import Customer, CustomerContact
 from apps.masters.services import MastersError
 
+from . import pricing
 from .models import (
     CustomerAdvance,
     DeliverySchedule,
@@ -212,6 +213,7 @@ def from_quotation(user: User, quotation: Quotation, *, again: bool = False) -> 
             incoterm=quotation.incoterm,
             notes=quotation.notes,
             discount_pct=quotation.discount_pct,
+            sscl_in_price=quotation.sscl_in_price,
         )
         lines = [
             LineInput(
@@ -255,6 +257,7 @@ def from_proforma(user: User, proforma: ProformaInvoice, *, again: bool = False)
             incoterm=proforma.incoterm,
             notes=proforma.notes,
             discount_pct=proforma.discount_pct,
+            sscl_in_price=proforma.sscl_in_price,
         )
         lines = [
             LineInput(
@@ -294,6 +297,7 @@ def direct(
             ),
             incoterm=customer.incoterm or "EXW",  # owner, 19 Nov 2026
             contact=customer.contacts.filter(is_main=True, is_active=True).first(),
+            sscl_in_price=customer.sscl_in_price,
         )
         for key, value in _header(values, order).items():
             setattr(order, key, value)
@@ -412,6 +416,10 @@ def _header(values: dict, order: SalesOrder) -> dict:
         if discount >= 100:
             raise SalesError("The discount must be below 100%.")
         result["discount_pct"] = discount
+    # SSCL inside the unit price (owner, 25 Dec 2026): from the customer, and changeable only
+    # on a repeat order typed in; other orders keep what their quotation showed.
+    if order.source == SalesOrder.Source.DIRECT and values.get("sscl_in_price") is not None:
+        result["sscl_in_price"] = bool(values["sscl_in_price"])
     # A repeat order may be linked to an earlier quotation of the same customer, often an
     # expired one, so the Director sees which prices it repeats (owner, 16 Nov 2026).
     if order.source == SalesOrder.Source.DIRECT and "linked_quotation" in values:
@@ -450,12 +458,15 @@ def _fill(order: SalesOrder, checked: list[dict]) -> None:
     subtotal = tax_total = discount_total = Decimal("0")
     for n, line in enumerate(checked, start=1):
         schedule = line.pop("schedule")
-        amount = (line["quantity"] * line["unit_price"]).quantize(CENT, ROUND_HALF_UP)
-        discount = (amount * order.discount_pct / 100).quantize(CENT, ROUND_HALF_UP)
-        net = amount - discount
-        tax = Decimal("0")
-        if line["tax_code"] is not None:
-            tax = taxes.calculate(line["tax_code"], net, order.order_date).tax
+        priced = pricing.price(
+            line["tax_code"],
+            line["quantity"],
+            line["unit_price"],
+            order.discount_pct,
+            order.order_date,
+            inside=order.sscl_in_price,
+        )
+        amount, discount, net, tax = priced.amount, priced.discount, priced.net, priced.tax
         row = SalesOrderLine.objects.create(
             order=order,
             line_no=n,

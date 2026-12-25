@@ -1558,6 +1558,8 @@
     "currency": "Currency",
     "mainContact": "Main contact",
     "exportCustomer": "Export customer",
+    "ssclInPrice": "SSCL inside the unit price",
+    "ssclInPriceHelp": "This customer's quotations, proformas, sales orders and tax invoices show unit prices with SSCL already in them and no SSCL line; VAT is still shown on its own. Your books still record SSCL separately.",
     "noLimit": "No limit",
     "sameAsBilling": "Leave empty if the same as the billing address",
     "creditLimitShown": "Credit limit {{currency}} {{amount}}.",
@@ -6323,6 +6325,9 @@
   },
   "totals": {
     "title": "Totals",
+    "ssclInPrice": "The customer's copy has SSCL inside the unit prices and no SSCL line: it shows {{amount}} before VAT, then VAT.",
+    "customerPrices": "Unit prices the customer sees: {{prices}}.",
+    "customerPrice": "line {{line}} {{price}}",
     "linesTotal": "Lines total (before discount and tax)",
     "subtotal": "Subtotal (before tax)",
     "beforeVat": "Amount before VAT",

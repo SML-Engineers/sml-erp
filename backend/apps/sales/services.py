@@ -15,7 +15,7 @@ import hashlib
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.db.models import F, Q, QuerySet
@@ -31,6 +31,7 @@ from apps.masters import currencies, customers
 from apps.masters.models import Currency, Customer, CustomerContact
 from apps.masters.services import MastersError
 
+from . import pricing
 from .models import Quotation, QuotationFile, QuotationImage, QuotationLine, QuotationQtyBreak
 
 CENT = Decimal("0.01")
@@ -263,7 +264,18 @@ def _header(user: User, quotation: Quotation | None, values: dict) -> dict:
         "incoterm": incoterm,
         "notes": text("notes", "", 5000),
         "discount_pct": _discount(values, quotation),
+        "sscl_in_price": _sscl_in_price(values, quotation, customer),
     }
+
+
+def _sscl_in_price(values: dict, quotation: Quotation | None, customer: Customer) -> bool:
+    """SSCL inside the unit price (owner, 25 Dec 2026): as set on the customer, unless
+    changed on the quotation."""
+    if "sscl_in_price" in values and values["sscl_in_price"] is not None:
+        return bool(values["sscl_in_price"])
+    if quotation is not None and quotation.customer_id == customer.pk:
+        return quotation.sscl_in_price
+    return customer.sscl_in_price
 
 
 def _discount(values: dict, quotation: Quotation | None) -> Decimal:
@@ -323,13 +335,17 @@ def save(user: User, quotation: Quotation | None, *, lines: list[LineInput], **v
         subtotal = tax_total = discount_total = Decimal("0")
         pct = quotation.discount_pct
         for n, line in enumerate(checked, start=1):
-            amount = (line["quantity"] * line["unit_price"]).quantize(CENT, ROUND_HALF_UP)
-            # The discount comes off each line before its taxes (owner, 31 Oct 2026).
-            discount = (amount * pct / 100).quantize(CENT, ROUND_HALF_UP)
-            net = amount - discount
-            tax = Decimal("0")
-            if line["tax_code"] is not None:
-                tax = taxes.calculate(line["tax_code"], net, quotation.quote_date).tax
+            # The discount comes off each line before its taxes (owner, 31 Oct 2026); SSCL
+            # may go inside the customer's unit price (owner, 25 Dec 2026).
+            priced = pricing.price(
+                line["tax_code"],
+                line["quantity"],
+                line["unit_price"],
+                pct,
+                quotation.quote_date,
+                inside=quotation.sscl_in_price,
+            )
+            amount, discount, net, tax = priced.amount, priced.discount, priced.net, priced.tax
             fields = {k: v for k, v in line.items() if k not in ("breaks", "id")}
             fields |= {
                 "line_no": n,

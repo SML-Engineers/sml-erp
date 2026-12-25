@@ -102,6 +102,9 @@ def _check_details(values: dict) -> dict:
         cleaned["credit_limit"] = _money(values["credit_limit"])
     if "is_export" in values:
         cleaned["is_export"] = bool(values["is_export"])
+    if "sscl_in_price" in values:
+        # Owner, 25 Dec 2026: SSCL inside the unit price on this customer's documents.
+        cleaned["sscl_in_price"] = bool(values["sscl_in_price"])
     if "incoterm" in values:
         term = (values["incoterm"] or "").strip().upper()
         if term and term not in Customer.Incoterm.values:

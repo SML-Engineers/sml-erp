@@ -27,6 +27,8 @@ export interface Customer {
   /** Decimal as text, e.g. "500000.00"; null = no limit set. */
   credit_limit: string | null;
   is_export: boolean;
+  /** Owner, 25 Dec 2026: SSCL inside the unit price on this customer's documents. */
+  sscl_in_price?: boolean;
   country: string;
   incoterm: string;
   port_of_destination: string;

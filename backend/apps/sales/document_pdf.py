@@ -51,11 +51,16 @@ def rate(value: Decimal) -> str:
     return f"{value.normalize():f}%"
 
 
-def taxes_by_component(lines, on_date: date):
+def taxes_by_component(
+    lines, on_date: date, *, inside: bool = False, discount_pct=0, hide_inside: bool = False
+):
     """The taxes of the lines by component and rate, worked out line by line at the rates
     of `on_date` on each line's net (after discount), each line rounded as when saved:
     those on the net amount (SSCL) come before the subtotal, those on net plus tax (VAT)
-    after it."""
+    after it. With `inside`, SSCL is inside the customer's price (pricing.py): the lines are
+    worked out as they were priced, and `hide_inside` leaves SSCL out (the customer's copy)."""
+    from .pricing import goes_inside, line_price
+
     before, after = OrderedDict(), OrderedDict()
     for line in lines:
         if line.tax_code is None:
@@ -63,19 +68,42 @@ def taxes_by_component(lines, on_date: date):
         bases = {
             row.component_id: row.base for row in TaxCodeLine.objects.filter(tax_code=line.tax_code)
         }
-        for part in taxes.calculate(line.tax_code, line.net, on_date).lines:
+        if inside:
+            result = line_price(line, on_date, inside=True, discount_pct=discount_pct).taxes
+        else:
+            result = taxes.calculate(line.tax_code, line.net, on_date)
+        for part in result.lines:
             key = (part.component.label, part.rate)
             on_tax = bases.get(part.component.pk) == TaxCodeLine.Base.NET_AND_TAX
+            if hide_inside and inside and not on_tax and goes_inside(part.component):
+                continue
             group = after if on_tax else before
             group[key] = group.get(key, Decimal("0")) + part.amount
     return before, after
 
 
-def tax_rows(lines, on_date: date) -> list[dict]:
+def customer_lines(lines, on_date: date, *, inside: bool, discount_pct) -> list:
+    """Each line as the customer reads it: (line, unit price, amount, discount), with SSCL
+    inside the figures when `inside` (owner, 25 Dec 2026), else as saved."""
+    from .pricing import line_price
+
+    out = []
+    for line in lines:
+        if inside:
+            priced = line_price(line, on_date, inside=True, discount_pct=discount_pct)
+            out.append((line, priced.shown_unit_price, priced.shown_amount, priced.shown_discount))
+        else:
+            unit = line.unit_price if hasattr(line, "unit_price") else line.rate
+            out.append((line, unit, line.amount, line.discount))
+    return out
+
+
+def tax_rows(lines, on_date: date, *, inside: bool = False, discount_pct=0) -> list[dict]:
     """The taxes for the screen (testing T3, owner 5 Dec 2026: customers see SSCL 2.125 % and
     VAT 18 % as their own lines): each tax with its rate and amount, in the order they are
-    worked out; `on_tax` marks those charged on the amount plus the taxes before them (VAT)."""
-    before, after = taxes_by_component(lines, on_date)
+    worked out; `on_tax` marks those charged on the amount plus the taxes before them (VAT).
+    SSCL inside the customer's price is still listed here: the screen is SML's own."""
+    before, after = taxes_by_component(lines, on_date, inside=inside, discount_pct=discount_pct)
     rows = []
     for group, on_tax in ((before, False), (after, True)):
         for (name, rate), amount in group.items():
@@ -369,3 +397,22 @@ def drawing_rev(line) -> str:
     if source is not None and source.drawing_no == line.drawing_no:
         return source.drawing_rev
     return ""
+
+
+def screen_taxes(lines, on_date: date, subtotal: Decimal, *, inside: bool, discount_pct) -> dict:
+    """The taxes for a document's screen, the amount before VAT and, with SSCL inside the
+    customer's price (owner, 25 Dec 2026), each line's price as the customer reads it."""
+    lines = list(lines)
+    rows = tax_rows(lines, on_date, inside=inside, discount_pct=discount_pct)
+    prices = {}
+    if inside:
+        for line, unit_price, _, _ in customer_lines(
+            lines, on_date, inside=True, discount_pct=discount_pct
+        ):
+            prices[str(line.line_no)] = str(unit_price)
+    return {
+        "sscl_in_price": inside,
+        "taxes": rows,
+        "before_vat": before_vat(subtotal, rows),
+        "customer_prices": prices,
+    }

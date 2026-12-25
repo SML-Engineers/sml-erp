@@ -43,7 +43,7 @@ from apps.core.numbering import NumberSeriesError, allocate
 from apps.masters import currencies, customers
 from apps.masters.services import MastersError
 
-from . import words
+from . import pricing, words
 from .models import (
     DeliveryNote,
     DeliveryNoteLine,
@@ -185,6 +185,25 @@ def _round(value: Decimal) -> Decimal:
     return value.quantize(CENT, ROUND_HALF_UP)
 
 
+def _discount_pct(invoice: TaxInvoice) -> Decimal:
+    return invoice.order.discount_pct if invoice.order_id else Decimal("0")
+
+
+def _line_taxes(invoice: TaxInvoice, line):
+    """A line's taxes: on its net amount, or, with SSCL inside the customer's price, as the
+    line is priced (pricing.py) at the invoice date, so that the printed amounts add up; its
+    amount without SSCL is set again with them."""
+    if not invoice.sscl_in_price:
+        return taxes.calculate(line.tax_code, line.net, invoice.invoice_date)
+    priced = pricing.line_price(
+        line, invoice.invoice_date, inside=True, discount_pct=_discount_pct(invoice)
+    )
+    if (line.amount, line.discount) != (priced.amount, priced.discount):
+        line.amount, line.discount = priced.amount, priced.discount
+        line.save(update_fields=["amount", "discount"])
+    return priced.taxes
+
+
 def _compute(invoice: TaxInvoice) -> None:
     """Each line's taxes at the invoice date's rates, the taxes by component and rate, and
     the totals. Saved on the draft (and again when it is issued)."""
@@ -199,7 +218,7 @@ def _compute(invoice: TaxInvoice) -> None:
                         "component_id", "base"
                     )
                 )
-                for part in taxes.calculate(line.tax_code, line.net, invoice.invoice_date).lines:
+                for part in _line_taxes(invoice, line).lines:
                     on_tax = bases.get(part.component.pk) == TaxCodeLine.Base.NET_AND_TAX
                     key = (part.component.pk, part.rate, on_tax)
                     if key not in groups:
@@ -345,13 +364,23 @@ def create(user: User, order: SalesOrder, notes: list[DeliveryNote] | None = Non
             place_of_supply=_one_line(rows[-1].note.delivery_address or order.delivery_address),
             terms=order.payment_terms or f"{order.customer.payment_terms_days} days",
             customer_po=order.customer_po,
+            # SSCL inside the unit price, as the customer was quoted (owner, 25 Dec 2026).
+            sscl_in_price=order.sscl_in_price,
             created_by=user,
         )
         _header(invoice, Header())
         invoice.save()
         for n, row in enumerate(rows, start=1):
             ol = row.order_line
-            amount = _round(row.quantity * ol.unit_price)
+            tax_code = sales_tax_code(order.customer, ol.tax_code)
+            priced = pricing.price(
+                tax_code,
+                row.quantity,
+                ol.unit_price,
+                order.discount_pct,
+                invoice.invoice_date,
+                inside=invoice.sscl_in_price,
+            )
             TaxInvoiceLine.objects.create(
                 invoice=invoice,
                 line_no=n,
@@ -364,9 +393,9 @@ def create(user: User, order: SalesOrder, notes: list[DeliveryNote] | None = Non
                 unit=ol.unit,
                 quantity=row.quantity,
                 rate=ol.unit_price,
-                amount=amount,
-                discount=_round(amount * order.discount_pct / Decimal("100")),
-                tax_code=sales_tax_code(order.customer, ol.tax_code),
+                amount=priced.amount,
+                discount=priced.discount,
+                tax_code=tax_code,
                 account=accounts.tooling_account if ol.is_tooling else accounts.account,
             )
         _compute(invoice)

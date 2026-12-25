@@ -466,10 +466,14 @@ class TaxResult:
         return self.net + self.tax
 
 
-def calculate(tax_code: TaxCode, net, on_date: date) -> TaxResult:
+def calculate(tax_code: TaxCode, net, on_date: date, *, fixed: dict | None = None) -> TaxResult:
     """The taxes of `tax_code` on a net amount, at the rates in force on `on_date`; each
     rounded half-up to the cent. Example (spec 6.1): 115,750.00 with SSCL 2.125% then VAT
-    18% on the amount plus SSCL gives 2,459.69 and 21,277.74, total 139,487.43."""
+    18% on the amount plus SSCL gives 2,459.69 and 21,277.74, total 139,487.43.
+
+    `fixed` gives the amount of some components (by id) instead of working it out: SSCL put
+    inside a price the customer sees, where it is what is left of that price after the net
+    amount (apps/sales/pricing.py). The taxes after it are worked out on it as usual."""
     if isinstance(net, float):
         raise AccountingError("Amounts must be exact decimals, not floating point.")
     try:
@@ -484,5 +488,7 @@ def calculate(tax_code: TaxCode, net, on_date: date) -> TaxResult:
         rate = rate.quantize(Decimal("0.0001"), ROUND_HALF_UP)
         base = net + (result.tax if line.base == TaxCodeLine.Base.NET_AND_TAX else Decimal("0"))
         amount = (base * rate / Decimal("100")).quantize(CENT, ROUND_HALF_UP)
+        if fixed and line.component_id in fixed:
+            amount = fixed[line.component_id]
         result.lines.append(TaxLine(component=line.component, rate=rate, base=base, amount=amount))
     return result

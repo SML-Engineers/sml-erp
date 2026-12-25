@@ -88,6 +88,10 @@ export interface SalesOrderDetail extends SalesOrderSummary {
   lines_total: string;
   taxes: TaxRow[];
   before_vat: string;
+  /** Owner, 25 Dec 2026: SSCL inside the customer's unit price; by line number, the price the
+   * customer reads. */
+  sscl_in_price?: boolean;
+  customer_prices?: Record<string, string>;
   cancel_reason: string;
   /** Who cancelled it and when (owner, 16 Nov 2026). */
   cancelled_by?: string | null;
@@ -133,6 +137,7 @@ export interface SalesOrderInput {
   delivery_address: string;
   notes: string;
   discount_pct?: string;
+  sscl_in_price?: boolean;
   /** Repeat orders only: the earlier quotation it repeats, or null for none. */
   linked_quotation?: number | null;
   lines: SalesOrderLineInput[];

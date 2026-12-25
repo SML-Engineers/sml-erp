@@ -2010,7 +2010,18 @@
       "originalBefore": "Readings made before this revision or copy:",
       "original": "quotation {{label}}",
       "savedTitle": "Claude's readings of the drawing",
-      "savedHelp": "As Claude read the drawing at the time; the costing above may have changed since."
+      "savedHelp": "As Claude read the drawing at the time; the costing above may have changed since.",
+      "machines": {
+        "title": "Machines for this job",
+        "control": "Use",
+        "any": "CNC or manual machines",
+        "cnc": "CNC machines only",
+        "manual": "Manual machines only",
+        "typesHelp": "Tick machine types to use only those (leave all unticked to allow every type above):",
+        "unset": "Not set as CNC or manual, so left out when you choose CNC or manual only: {{names}}.",
+        "factory": "Set them in Settings, Factory",
+        "were": "Machines chosen: {{machines}}"
+      }
     },
     "enterPrice": "Enter the price",
     "itemNo": "Item {{r}}",

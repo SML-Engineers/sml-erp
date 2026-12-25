@@ -438,6 +438,8 @@ export interface DrawingAnalysis {
   files: string[];
   skipped: { file: string; reason: string }[];
   instructions: string;
+  /** The machines the maker chose for the job when asking (owner, 25 Dec 2026). */
+  machine_choice?: MachineChoice;
   result: DrawingProposal | null;
   requested_by: string;
   requested_at: string;
@@ -454,12 +456,32 @@ export interface DrawingAnalysisState {
   earlier?: DrawingAnalysis[];
   /** For a revision or copy: the quotation it came from whose line has readings. */
   original?: { id: number; label: string } | null;
+  /** The sections with working machines that the maker can choose from for the job. */
+  sections?: MachineSection[];
+}
+
+export type MachineControl = "any" | "cnc" | "manual";
+export interface MachineSection {
+  id: number;
+  name: string;
+  /** "cnc", "manual", or "" when the section is not yet set as either (Settings, Factory). */
+  category: "cnc" | "manual" | "";
+}
+export interface MachineChoice {
+  control: MachineControl;
+  sections: MachineSection[];
+  text?: string;
 }
 
 export const getDrawingAnalysis = (id: number, lineNo: number) =>
   apiGet<DrawingAnalysisState>(`/quotations/${id}/costing/${lineNo}/drawing-analysis/`);
-export const askDrawingAnalysis = (id: number, lineNo: number, instructions: string) =>
-  apiSend<DrawingAnalysisState>("POST", `/quotations/${id}/costing/${lineNo}/drawing-analysis/`, { instructions });
+export const askDrawingAnalysis = (
+  id: number,
+  lineNo: number,
+  instructions: string,
+  control: MachineControl = "any",
+  sections: number[] = [],
+) => apiSend<DrawingAnalysisState>("POST", `/quotations/${id}/costing/${lineNo}/drawing-analysis/`, { instructions, control, sections });
 export function readMaterialList(id: number, lineNo: number, file: File) {
   const form = new FormData();
   form.append("file", file);

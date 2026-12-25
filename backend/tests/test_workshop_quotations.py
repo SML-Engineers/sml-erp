@@ -600,10 +600,10 @@ def drawn(executive, unilever, lathe, mill, fitter):
     return q
 
 
-def ask(user, q, line_no=1, instructions=""):
+def ask(user, q, line_no=1, instructions="", **choice):
     return as_user(user).post(
         f"/api/v1/quotations/{q.pk}/costing/{line_no}/drawing-analysis/",
-        {"instructions": instructions},
+        {"instructions": instructions, **choice},
         format="json",
     )
 
@@ -672,6 +672,70 @@ STOCK = {
     "unit": "",
     "per_order": False,
 }
+
+
+def test_the_maker_chooses_cnc_machines_and_claude_keeps_to_them(
+    drawn, executive, claude, django_capture_on_commit_callbacks
+):
+    with django_capture_on_commit_callbacks(execute=True):
+        response = ask(executive, drawn, control="cnc")
+    assert response.status_code == 202, response.json()
+    # Claude is offered only the CNC machines, and told the choice.
+    facts = claude[0]
+    assert [m["code"] for m in facts["machines"]] == ["C-LAT-01"]
+    assert facts["machines_chosen_for_this_job"] == "CNC machines only"
+    # A manual machine in the answer is left out, with a warning, not used.
+    analysis = DrawingAnalysis.objects.get()
+    assert [op["machine"]["code"] for op in analysis.result["operations"]] == ["C-LAT-01"]
+    joined = " ".join(analysis.result["warnings"])
+    assert "M-MIL-01, which is not among the machines chosen for this job" in joined
+    # The choice is kept with the reading and shown with it.
+    assert analysis.machine_choice == {"control": "cnc", "sections": []}
+    shown = (
+        as_user(executive).get(f"/api/v1/quotations/{drawn.pk}/costing/1/drawing-analysis/").json()
+    )
+    assert shown["analysis"]["machine_choice"]["text"] == "CNC machines only"
+    assert {(s["name"], s["category"]) for s in shown["sections"]} == {
+        ("CNC Lathe", "cnc"),
+        ("Manual Milling", "manual"),
+    }
+
+
+def test_the_maker_can_tick_particular_machine_types(
+    drawn, executive, claude, django_capture_on_commit_callbacks
+):
+    milling = Section.objects.get(code="M-MIL")
+    with django_capture_on_commit_callbacks(execute=True):
+        response = ask(executive, drawn, sections=[milling.pk])
+    assert response.status_code == 202, response.json()
+    assert [m["code"] for m in claude[0]["machines"]] == ["M-MIL-01"]
+    assert claude[0]["machines_chosen_for_this_job"] == (
+        "CNC or manual machines; only these machine types: Manual Milling"
+    )
+    result = DrawingAnalysis.objects.get().result
+    assert [op["machine"]["code"] for op in result["operations"]] == ["M-MIL-01"]
+
+
+def test_a_choice_of_machines_that_cannot_be_met_is_refused(drawn, executive, claude):
+    milling = Section.objects.get(code="M-MIL")
+    lathes = Section.objects.get(code="C-LAT")
+    response = ask(executive, drawn, control="cnc", sections=[milling.pk])
+    assert response.status_code == 400
+    assert "Manual Milling is a Manual section" in response.json()["detail"]
+    # A section with no working machine of this division cannot be chosen.
+    empty = Section.objects.get(code="M-LAT")
+    response = ask(executive, drawn, sections=[empty.pk])
+    assert response.status_code == 400
+    assert "Choose machine types from the list" in response.json()["detail"]
+    response = ask(executive, drawn, control="robot")
+    assert response.status_code == 400
+    # A section not yet set as CNC or manual is never guessed: CNC only finds no machine.
+    lathes.category = ""
+    lathes.save(update_fields=["category"])
+    response = ask(executive, drawn, control="cnc")
+    assert response.status_code == 400
+    assert "No working machine" in response.json()["detail"]
+    assert not DrawingAnalysis.objects.exists()
 
 
 def test_the_material_is_weighed_by_the_erp_and_left_for_the_supplier_price(

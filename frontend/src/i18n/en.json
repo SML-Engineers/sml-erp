@@ -2228,6 +2228,8 @@
     },
     "packingOf": "{{what}}, line {{n}}",
     "addQuotationLine": "Add a line of the quotation",
+    "addOrderLine": "Add a line of the sales order",
+    "orderPriceHelp": "Prices come from the sales order. Packing details print as the packing list page.",
     "advanceLine": "Advance {{pct}}%: {{amount}}",
     "packingTotals": "Packing: {{cartons}} cartons, net {{net}} kg, gross {{gross}} kg, {{volume}} m³",
     "actions": "Issue, email or cancel",

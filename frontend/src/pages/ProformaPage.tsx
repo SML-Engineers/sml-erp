@@ -210,7 +210,7 @@ function ProformaForm({ proforma }: { proforma: ProformaDetail }) {
 
       <div className="wide">
         <h2>{t("proformas.linesAndPacking")}</h2>
-        <p className="muted">{t("proformas.priceHelp")}</p>
+        <p className="muted">{t(proforma.sales_order ? "proformas.orderPriceHelp" : "proformas.priceHelp")}</p>
         {lines.map((l, index) => {
           const source = proforma.quotation_lines.find((q) => q.id === l.quotation_line);
           const n = String(index + 1);
@@ -247,7 +247,7 @@ function ProformaForm({ proforma }: { proforma: ProformaDetail }) {
         })}
         {unused.length > 0 && (
           <label>
-            {t("proformas.addQuotationLine")}
+            {t(proforma.sales_order ? "proformas.addOrderLine" : "proformas.addQuotationLine")}
             <select
               value=""
               onChange={(e) => {

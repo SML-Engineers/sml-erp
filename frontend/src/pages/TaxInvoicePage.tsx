@@ -19,7 +19,7 @@ import {
   type InvoiceDetail,
 } from "../api/taxInvoices";
 import SendEmailForm from "../components/SendEmailForm";
-import { formatDecimal, formatQuantity } from "../lib/decimal";
+import { formatDecimal, formatQuantity, sumDecimal } from "../lib/decimal";
 import { factoryToday, formatDate, formatDateTime } from "../lib/time";
 import { useSure } from "../components/ConfirmDialog";
 import { PrintLink } from "../components/PrintLink";
@@ -169,8 +169,15 @@ function Header({ invoice }: { invoice: InvoiceDetail }) {
 
 function Lines({ invoice }: { invoice: InvoiceDetail }) {
   const { t } = useTranslation();
-  const before = invoice.taxes.filter((x) => !x.on_tax);
+  // SSCL inside the customer's price (round 10): show the amounts as the customer reads them
+  // (rate × quantity, as printed), with no SSCL row, and say what the books record.
+  const inside = Boolean(invoice.sscl_in_price) && invoice.lines.every((l) => l.customer_amount != null);
+  const insideTaxes = inside ? invoice.taxes.filter((x) => x.inside_price) : [];
+  const before = invoice.taxes.filter((x) => !x.on_tax && !(inside && x.inside_price));
   const after = invoice.taxes.filter((x) => x.on_tax);
+  const amountOf = (l: InvoiceDetail["lines"][number]) => (inside ? l.customer_amount! : l.amount);
+  const subtotal = inside ? sumDecimal(invoice.lines.map((l) => l.customer_amount)) : invoice.subtotal;
+  const discount = inside ? sumDecimal(invoice.lines.map((l) => l.customer_discount)) : invoice.discount_total;
   return (
     <section className="panel" aria-label={t("ti.lines")}>
       <div className="table-wrap">
@@ -202,19 +209,19 @@ function Lines({ invoice }: { invoice: InvoiceDetail }) {
                 <td className="num">
                   {formatQuantity(l.quantity)} {l.unit === "pcs" ? "" : l.unit}
                 </td>
-                <td className="num">{formatDecimal(l.amount)}</td>
+                <td className="num">{formatDecimal(amountOf(l))}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr>
               <th colSpan={5}>{t("ti.subtotal")}</th>
-              <th className="num">{formatDecimal(invoice.subtotal)}</th>
+              <th className="num">{formatDecimal(subtotal)}</th>
             </tr>
-            {invoice.discount_total !== "0.00" && (
+            {Number(discount) !== 0 && (
               <tr>
                 <td colSpan={5}>{t("ti.discount")}</td>
-                <td className="num">-{formatDecimal(invoice.discount_total)}</td>
+                <td className="num">-{formatDecimal(discount)}</td>
               </tr>
             )}
             {before.map((x) => (
@@ -243,6 +250,14 @@ function Lines({ invoice }: { invoice: InvoiceDetail }) {
           </tfoot>
         </table>
       </div>
+      {inside && (
+        <p className="muted" role="note">
+          {t("ti.ssclInside", {
+            sale: formatDecimal(sumDecimal([invoice.subtotal, `-${invoice.discount_total}`])),
+            sscl: formatDecimal(sumDecimal(insideTaxes.map((x) => x.amount))),
+          })}
+        </p>
+      )}
       {invoice.amount_in_words && <p className="muted">{invoice.amount_in_words}</p>}
       {invoice.currency && invoice.currency !== "LKR" && invoice.total_lkr && (
         <p className="muted">

@@ -166,7 +166,10 @@ def test_production_jobs_sit_between_the_order_and_its_costs(chain, people, supp
     found = get(people["director"], "sales_order", order.pk).json()
     shown = boxes(found)
     assert shown[nid("job_order", job)]["lane"] == "production"
-    assert shown[nid("job_order", job)]["detail"] == "SH-100 × 50"
+    due = (TODAY + timedelta(days=10)).isoformat()
+    assert shown[nid("job_order", job)]["detail"] == f"SH-100 × 50, due {due}"
+    # Round 10: the date the job was made, like the other boxes, not its due date.
+    assert shown[nid("job_order", job)]["date"] == timezone.localdate(job.created_at).isoformat()
     assert shown[nid("job_order", job)]["url"] == f"/job-orders?job={job.pk}"
     assert (nid("sales_order", order), nid("job_order", job), "flow") in arrows(found)
     # The voucher charged to the job is shown; its own invoice and PO are not followed.

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/client";
 import { adjustLeave, getEmployeeLeave, type EmployeeLeave as Data } from "../api/leave";
 import { LeaveTable } from "./LeavePage";
+import { factoryNow } from "../lib/time";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -19,7 +20,7 @@ function ErrorLine({ error }: { error: unknown }) {
 /** An employee's leave (P2B-03): the year's balances, the leave taken and HR's adjustments. */
 export default function EmployeeLeave({ employeeId }: { employeeId: number }) {
   const { t } = useTranslation();
-  const [year, setYear] = useState(new Date().getFullYear());
+  const [year, setYear] = useState(factoryNow().getFullYear());
   const key = ["employees", employeeId, "leave", year];
   const found = useQuery({ queryKey: key, queryFn: () => getEmployeeLeave(employeeId, year) });
   const d = found.data;

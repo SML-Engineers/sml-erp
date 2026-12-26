@@ -19,6 +19,7 @@ import {
 } from "../api/productionReports";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import ExportLinks from "../components/ExportLinks";
+import { factoryNow } from "../lib/time";
 
 const KINDS: ReportKind[] = ["daily", "rejects", "downtime", "jobs", "material", "moulds"];
 const pct = (value: string | null | undefined) => (value === null || value === undefined ? "–" : `${value}%`);
@@ -398,7 +399,7 @@ function Moulds() {
 /** P3-20: production reports from approved shift reports in the user's sections. */
 export default function ProductionReportsPage() {
   const { t } = useTranslation();
-  const now = new Date();
+  const now = factoryNow();
   const [kind, setKind] = useState<ReportKind>("daily");
   const [start, setStart] = useState(iso(new Date(now.getFullYear(), now.getMonth(), 1)));
   const [end, setEnd] = useState(iso(now));

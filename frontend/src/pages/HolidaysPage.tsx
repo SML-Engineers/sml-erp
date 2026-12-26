@@ -14,6 +14,7 @@ import {
   removeHoliday,
   type LeaveType,
 } from "../api/leave";
+import { factoryNow } from "../lib/time";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -28,7 +29,7 @@ function ErrorLine({ error }: { error: unknown }) {
 /** Holidays and leave types (P2B-03), kept by HR. */
 export default function HolidaysPage() {
   const { t } = useTranslation();
-  const [year, setYear] = useState(new Date().getFullYear());
+  const [year, setYear] = useState(factoryNow().getFullYear());
   return (
     <main className="page">
       <h1>{t("hol.title")}</h1>

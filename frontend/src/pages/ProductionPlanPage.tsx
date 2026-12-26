@@ -15,6 +15,8 @@ import {
   type PlanEntry,
 } from "../api/productionPlan";
 import { formatDecimal } from "../lib/decimal";
+import { useSure } from "../components/ConfirmDialog";
+import { factoryNow } from "../lib/time";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -27,7 +29,7 @@ function ErrorLine({ error }: { error: unknown }) {
 }
 
 function today(): string {
-  const d = new Date();
+  const d = factoryNow();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
@@ -106,6 +108,7 @@ function Day({
   onRemoved: (id: number) => void;
 }) {
   const { t } = useTranslation();
+  const sure = useSure();
   const queryClient = useQueryClient();
   const remove = useMutation({
     mutationFn: removeEntry,
@@ -160,7 +163,15 @@ function Day({
                                 type="button"
                                 className="secondary small"
                                 disabled={remove.isPending}
-                                onClick={() => remove.mutate(e.id)}
+                                onClick={() =>
+                                  // Round 10: removing a run asks first, like the other buttons.
+                                  void sure(
+                                    t("confirm.removeRun", { order: e.order_number, machine: e.machine, shift: s.name, day }),
+                                    t("plan.remove"),
+                                    () => remove.mutate(e.id),
+                                    true,
+                                  )
+                                }
                               >
                                 {t("plan.remove")}
                               </button>

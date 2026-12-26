@@ -1,6 +1,8 @@
 """Reorder levels and purchase requests API (P2-13). Rules live in requests.py. The stores
 person or purchasing raises; the approver decides; purchasing makes the order."""
 
+from decimal import ROUND_HALF_UP, Decimal
+
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.response import Response
@@ -163,29 +165,49 @@ def _last_price(item, supplier) -> dict:
     }
 
 
+def _estimate(rows: list[dict]) -> dict | None:
+    """Round 10: the approve box had no amount. A request has no price, so this is what its
+    lines come to at the last prices paid, before VAT; only when every line has one, in one
+    currency. Shown as an estimate; the purchase order still gets its own approval."""
+    if not rows or any(row["last_price"] is None for row in rows):
+        return None
+    currencies = {row["last_price_currency"] or "LKR" for row in rows}
+    if len(currencies) != 1:
+        return None
+    total = sum(
+        (Decimal(row["quantity"]) * Decimal(row["last_price"]) for row in rows), Decimal("0")
+    )
+    return {
+        "currency": currencies.pop(),
+        "amount": f"{total.quantize(Decimal('0.01'), ROUND_HALF_UP):.2f}",
+    }
+
+
 def _detail(r: PurchaseRequest, user) -> dict:
     lines = list(r.lines.select_related("item"))
     supplier = r.supplier if service.can_choose_supplier(user) else None
     body = _summary(r, approvals.people_for(service.DOC, [r.pk]))
     if not service.can_choose_supplier(user):
         body["supplier"] = None
+    rows = [
+        {
+            "line_no": line.line_no,
+            "item": {"id": line.item_id, "code": line.item.code, "name": line.item.name},
+            "unit": line.item.unit,
+            "quantity": _qty(line.quantity),
+            "notes": line.notes,
+            # The last price paid to the supplier, used when the order is made; with no
+            # supplier chosen, the last price paid to any supplier (retest round 6).
+            **_last_price(line.item, supplier),
+        }
+        for line in lines
+    ]
     return body | {
         "reason": r.reason,
         "end_reason": r.end_reason,
         "approved_at": r.approved_at,
-        "lines": [
-            {
-                "line_no": line.line_no,
-                "item": {"id": line.item_id, "code": line.item.code, "name": line.item.name},
-                "unit": line.item.unit,
-                "quantity": _qty(line.quantity),
-                "notes": line.notes,
-                # The last price paid to the supplier, used when the order is made; with no
-                # supplier chosen, the last price paid to any supplier (retest round 6).
-                **_last_price(line.item, supplier),
-            }
-            for line in lines
-        ],
+        "lines": rows,
+        "estimate": _estimate(rows),
         "approvals": [
             {
                 "level": row.level,

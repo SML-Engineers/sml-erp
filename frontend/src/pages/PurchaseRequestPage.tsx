@@ -116,6 +116,9 @@ export default function PurchaseRequestPage() {
           </tbody>
         </table>
       </div>
+      {r.estimate && (
+        <p className="muted">{t("prq.estimate", { currency: r.estimate.currency, amount: formatDecimal(r.estimate.amount) })}</p>
+      )}
       <Actions request={r} />
       {r.can_order && <MakeOrder request={r} />}
       {r.approvals.length > 0 && (
@@ -164,7 +167,16 @@ function Actions({ request }: { request: RequestDetail }) {
         )}
         {request.can_approve && (
           <>
-            <button type="button" disabled={act.isPending} onClick={() => void sure(t("confirm.approvePr", { doc: request.number }), t("prq.approve"), () => act.mutate("approve"))}>
+            <button type="button" disabled={act.isPending} onClick={() =>
+                void sure(
+                  request.estimate
+                    ? t("confirm.approvePrAbout", { doc: request.number, currency: request.estimate.currency, amount: formatDecimal(request.estimate.amount) })
+                    : t("confirm.approvePr", { doc: request.number }),
+                  t("prq.approve"),
+                  () => act.mutate("approve"),
+                )
+              }
+            >
               {t("prq.approve")}
             </button>
             <button type="button" className="secondary" disabled={act.isPending} onClick={() => void sure(t("confirm.returnPr", { doc: request.number }), t("prq.return"), () => act.mutate("return"))}>

@@ -47,6 +47,7 @@ export interface InvoiceDetail extends InvoiceSummary {
   discount_total: string;
   tax_total: string;
   amount_in_words: string;
+  sscl_in_price?: boolean;
   /** P2-09: the invoice's currency (on the summary), the rate of its date and the LKR the
    * receivable is booked at. Optional so older fixtures still type-check. */
   exchange_rate?: string;
@@ -63,11 +64,15 @@ export interface InvoiceDetail extends InvoiceSummary {
     rate: string;
     amount: string;
     discount: string;
+    /** SSCL inside the customer's price: the rate, amount and discount as printed. */
+    customer_rate?: string | null;
+    customer_amount?: string | null;
+    customer_discount?: string | null;
     tax_code: string | null;
     tax_amount: string;
     account: { id: number; number: string; name: string };
   }[];
-  taxes: { label: string; rate: string; on_tax: boolean; amount: string }[];
+  taxes: { label: string; rate: string; on_tax: boolean; amount: string; inside_price?: boolean }[];
   journal_entry: { id: number; number: string } | null;
   issued_by: string | null;
   issued_at: string | null;

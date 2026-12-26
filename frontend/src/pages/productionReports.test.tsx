@@ -2,11 +2,12 @@ import { fireEvent, screen, within } from "@testing-library/react";
 
 import { mockApi, renderAt } from "../test-utils";
 import ProductionReportsPage from "./ProductionReportsPage";
+import { factoryNow } from "../lib/time";
 
 function iso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
-const now = new Date();
+const now = factoryNow();
 const start = iso(new Date(now.getFullYear(), now.getMonth(), 1));
 const end = iso(now);
 const range = `start=${start}&end=${end}`;

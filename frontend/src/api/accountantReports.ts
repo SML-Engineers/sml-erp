@@ -154,6 +154,8 @@ export interface PackPage {
   reports: { key: string; label: string; options: Record<string, string[]> }[];
   periods: { key: string; label: string }[];
   people: { id: number; name: string }[];
+  /** False while the ERP's report mailbox is not set up: nothing is emailed until it is. */
+  mailbox_ready?: boolean;
 }
 
 export const packsKey = ["report-packs"] as const;

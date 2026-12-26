@@ -55,6 +55,14 @@ export function factoryToday(): string {
   return formatDate(new Date());
 }
 
+/** Today at the factory as a Date whose own year, month and day are Sri Lanka's (noon, so
+ * no clock change moves it), for pages that work out "this month" or "last month". Round 10:
+ * date boxes used the PC's own clock, so a PC in Australia could start on another day. */
+export function factoryNow(): Date {
+  const [y, m, d] = factoryToday().split("-").map(Number);
+  return new Date(y, m - 1, d, 12);
+}
+
 /** A typed time made into "HH:MM" where it can be: "830" -> "08:30", "8:5" -> "08:05". */
 export function normaliseTime(text: string): string {
   const value = text.trim();

@@ -34,7 +34,7 @@ import {
 import SearchSelect from "../components/SearchSelect";
 import Trail from "../components/Trail";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
-import { formatDateTime } from "../lib/time";
+import { factoryToday, formatDateTime } from "../lib/time";
 import { cancelledNote } from "../lib/cancelled";
 import { useConfirm, useSure } from "../components/ConfirmDialog";
 import { WithJournal } from "../components/JournalLink";
@@ -150,7 +150,7 @@ function InvoiceForm({ invoice }: { invoice?: InvoiceDetail }) {
   });
   const [values, setValues] = useState({
     invoice_no: invoice?.invoice_no ?? "",
-    invoice_date: invoice?.invoice_date ?? new Date().toISOString().slice(0, 10),
+    invoice_date: invoice?.invoice_date ?? factoryToday(),
     stated_total: invoice?.stated_total ?? "",
     notes: invoice?.notes ?? "",
   });

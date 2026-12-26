@@ -152,3 +152,25 @@ test("making the order starts with the supplier last bought from", async () => {
   const form = await screen.findByRole("region", { name: "Make a purchase order" });
   await waitFor(() => expect(within(form).getByLabelText("Supplier")).toHaveValue("5"));
 });
+
+// Round 10: the approve box showed no amount.
+test("the approve box gives what the request comes to at the last prices paid", async () => {
+  const calls = mockApi({
+    "GET /api/v1/purchase-requests/7/": { body: { ...request, estimate: { currency: "LKR", amount: "295000.00" } } },
+  });
+  renderAt("/purchase-requests/7", <PurchaseRequestPage />, "/purchase-requests/:id", { ask: true });
+  expect(await screen.findByText(/this request comes to about LKR 295,000.00 before VAT/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  const dialog = await screen.findByRole("alertdialog", {
+    name: "Approve purchase request PR26110001? At the last prices paid it comes to about LKR 295,000.00 before VAT.",
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "No, go back" }));
+  expect(calls).not.toHaveBeenCalledWith("/api/v1/purchase-requests/7/approve/", expect.anything());
+});
+
+test("with a line never bought before the approve box gives no amount", async () => {
+  mockApi({ "GET /api/v1/purchase-requests/7/": { body: { ...request, estimate: null } } });
+  renderAt("/purchase-requests/7", <PurchaseRequestPage />, "/purchase-requests/:id", { ask: true });
+  fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+  expect(await screen.findByRole("alertdialog", { name: "Approve purchase request PR26110001?" })).toBeInTheDocument();
+});

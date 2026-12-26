@@ -205,3 +205,41 @@ test("asks before issuing a tax invoice, naming the customer and the amount (tes
   fireEvent.click(within(dialog).getByRole("button", { name: "Issue the tax invoice" }));
   await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/tax-invoices/4/issue/", expect.objectContaining({ method: "POST" })));
 });
+
+// Round 10: with SSCL inside the customer's price the screen showed the price with SSCL
+// (21,800) beside the amount without it (106,731.95). It now reads like the printed invoice.
+test("with SSCL inside the price the lines read as the customer's copy", async () => {
+  const inside: InvoiceDetail = {
+    ...draft,
+    sscl_in_price: true,
+    total_amount: "128620.00",
+    subtotal: "106731.95",
+    tax_total: "21888.05",
+    lines: [
+      {
+        ...draft.lines[0],
+        product_code: "SET-01",
+        description: "Shaft and bush set",
+        unit: "set",
+        quantity: "5.000",
+        rate: "21800.00",
+        amount: "106731.95",
+        customer_rate: "21800.00",
+        customer_amount: "109000.00",
+        customer_discount: "0.00",
+      },
+    ],
+    taxes: [
+      { label: "SSCL", rate: "2.125", on_tax: false, amount: "2268.05", inside_price: true },
+      { label: "VAT", rate: "18", on_tax: true, amount: "19620.00", inside_price: false },
+    ],
+  };
+  mockApi({ "GET /api/v1/tax-invoices/4/": { body: inside } });
+  renderAt("/tax-invoices/4", <TaxInvoicePage />, "/tax-invoices/:id");
+  const lines = await screen.findByRole("table", { name: "Invoice lines" });
+  expect(within(lines).getAllByText("109,000.00")).toHaveLength(2); // the line and the subtotal
+  expect(within(lines).queryByText("106,731.95")).not.toBeInTheDocument();
+  expect(within(lines).queryByText("SSCL 2.125%")).not.toBeInTheDocument();
+  expect(within(lines).getByText("128,620.00")).toBeInTheDocument();
+  expect(screen.getByRole("note")).toHaveTextContent("The books record the sale at 106,731.95 and SSCL of 2,268.05 separately.");
+});

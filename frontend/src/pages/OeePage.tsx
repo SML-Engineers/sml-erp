@@ -6,6 +6,7 @@ import { ApiError } from "../api/client";
 import { getOee, oeeKey, type OeeFigures, type OeeMachine } from "../api/oee";
 import { formatQuantity } from "../lib/decimal";
 import ExportLinks from "../components/ExportLinks";
+import { factoryNow } from "../lib/time";
 
 function iso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -140,7 +141,7 @@ function MachineDetail({ m }: { m: OeeMachine }) {
 /** P3-19: OEE of the moulding machines, compared, with each machine's trend by day. */
 export default function OeePage() {
   const { t } = useTranslation();
-  const now = new Date();
+  const now = factoryNow();
   const [start, setStart] = useState(iso(new Date(now.getFullYear(), now.getMonth(), 1)));
   const [end, setEnd] = useState(iso(now));
   const [section, setSection] = useState("");

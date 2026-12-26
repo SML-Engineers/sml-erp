@@ -6,6 +6,7 @@ import AdvancesLoansPage from "./AdvancesLoansPage";
 import PayrollPage from "./PayrollPage";
 import StatutoryReturnsPage from "./StatutoryReturnsPage";
 import TaxTablesPage from "./TaxTablesPage";
+import { factoryNow } from "../lib/time";
 
 const totals = {
   gross: "73325.00",
@@ -249,7 +250,7 @@ test("HR sees the EPF return and downloads it", async () => {
 });
 
 function lastMonthForTest() {
-  const now = new Date();
+  const now = factoryNow();
   const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }

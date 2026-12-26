@@ -19,6 +19,7 @@ import {
   type ProductionOrder,
 } from "../api/productionOrders";
 import OrderCostsPanel from "../components/OrderCostsPanel";
+import SearchSelect from "../components/SearchSelect";
 import OrderClosePanel from "../components/OrderClosePanel";
 import OrderProfitPanel from "../components/OrderProfitPanel";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
@@ -180,44 +181,39 @@ function NewOrder({ onClose, onSaved }: { onClose: () => void; onSaved: (o: Prod
           </label>
         ) : (
           <>
-            <label>
-              {t("prodOrder.findLine")}
-              <input value={find} onChange={(e) => setFind(e.target.value)} />
-            </label>
-            <label className="wide">
-              {t("prodOrder.salesLine")}
-              <select
-                value={values.sales_line ?? ""}
-                onChange={(e) => {
-                  // Retest round 3: the line's part fills the part code (it can still be changed).
-                  const picked = lines.data?.results.find((l) => l.id === Number(e.target.value));
-                  // Retest round 6: and what is left to plan fills the quantity.
-                  setValues({
-                    ...values,
-                    sales_line: Number(e.target.value) || undefined,
-                    item: picked?.part || values.item,
-                    quantity: picked && Number(picked.left) > 0 ? picked.left : values.quantity,
-                  });
-                }}
-              >
-                <option value="">{t("prodOrder.choose")}</option>
-                {lines.data?.results
+            <div className="wide">
+              {/* One drop-down that can be searched, in place of a find box and a list (owner, 26 Dec 2026). */}
+              <SearchSelect
+                label={t("prodOrder.salesLine")}
+                options={(lines.data?.results ?? [])
                   // Retest round 6: only lines of the part typed (or with no part yet).
                   .filter((l) => !values.item.trim() || !l.part || l.part.toUpperCase() === values.item.trim().toUpperCase() || l.id === values.sales_line)
-                  .map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {t("prodOrder.lineOption", {
+                  .map((l) => ({
+                    value: String(l.id),
+                    label: t("prodOrder.lineOption", {
                       order: l.order,
                       line: l.line_no,
                       customer: l.customer,
                       description: l.description,
                       left: formatDecimal(l.left),
                       unit: l.unit,
-                    })}
-                  </option>
-                ))}
-              </select>
-            </label>
+                    }),
+                  }))}
+                value={values.sales_line ? String(values.sales_line) : ""}
+                onSearch={setFind}
+                onChange={(id) => {
+                  // Retest round 3: the line's part fills the part code (it can still be changed).
+                  const picked = lines.data?.results.find((l) => l.id === Number(id));
+                  // Retest round 6: and what is left to plan fills the quantity.
+                  setValues({
+                    ...values,
+                    sales_line: Number(id) || undefined,
+                    item: picked?.part || values.item,
+                    quantity: picked && Number(picked.left) > 0 ? picked.left : values.quantity,
+                  });
+                }}
+              />
+            </div>
             {chosen && (
               <p className="muted wide">
                 {t("prodOrder.schedule")}:{" "}

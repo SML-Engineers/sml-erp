@@ -32,6 +32,7 @@ import {
   voucherStatus,
 } from "../api/vouchers";
 import MatchedInvoice from "../components/MatchedInvoice";
+import SearchSelect from "../components/SearchSelect";
 import OldInvoiceDates from "../components/OldInvoiceDates";
 import { SentBackNotice } from "../components/SentBackNotice";
 import VoucherActions from "../components/VoucherActions";
@@ -182,8 +183,6 @@ function VoucherForm({ voucher, revise = false }: { me: CurrentUser; voucher?: V
   const accounts = useQuery({ queryKey: [...vouchersKey, "transfer-accounts"], queryFn: listTransferAccounts });
   const [division, setDivision] = useState(voucher?.division ?? "");
   const [typeCode, setTypeCode] = useState(voucher?.voucher_type.code ?? "");
-  const [payeeSearch, setPayeeSearch] = useState("");
-  const [activePayee, setActivePayee] = useState(0);
   const [payee, setPayee] = useState<{ id: number; name: string } | null>(voucher?.payee ?? null);
   const [transferTo, setTransferTo] = useState(voucher?.transfer_to ? String(voucher.transfer_to.id) : "");
   const [description, setDescription] = useState(voucher?.description ?? "");
@@ -201,10 +200,11 @@ function VoucherForm({ voucher, revise = false }: { me: CurrentUser; voucher?: V
     })) ?? [emptyLine()],
   );
   const type = types.data?.find((x) => x.code === typeCode);
+  // The whole payee list, so the box works as a drop-down (owner, 26 Dec 2026).
   const payees = useQuery({
-    queryKey: ["payees", "search", payeeSearch],
-    queryFn: () => listPayees(payeeSearch, false),
-    enabled: Boolean(type?.needs_payee) && payeeSearch.length >= 2,
+    queryKey: ["payees", "", false],
+    queryFn: () => listPayees("", false),
+    enabled: Boolean(type?.needs_payee),
   });
   const balance = useQuery({
     queryKey: [...vouchersKey, "balance", payee?.id],
@@ -254,11 +254,12 @@ function VoucherForm({ voucher, revise = false }: { me: CurrentUser; voucher?: V
     });
   }
   const candidates = (payees.data ?? []).filter((p) => !type?.payee_category || p.category === type.payee_category);
-  const shownPayees = candidates.slice(0, 10);
-  const choosePayee = (p: (typeof candidates)[number] | undefined) => {
-    if (!p) return;
-    setPayee({ id: p.id, name: p.name });
-    setPayeeSearch(""); // chosen: close the list
+  const payeeOptions = candidates.map((p) => ({ value: String(p.id), label: `${p.code} ${p.name}` }));
+  // A draft's payee that is no longer on the list (made inactive) still shows as chosen.
+  if (payee && !payeeOptions.some((o) => o.value === String(payee.id))) payeeOptions.unshift({ value: String(payee.id), label: payee.name });
+  const choosePayee = (id: string) => {
+    const p = candidates.find((x) => String(x.id) === id);
+    if (p) setPayee({ id: p.id, name: p.name });
   };
 
   const save = useMutation({
@@ -320,57 +321,15 @@ function VoucherForm({ voucher, revise = false }: { me: CurrentUser; voucher?: V
       </label>
       {(!type || type.needs_payee) && (
         <div className="wide">
-          <label>
-            {t("vouchers.findPayee")}
-            <input
-              role="combobox"
-              aria-expanded={shownPayees.length > 0}
-              aria-controls="payee-results"
-              aria-autocomplete="list"
-              aria-activedescendant={shownPayees.length > 0 ? `payee-${shownPayees[activePayee]?.id}` : undefined}
-              autoComplete="off"
-              value={payeeSearch}
-              disabled={!type}
-              placeholder={type ? t("vouchers.payeeHint") : t("vouchers.chooseTypeFirst")}
-              onChange={(e) => {
-                setPayeeSearch(e.target.value);
-                setActivePayee(0); // the first match is the one Enter chooses
-              }}
-              onKeyDown={(e) => {
-                // Testing T40 (owner, 21 Nov 2026): ↑ ↓ move, Enter chooses, Esc closes.
-                if (shownPayees.length === 0) return;
-                if (e.key === "ArrowDown") {
-                  e.preventDefault();
-                  setActivePayee((i) => Math.min(i + 1, shownPayees.length - 1));
-                } else if (e.key === "ArrowUp") {
-                  e.preventDefault();
-                  setActivePayee((i) => Math.max(i - 1, 0));
-                } else if (e.key === "Enter") {
-                  e.preventDefault(); // choosing must not save the form
-                  choosePayee(shownPayees[activePayee]);
-                } else if (e.key === "Escape") {
-                  setPayeeSearch("");
-                }
-              }}
-            />
-          </label>
-          {shownPayees.length > 0 && (
-            <ul id="payee-results" role="listbox" className="changes" aria-label={t("vouchers.payeeResults")}>
-              {shownPayees.map((p, i) => (
-                <li
-                  key={p.id}
-                  id={`payee-${p.id}`}
-                  role="option"
-                  aria-selected={i === activePayee}
-                  className={i === activePayee ? "active" : undefined}
-                >
-                  <button type="button" className="link-button" tabIndex={-1} onClick={() => choosePayee(p)}>
-                    {p.code} {p.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <SearchSelect
+            label={t("vouchers.findPayee")}
+            listLabel={t("vouchers.payeeResults")}
+            options={payeeOptions}
+            value={payee ? String(payee.id) : ""}
+            onChange={choosePayee}
+            disabled={!type}
+            placeholder={type ? t("vouchers.payeeHint") : t("vouchers.chooseTypeFirst")}
+          />
           <p>
             {t("vouchers.payee")}: <strong>{payee?.name ?? t("vouchers.noPayeeYet")}</strong>
             {balance.data && (

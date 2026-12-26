@@ -65,6 +65,8 @@ const draft: SalesOrderDetail = {
   can_cancel: true,
   approval: null,
   advances: [],
+  proformas: [],
+  can_make_proforma: false,
 };
 
 test("the creator splits a line into call-offs, adds the PO and confirms", async () => {
@@ -354,4 +356,23 @@ test("each line shows what is making it and how many are made", async () => {
   const lines = await screen.findByRole("table", { name: "Lines and delivery dates" });
   expect(within(lines).getByRole("link", { name: "MO26120004" })).toHaveAttribute("href", "/production-orders?order=4");
   expect(within(lines).getByText(/Released, 9,580 of 10,000 made/)).toBeInTheDocument();
+});
+
+test("a proforma for the whole order is made from a part-delivered order, asking before a second", async () => {
+  const delivered = { ...draft, status: "partly_delivered" as const, can_edit: false, can_make_proforma: true, proformas: [{ id: 41, number: "PI261226-01", status: "issued" as const }] };
+  const calls = mockApi({
+    "GET /api/v1/sales-orders/50/": { body: delivered },
+    "POST /api/v1/proformas/": { status: 201, body: { id: 42 } },
+  });
+  renderAt("/sales-orders/50", <SalesOrderPage />, "/sales-orders/:id");
+  const panel = await screen.findByRole("region", { name: "Proforma invoices" });
+  expect(within(panel).getByRole("link", { name: "PI261226-01" })).toHaveAttribute("href", "/proformas/41");
+  expect(within(panel).getByText(/It is not a tax invoice/)).toBeInTheDocument();
+  fireEvent.click(within(panel).getByRole("button", { name: "Make a proforma for the whole order" }));
+  const ask = screen.getByRole("alertdialog");
+  expect(ask).toHaveTextContent("PI261226-01 already exists for this sales order. Make another proforma?");
+  fireEvent.click(within(ask).getByRole("button", { name: "Yes, make another proforma" }));
+  await waitFor(() =>
+    expect(calls).toHaveBeenCalledWith("/api/v1/proformas/", expect.objectContaining({ method: "POST", body: JSON.stringify({ sales_order: 50, again: true }) })),
+  );
 });

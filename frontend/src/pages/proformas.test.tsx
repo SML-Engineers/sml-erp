@@ -13,6 +13,7 @@ const draft: ProformaDetail = {
   division: "IM",
   customer: { id: 4, code: "C0004", name: "Rhino Roofing Products Ltd" },
   quotation: { id: 12, label: "QL26103101 Rev 0" },
+  sales_order: null,
   currency: "LKR",
   total_amount: "645268.25",
   total_lkr: "645268.25",
@@ -167,7 +168,7 @@ test("an order from a proforma is asked for when its quotation already has one",
   renderAt("/proformas/40", <ProformaPage />, "/proformas/:id");
   fireEvent.click(await screen.findByRole("button", { name: "Make a sales order" }));
   const ask = screen.getByRole("alertdialog");
-  expect(ask).toHaveTextContent(`SO26112001 already exists for quotation ${draft.quotation.label}. Make another sales order?`);
+  expect(ask).toHaveTextContent(`SO26112001 already exists for quotation ${draft.quotation!.label}. Make another sales order?`);
   expect(within(ask).getAllByRole("button").map((b) => b.textContent)).toEqual(["No, go back", "Yes, make another sales order"]);
   fireEvent.click(within(ask).getByRole("button", { name: "No, go back" }));
   expect(calls).not.toHaveBeenCalledWith("/api/v1/sales-orders/", expect.anything());
@@ -238,4 +239,12 @@ test("SSCL and VAT show as their own lines, in the usual order (testing T3, T6)"
     "VAT 18%100,431.37",
     "TotalLKR 645,268.25",
   ]);
+});
+
+test("a proforma made from a sales order links to the order", async () => {
+  const fromOrder: ProformaDetail = { ...draft, quotation: null, sales_order: { id: 50, number: "SO26122601" }, can_make_sales_order: false };
+  mockApi({ "GET /api/v1/proformas/40/": { body: fromOrder } });
+  renderAt("/proformas/40", <ProformaPage />, "/proformas/:id");
+  expect(await screen.findByRole("link", { name: "SO26122601" })).toHaveAttribute("href", "/sales-orders/50");
+  expect(screen.queryByRole("button", { name: "Make a sales order" })).not.toBeInTheDocument();
 });

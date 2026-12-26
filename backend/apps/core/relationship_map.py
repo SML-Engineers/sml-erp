@@ -357,7 +357,10 @@ def links(key: str, obj: Model) -> list[Edge]:
             ),
         )
     elif key == "proforma":
-        frm("quotation", [obj.quotation_id])
+        if obj.sales_order_id:
+            frm("sales_order", [obj.sales_order_id])
+        else:
+            frm("quotation", [obj.quotation_id])
         to("sales_order", values(m["SalesOrder"], "pk", proforma=obj))
         to(
             "customer_advance",
@@ -367,6 +370,7 @@ def links(key: str, obj: Model) -> list[Edge]:
         frm("proforma", [obj.proforma_id])
         if obj.proforma_id is None:
             frm("quotation", [obj.quotation_id])
+        to("proforma", values(m["ProformaInvoice"], "pk", sales_order=obj))
         to("customer_advance", values(m["CustomerAdvance"], "pk", sales_order=obj))
         to("production_order", values(m["ProductionOrder"], "pk", sales_line__order=obj))
         to("job_order", values(m["JobOrder"], "pk", sales_line__order=obj))

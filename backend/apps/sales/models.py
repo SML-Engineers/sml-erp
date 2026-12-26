@@ -704,8 +704,9 @@ class CustomerAdvance(models.Model):
 
 
 class ProformaInvoice(models.Model):
-    """A proforma made from an accepted quotation, with its prices and terms carried over:
-    for the customer's advance payment, import, LC or bank documents. It records no sale and
+    """A proforma made from an accepted quotation, or from a confirmed sales order at any time
+    (owner, 26 Dec 2026), with its prices and terms carried over: for the customer's advance
+    payment, import, LC or bank documents. It records no sale and
     no receivable: nothing is posted (spec 5.2). Numbered PI{YY}{MM}{DD}-{XX} (owner, 31 Oct
     2026). A packing list (cartons, weights, carton sizes) prints as its own page."""
 
@@ -715,7 +716,18 @@ class ProformaInvoice(models.Model):
         CANCELLED = "cancelled", "Cancelled"
 
     number = models.CharField(max_length=30, unique=True)
-    quotation = models.ForeignKey(Quotation, on_delete=models.PROTECT, related_name="proformas")
+    quotation = models.ForeignKey(
+        Quotation, null=True, blank=True, on_delete=models.PROTECT, related_name="proformas"
+    )
+    # Made from a sales order instead (owner, 26 Dec 2026): the whole order, before or after
+    # deliveries, also a repeat order with no quotation.
+    sales_order = models.ForeignKey(
+        "SalesOrder",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="order_proformas",
+    )
     customer = models.ForeignKey(
         "masters.Customer", on_delete=models.PROTECT, related_name="proformas"
     )
@@ -775,6 +787,10 @@ class ProformaInvoice(models.Model):
                 & models.Q(discount_pct__lt=100),
                 name="sales_proforma_figures",
             ),
+            models.CheckConstraint(
+                condition=models.Q(quotation__isnull=False) | models.Q(sales_order__isnull=False),
+                name="sales_proforma_source",
+            ),
         ]
 
     def __str__(self):
@@ -816,7 +832,19 @@ class ProformaLine(models.Model):
     proforma = models.ForeignKey(ProformaInvoice, on_delete=models.CASCADE, related_name="lines")
     line_no = models.PositiveSmallIntegerField()
     quotation_line = models.ForeignKey(
-        QuotationLine, on_delete=models.PROTECT, related_name="proforma_lines"
+        QuotationLine,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="proforma_lines",
+    )
+    # On a proforma made from a sales order: the order's line, at the order's price.
+    order_line = models.ForeignKey(
+        "SalesOrderLine",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="proforma_lines",
     )
     description = models.TextField()
     drawing_no = models.CharField(max_length=50, blank=True)
@@ -850,6 +878,11 @@ class ProformaLine(models.Model):
             models.CheckConstraint(
                 condition=models.Q(quantity__gt=0) & models.Q(unit_price__gte=0),
                 name="sales_proforma_line_figures",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quotation_line__isnull=False)
+                | models.Q(order_line__isnull=False),
+                name="sales_proforma_line_source",
             ),
         ]
 

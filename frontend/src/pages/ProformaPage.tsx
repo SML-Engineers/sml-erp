@@ -61,7 +61,15 @@ export default function ProformaPage() {
         <>
           <p className="muted">
             {proformaStatus(t, data)} · {data.issue_date} · <WithArrow kind="customer" id={data.customer.id} label={data.customer.name}>{`${data.customer.code} ${data.customer.name}`}</WithArrow> ·{" "}
-            <Link to={`/quotations/${data.quotation.id}`}>{data.quotation.label}</Link>
+            {data.quotation ? (
+              <Link to={`/quotations/${data.quotation.id}`}>{data.quotation.label}</Link>
+            ) : (
+              data.sales_order && (
+                <>
+                  {t("salesOrders.order")} <Link to={`/sales-orders/${data.sales_order.id}`}>{data.sales_order.number}</Link>
+                </>
+              )
+            )}
           </p>
           {data.status === "cancelled" && <p className="notice">{cancelledNote(t, data)}</p>}
           <p>
@@ -80,7 +88,7 @@ export default function ProformaPage() {
               make={(again) => orderFromProforma(data.id, again)}
               source="proforma"
               quotationOrders={data.quotation_sales_orders}
-              quotation={data.quotation.label}
+              quotation={data.quotation?.label ?? ""}
             />
           )}
         </>

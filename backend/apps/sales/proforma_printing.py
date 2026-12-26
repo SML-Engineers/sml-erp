@@ -180,7 +180,10 @@ def document(proforma: ProformaInvoice) -> Document:
         if bank.swift_code:
             rows.append(f"SWIFT: {bank.swift_code}")
         boxes.append(("Bank details for payment", rows))
-    refs = [f"Quotation: {proforma.quotation.label}"]
+    if proforma.sales_order_id:
+        refs = [f"Sales order: {proforma.sales_order.number}"]
+    else:
+        refs = [f"Quotation: {proforma.quotation.label}"]
     if proforma.customer_po:
         refs.insert(0, f"Your PO: {proforma.customer_po}")
     doc = Document(

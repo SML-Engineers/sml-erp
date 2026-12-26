@@ -2238,6 +2238,10 @@
     "makeAgain_one": "{{numbers}} already exists for this quotation. Make another proforma?",
     "makeAgain_other": "{{numbers}} already exist for this quotation. Make another proforma?",
     "makeAgainYes": "Yes, make another proforma",
+    "makeForOrder": "Make a proforma for the whole order",
+    "forOrderHelp": "A proforma for the whole order can be made at any time, before or after deliveries. It is not a tax invoice: the tax invoice covers only what has been delivered.",
+    "makeAgainOrder_one": "{{numbers}} already exists for this sales order. Make another proforma?",
+    "makeAgainOrder_other": "{{numbers}} already exist for this sales order. Make another proforma?",
     "advanceLineBeforeVat": "Advance {{pct}}% of the amount before VAT: {{amount}}"
   },
   "salesOrders": {
@@ -2366,10 +2370,7 @@
     "piecesOf": "Pieces now, line {{n}}, {{part}}",
     "stockPartOf": "Part from stock, line {{n}}, {{part}}",
     "setInvoices": "This note invoices {{sets}} {{unit}}: a set is invoiced once all its parts are delivered.",
-    "wholeSetDone": "Full set invoiced before the last parts, by {{name}}: {{reason}}",
-    "wholeSetReason": "What the customer agreed",
-    "wholeSet": "Invoice the full set now",
-    "wholeSetHelp": "Only when the customer agrees to the full invoice now. The parts still to come stay on the order and are delivered later, and are not invoiced again."
+    "wholeSetDone": "Full set invoiced before the last parts, by {{name}}: {{reason}}"
   },
   "ti": {
     "title": "Tax invoices",

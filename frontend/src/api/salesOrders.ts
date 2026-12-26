@@ -124,6 +124,9 @@ export interface SalesOrderDetail extends SalesOrderSummary {
     history: { action: string; action_label: string; by: string; at: string; reason: string }[];
   } | null;
   advances: { id: number; number: string; status: string; amount: string }[];
+  /** Proformas for the whole order (owner, 26 Dec 2026). */
+  proformas: { id: number; number: string; status: "draft" | "issued" | "cancelled" }[];
+  can_make_proforma: boolean;
   /** Its delivery notes (P2-04). */
   deliveries?: { id: number; number: string; delivery_date: string; status: string; status_label: string }[];
   can_deliver?: boolean;

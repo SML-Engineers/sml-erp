@@ -1610,6 +1610,26 @@ table.coding-table .check {
 
 .search-select input {
   width: 100%;
+  padding-right: 36px; /* room for the ▾ */
+}
+
+/* The ▾ that marks the box as a drop-down and opens the list. */
+.search-select-arrow {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  width: 32px;
+  padding: 0;
+  border-radius: 0 6px 6px 0;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.search-select-arrow:hover:not(:disabled) {
+  color: var(--color-text);
 }
 
 .search-select-list {

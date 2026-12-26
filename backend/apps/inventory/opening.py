@@ -13,6 +13,12 @@ the balances loaded at go-live).
   and posts Dr each item's inventory account, Cr Opening balance equity, per division, in the
   same transaction. Returned, it is a draft again; rejected, it stays rejected.
 - Once sent it never changes (database guard); only a draft is deleted.
+- Catch-up (owner, 26 Dec 2026; P2-30, part 5): when the books were brought up from the
+  audited accounts, the stock accounts already hold a value (QuickBooks' stock at the start,
+  and anything coded to them since). A count dated on or after the catch-up start then sets
+  each stock account to the counted value instead: per division, the difference between the
+  count and the books goes to Stock adjustments, and stock the books hold without a division
+  (the opening balances) is shared out over the divisions by their counted value.
 """
 
 import io
@@ -22,19 +28,19 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import QuerySet, Sum
 from django.utils import timezone
 from openpyxl import Workbook, load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
-from apps.accounting import journal
-from apps.accounting.models import Account
+from apps.accounting import catchup, journal
+from apps.accounting.models import Account, JournalLine
 from apps.accounting.services import AccountingError
 from apps.core import approvals
 from apps.core.access import effective_access
 from apps.core.approvals import ApprovalError
 from apps.core.audit import audit_context
-from apps.core.models import ApprovalState, User
+from apps.core.models import ApprovalState, Division, User
 from apps.core.numbering import NumberSeriesError, allocate
 from apps.masters import excel
 
@@ -334,6 +340,97 @@ def _equity() -> Account:
     return account
 
 
+def stock_accounts() -> set[int]:
+    """The stock accounts: those the items use, and any with the detail type Inventory."""
+    return {pk for pk in Item.objects.values_list("inventory_account_id", flat=True) if pk} | set(
+        Account.objects.filter(detail_type__name__iexact="inventory").values_list("pk", flat=True)
+    )
+
+
+def after_catch_up(day: date) -> bool:
+    """True when the books were brought up from the audited accounts (P2-30) and the count is
+    dated on or after the catch-up start: the stock accounts already hold a value."""
+    period = catchup.current()
+    return period is not None and day >= period.start
+
+
+def _shares(total: Decimal, weights: dict) -> dict:
+    """Share an amount over the keys by their weights, to the cent; the last takes the rest."""
+    keys = sorted(weights, key=lambda d: d.code)
+    whole = sum(weights.values(), Decimal("0"))
+    out, left = {}, total
+    for i, key in enumerate(keys):
+        part = left if i == len(keys) - 1 else (total * weights[key] / whole).quantize(CENT)
+        out[key] = part
+        left -= part
+    return out
+
+
+def _to_count(counted: dict, day: date) -> list[journal.Line]:
+    """Catch-up: set every stock account to the counted value at the count date. Per account
+    and division the books move by (count - books); the difference goes to Stock adjustments
+    in that division. Stock booked without a division is cleared and shared over the divisions
+    by their counted value of that account (or of all stock, if that account was not counted)."""
+    adjustments = Account.objects.filter(system_role="stock_adjustment", is_active=True).first()
+    if adjustments is None:
+        raise OpeningError("The chart of accounts has no active Stock adjustments account.")
+    divisions = {d.pk: d for d in Division.objects.all()}
+    accounts = Account.objects.in_bulk(stock_accounts() | {a.pk for a, _ in counted})
+    books = defaultdict(Decimal)  # (account, division or None) -> debit minus credit
+    rows = (
+        JournalLine.objects.filter(entry__entry_date__lte=day, account_id__in=accounts)
+        .values("account_id", "division_id")
+        .annotate(debits=Sum("debit"), credits=Sum("credit"))
+    )
+    for row in rows:
+        division = divisions.get(row["division_id"])
+        books[(accounts[row["account_id"]], division)] += (row["debits"] or 0) - (
+            row["credits"] or 0
+        )
+    by_division = defaultdict(Decimal)
+    for (_, division), value in counted.items():
+        by_division[division] += value
+    if not by_division:
+        by_division[Division.objects.get(code="HO")] = Decimal("1")
+    ledger, moved = [], defaultdict(Decimal)  # moved: division -> change in its stock
+    for account in sorted(accounts.values(), key=lambda a: a.number):
+        undivided = books.pop((account, None), Decimal("0"))
+        if undivided:
+            # Cleared from "no division" and given to the divisions.
+            ledger.append(_line(account, None, -undivided, "Opening balance shared to divisions"))
+            weights = {d: v for (a, d), v in counted.items() if a == account and v} or {
+                d: v for d, v in by_division.items() if v
+            }
+            for division, part in _shares(undivided, weights).items():
+                books[(account, division)] += part
+                if part:
+                    ledger.append(_line(account, division, part, "Opening balance shared"))
+        keys = {d for (a, d) in books if a == account} | {d for (a, d) in counted if a == account}
+        for division in sorted(keys, key=lambda d: d.code):
+            change = counted.get((account, division), Decimal("0")) - books.get(
+                (account, division), Decimal("0")
+            )
+            if change:
+                ledger.append(_line(account, division, change, "Stock count at go-live"))
+                moved[division] += change
+    for division in sorted(moved, key=lambda d: d.code):
+        if moved[division]:
+            ledger.append(
+                _line(adjustments, division, -moved[division], "Stock count against the books")
+            )
+    return ledger
+
+
+def _line(account, division, amount: Decimal, description: str) -> journal.Line:
+    return journal.Line(
+        account=account,
+        division=division,
+        debit=max(amount, Decimal("0")),
+        credit=max(-amount, Decimal("0")),
+        description=description,
+    )
+
+
 def _post(user: User, opening: OpeningStock) -> None:
     lines = list(opening.lines.select_related("item__inventory_account", "store__division"))
     debits = defaultdict(Decimal)  # (inventory account, division) -> value
@@ -343,19 +440,26 @@ def _post(user: User, opening: OpeningStock) -> None:
                 f"Item {x.item.code} has no inventory account (the Accountant sets it)."
             )
         debits[(x.item.inventory_account, x.store.division)] += x.value
-    credits = defaultdict(Decimal)
-    for (_, division), value in debits.items():
-        credits[division] += value
-    equity = _equity()
-    ledger = [
-        journal.Line(account=account, debit=value, division=division, description="Opening stock")
-        for (account, division), value in sorted(
-            debits.items(), key=lambda kv: (kv[0][1].code, kv[0][0].number)
-        )
-    ] + [
-        journal.Line(account=equity, credit=value, division=division, description="Opening stock")
-        for division, value in sorted(credits.items(), key=lambda kv: kv[0].code)
-    ]
+    if after_catch_up(opening.count_date):
+        ledger = _to_count(debits, opening.count_date)
+    else:
+        credits = defaultdict(Decimal)
+        for (_, division), value in debits.items():
+            credits[division] += value
+        equity = _equity()
+        ledger = [
+            journal.Line(
+                account=account, debit=value, division=division, description="Opening stock"
+            )
+            for (account, division), value in sorted(
+                debits.items(), key=lambda kv: (kv[0][1].code, kv[0][0].number)
+            )
+        ] + [
+            journal.Line(
+                account=equity, credit=value, division=division, description="Opening stock"
+            )
+            for division, value in sorted(credits.items(), key=lambda kv: kv[0].code)
+        ]
     try:
         entry = journal.post(
             user,

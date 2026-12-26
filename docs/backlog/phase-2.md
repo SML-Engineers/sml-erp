@@ -813,8 +813,17 @@ Status: `[ ]` to do · `[x]` done
     checked as if sent on its own). On Approve vouchers the Accountant sees "Code first" on
     a voucher still to code, and "Approve all" ticks only the coded ones, so a month is
     coded one by one and approved together. The Director approves a month as before.
-  - [ ] Part 4: each month compared with QuickBooks' trial balance, debtors and creditors.
-  - [ ] Part 5: the go-live stock count adjusts the stock account; a monthly payroll journal.
+  - [x] Part 4: each month compared with QuickBooks' trial balance, debtors and creditors.
+    Nothing new: the parallel-run comparison (P2-29) already takes QuickBooks' trial balance
+    and A/R and A/P ageing at any month end and lists every difference.
+  - [x] Part 5: the go-live stock count adjusts the stock account; a monthly payroll journal.
+    Opening balances dated the day before the catch-up start keep the audited stock in the
+    stock accounts (not against Opening balance equity). An opening stock count dated on or
+    after the catch-up start sets each stock account to the counted value per division; the
+    difference goes to Stock adjustments in that division, and stock held without a
+    division (the opening balances) is shared over the divisions by their counted value.
+    The payroll of each catch-up month is a manual journal dated in that month (no new
+    screen), approved by the Director.
 
 ---
 

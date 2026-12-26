@@ -15,6 +15,11 @@
   never change (database guard).
 - Returned goods do not go back into a stock until finished-goods stock exists (Phase 3,
   question 4).
+- Catch-up (owner, 26 Dec 2026; P2-30): a note dated inside the open catch-up period was
+  issued in QuickBooks. It carries the QuickBooks number and the total printed on it, is
+  approved as usual, and on approval takes that number (refused if used before; kept so the
+  ERP never gives it) instead of a new one; its total must agree with the printed total. No
+  goods come back into stock, and it is never printed or emailed.
 - On an invoice already paid (round 8, owner 22 Dec 2026), the part of the note beyond what
   was still open on the invoice is not taken off the receivable: it is credited to Customer
   advances as an advance on account (method "credit note"), set off against the customer's
@@ -30,7 +35,7 @@ from django.db import transaction
 from django.db.models import QuerySet, Sum
 from django.utils import timezone
 
-from apps.accounting import journal, taxes
+from apps.accounting import catchup, journal, taxes
 from apps.accounting.models import Account, TaxCodeLine
 from apps.accounting.services import AccountingError
 from apps.core import approvals
@@ -38,7 +43,7 @@ from apps.core.access import division_scope
 from apps.core.approvals import ApprovalError
 from apps.core.audit import audit_context
 from apps.core.models import ApprovalState, User
-from apps.core.numbering import NumberSeriesError, allocate
+from apps.core.numbering import NumberSeriesError, allocate, reserve, was_given
 from apps.inventory import finished
 from apps.inventory.stock import StockError
 
@@ -184,6 +189,46 @@ def _header(note: CreditNote, values: dict) -> None:
         if when < note.invoice.invoice_date:
             raise SalesError("A credit note cannot be dated before its invoice.")
         note.credit_date = when
+    _catch_up(note, values)
+
+
+def _catch_up(note: CreditNote, values: dict) -> None:
+    """A note dated inside the open catch-up period is one issued in QuickBooks: it needs the
+    number and total printed on it."""
+    from .past_invoices import _clean_number, _decimal
+
+    note.catch_up = catchup.covers(note.credit_date)
+    if not note.catch_up:
+        note.catch_up_number, note.printed_total = "", None
+        return
+    if "catch_up_number" in values:
+        note.catch_up_number = (values["catch_up_number"] or "").strip().upper()
+    if "printed_total" in values and str(values["printed_total"] or "").strip():
+        note.printed_total = _decimal(
+            values["printed_total"], "The total printed on the credit note", 2
+        )
+    if not note.catch_up_number:
+        raise SalesError(
+            f"{note.credit_date:%d/%m/%Y} is in the catch-up period: type the credit note's "
+            "number as printed from QuickBooks."
+        )
+    note.catch_up_number = _clean_number(note.catch_up_number)
+    if note.printed_total is None or note.printed_total <= 0:
+        raise SalesError("Type the total printed on the QuickBooks credit note.")
+    taken = _number_taken(note.catch_up_number, note.pk)
+    if taken:
+        raise SalesError(taken)
+
+
+def _number_taken(number: str, exclude: int | None) -> str:
+    rows = CreditNote.objects.filter(number=number) | CreditNote.objects.filter(
+        catch_up=True, catch_up_number=number
+    )
+    if exclude:
+        rows = rows.exclude(pk=exclude)
+    if rows.exists() or was_given(DOC, number):
+        return f"Credit note number {number} is in the ERP already."
+    return ""
 
 
 def _fill(note: CreditNote, given: list[LineInput]) -> None:
@@ -287,6 +332,8 @@ def submit(user: User, note: CreditNote, comment: str = "") -> CreditNote:
             )
         _compute(note)  # the figures as they will be approved
         note.save()
+        if note.catch_up:
+            _check_catch_up(note)
         try:
             approvals.submit(
                 user,
@@ -305,6 +352,21 @@ def submit(user: User, note: CreditNote, comment: str = "") -> CreditNote:
         note.updated_at = timezone.now()
         note.save(update_fields=["status", "updated_at"])
         return note
+
+
+def _check_catch_up(note: CreditNote) -> None:
+    try:
+        catchup.require(note.credit_date, "The credit note date")
+    except AccountingError as error:
+        raise SalesError(str(error)) from None
+    taken = _number_taken(note.catch_up_number, note.pk)
+    if taken:
+        raise SalesError(taken)
+    if note.total_amount != note.printed_total:
+        raise SalesError(
+            f"The credited lines and taxes add up to {note.total_amount:,.2f}, but the total "
+            f"printed on the credit note is {note.printed_total:,.2f}. Check the amounts."
+        )
 
 
 def _journal_lines(note: CreditNote) -> list[journal.Line]:
@@ -432,7 +494,12 @@ def approve(user: User, note: CreditNote, comment: str = "") -> CreditNote:
                         "since; return this one to be corrected."
                     )
             try:
-                note.number = allocate(DOC, division=note.division, on_date=note.credit_date)
+                if note.catch_up:
+                    _check_catch_up(note)
+                    note.number = note.catch_up_number
+                    reserve(DOC, note.number, division=note.division)
+                else:
+                    note.number = allocate(DOC, division=note.division, on_date=note.credit_date)
             except NumberSeriesError as error:
                 raise SalesError(str(error)) from None
             invoice = TaxInvoice.objects.select_for_update().get(pk=note.invoice_id)
@@ -460,7 +527,8 @@ def approve(user: User, note: CreditNote, comment: str = "") -> CreditNote:
                     note.advance = _keep_as_advance(user, note, entry)
             # Owner's retest (15 Dec 2026): returned goods go back into stock.
             try:
-                finished.take_back(user, note)
+                if not note.catch_up:  # catch-up: nothing left the ERP's stock
+                    finished.take_back(user, note)
             except StockError as error:
                 raise SalesError(str(error)) from None
             note.status = St.APPROVED

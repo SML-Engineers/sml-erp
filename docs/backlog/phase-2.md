@@ -796,7 +796,11 @@ Status: `[ ]` to do · `[x]` done
     numbers per division and month are listed. A normal tax invoice cannot be dated inside
     the open catch-up period. Catch-up invoice lines alone have no delivery note line, and an
     invoice never stops or starts being catch-up (database).
-  - [ ] Part 2: past credit notes with their QuickBooks numbers.
+  - [x] Part 2: past credit notes. A credit note dated inside the open catch-up period was
+    issued in QuickBooks: it needs the number and total printed on it, is approved as usual
+    (the Director, or a person given the right), and on approval takes that number (refused
+    if used before; kept so the ERP never gives it) once its total agrees with the printed
+    one. No goods come back into stock; never printed.
   - [ ] Part 3: past supplier bills and vouchers (no PO or GRN, no one-year limit inside the
     period), all three approvals, with a list to approve a month at a time; receipts and
     payments on their own dates.

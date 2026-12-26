@@ -22,6 +22,10 @@ export interface CNSummary {
   division: string;
   total_amount: string;
   created_by: string;
+  /** Dated in the catch-up period: issued in QuickBooks, with its number and printed total (P2-30). */
+  catch_up?: boolean;
+  catch_up_number?: string;
+  printed_total?: string | null;
   /** Who it waits for and who last acted (clear statuses, owner 16 Nov 2026). */
   people?: StatusPeople | null;
 }
@@ -79,6 +83,8 @@ export interface CNInput {
   kind: CNKind;
   reason: string;
   credit_date: string;
+  catch_up_number?: string;
+  printed_total?: string;
   lines: { invoice_line: number; amount: string; quantity: string }[];
 }
 

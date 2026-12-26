@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
+import { catchUpKey, getCatchUp } from "../api/catchUp";
 import { ApiError } from "../api/client";
 import {
   approveCreditNote,
@@ -110,14 +111,22 @@ function NoteForm({ note, invoiceId, lines }: { note?: CNDetail; invoiceId?: num
     kind: note?.kind ?? ("price" as CNKind),
     reason: note?.reason ?? "",
     credit_date: note?.credit_date ?? today(),
+    catch_up_number: note?.catch_up_number ?? "",
+    printed_total: note?.printed_total ?? "",
   });
+  // Dated in the open catch-up period: a credit note issued in QuickBooks (P2-30).
+  const catchUp = useQuery({ queryKey: catchUpKey, queryFn: getCatchUp });
+  const period = catchUp.data?.period;
+  const past = !!period?.is_open && values.credit_date >= period.start && values.credit_date <= period.end;
   const [amounts, setAmounts] = useState<Record<number, { amount: string; quantity: string }>>(
     Object.fromEntries(lines.map((l) => [l.id, { amount: l.credit_amount ?? "", quantity: plain(l.credit_quantity) === "0" ? "" : plain(l.credit_quantity) }])),
   );
   const save = useMutation({
     mutationFn: () => {
+      const { catch_up_number, printed_total, ...rest } = values;
       const input = {
-        ...values,
+        ...rest,
+        ...(past ? { catch_up_number, printed_total } : {}),
         invoice: invoiceId,
         lines: lines.map((l) => ({ invoice_line: l.id, amount: amounts[l.id]?.amount ?? "", quantity: amounts[l.id]?.quantity ?? "" })),
       };
@@ -153,6 +162,24 @@ function NoteForm({ note, invoiceId, lines }: { note?: CNDetail; invoiceId?: num
         {t("vouchers.date")}
         <input type="date" value={values.credit_date} required onChange={(e) => setValues({ ...values, credit_date: e.target.value })} />
       </label>
+      {past && (
+        <>
+          <p className="wide notice">{t("cn.pastHelp")}</p>
+          <label>
+            {t("cn.pastNumber")}
+            <input
+              className="mono"
+              required
+              value={values.catch_up_number}
+              onChange={(e) => setValues({ ...values, catch_up_number: e.target.value.toUpperCase() })}
+            />
+          </label>
+          <label>
+            {t("cn.printedTotal")}
+            <input inputMode="decimal" required value={values.printed_total} onChange={(e) => setValues({ ...values, printed_total: e.target.value })} />
+          </label>
+        </>
+      )}
       <label className="wide">
         {t("cn.reason")}
         <input value={values.reason} maxLength={1000} required onChange={(e) => setValues({ ...values, reason: e.target.value })} />

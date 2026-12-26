@@ -54,6 +54,9 @@ def _summary(n: CreditNote, people=None) -> dict:
         "currency": n.invoice.currency.code,
         "total_amount": f"{n.total_amount:.2f}",
         "created_by": n.created_by.full_name,
+        "catch_up": n.catch_up,
+        "catch_up_number": n.catch_up_number,
+        "printed_total": None if n.printed_total is None else f"{n.printed_total:.2f}",
     }
     # Clear statuses (owner, 16 Nov 2026): "Waiting for Ruwan (Director)", "Returned by…".
     if people is not None:
@@ -143,6 +146,9 @@ class NoteIn(serializers.Serializer):
     kind = serializers.CharField(max_length=10)
     reason = serializers.CharField(max_length=1000, allow_blank=True)
     credit_date = serializers.DateField(required=False)
+    # Catch-up (P2-30): the QuickBooks number and printed total of a note dated in the period.
+    catch_up_number = serializers.CharField(max_length=60, required=False, allow_blank=True)
+    printed_total = serializers.CharField(max_length=30, required=False, allow_blank=True)
     lines = LineIn(many=True)
 
 
@@ -162,7 +168,8 @@ def _lines(invoice: TaxInvoice, rows) -> list[credit_notes.LineInput]:
 
 
 def _values(data) -> dict:
-    return {k: data[k] for k in ("kind", "reason", "credit_date") if k in data}
+    keys = ("kind", "reason", "credit_date", "catch_up_number", "printed_total")
+    return {k: data[k] for k in keys if k in data}
 
 
 class CreditListView(_Credits):
@@ -289,6 +296,8 @@ class CreditRejectView(_Decide):
 class CreditPdfView(_Credits):
     def get(self, request, pk):
         note = _get(request.user, pk)
+        if note.catch_up:
+            return _error(SalesError("This credit note was issued in QuickBooks: print it there."))
         with print_templates.choosing(request.query_params.get("template")):
             pdf = credit_note_printing.render(note)
         response = HttpResponse(pdf, content_type="application/pdf")

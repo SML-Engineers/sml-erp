@@ -2535,7 +2535,10 @@
       "awaiting_approval": "Waiting for approval",
       "approved": "Approved and posted",
       "rejected": "Rejected"
-    }
+    },
+    "pastHelp": "This date is in the catch-up period: the credit note was issued in QuickBooks. Type its number and total as printed. It is approved as usual and keeps that number.",
+    "pastNumber": "Credit note no. as printed",
+    "printedTotal": "Total printed on the credit note"
   },
   "salesReports": {
     "title": "Sales reports",

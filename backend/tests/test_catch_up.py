@@ -395,3 +395,70 @@ def test_the_catch_up_database_rules_exist():
             "'sales_invoice_catch_up_fixed')"
         )
         assert len(cursor.fetchall()) == 3
+
+
+# --- Past credit notes -----------------------------------------------------------------------
+
+
+def past_note(user, invoice, number="CN-0007", total="27897.49", day=date(2026, 5, 10)):
+    """A price correction of 23,150.00 on the shafts: + SSCL 491.94 + VAT 4,255.55 =
+    27,897.49, at the invoice's rates."""
+    from apps.sales import credit_notes
+
+    line = invoice.lines.get()
+    return credit_notes.create(
+        user,
+        invoice,
+        lines=[credit_notes.LineInput(line, "23150.00")],
+        kind="price",
+        reason="Price agreed lower",
+        credit_date=day,
+        catch_up_number=number,
+        printed_total=total,
+    )
+
+
+def test_a_past_credit_note_keeps_its_quickbooks_number(accountant, director, period, customer):
+    from apps.sales import credit_notes
+
+    inv = recorded(accountant, customer)
+    note = past_note(accountant, inv)
+    assert note.catch_up and note.catch_up_number == "CN-0007"
+    assert note.total_amount == D("27897.49")
+    credit_notes.submit(accountant, note)
+    note = credit_notes.approve(director, note)
+    assert note.status == "approved" and note.number == "CN-0007"
+    assert note.journal_entry.entry_date == date(2026, 5, 10)
+    response = as_user(accountant).get(f"/api/v1/credit-notes/{note.pk}/pdf/")
+    assert response.status_code == 400
+    with pytest.raises(SalesError, match="CN-0007 is in the ERP already"):
+        past_note(accountant, inv)
+
+
+def test_a_past_credit_note_needs_its_number_and_the_printed_total(
+    accountant, director, period, customer
+):
+    from apps.sales import credit_notes
+
+    inv = recorded(accountant, customer)
+    with pytest.raises(SalesError, match="type the credit note's number"):
+        past_note(accountant, inv, number="")
+    with pytest.raises(SalesError, match="total printed"):
+        past_note(accountant, inv, total="")
+    note = past_note(accountant, inv, total="27897.94")
+    with pytest.raises(SalesError, match="add up to 27,897.49.*27,897.94"):
+        credit_notes.submit(accountant, note)
+
+
+def test_a_credit_note_after_the_catch_up_period_is_numbered_by_the_erp(
+    accountant, director, customer
+):
+    from apps.sales import credit_notes
+
+    catchup.open_(director, APR, date(2026, 4, 30))
+    inv = recorded(accountant, customer)
+    note = past_note(accountant, inv, number="", total="", day=date(2026, 5, 10))
+    assert not note.catch_up
+    credit_notes.submit(accountant, note)
+    note = credit_notes.approve(director, note)
+    assert note.number.startswith("CN26")

@@ -1419,6 +1419,13 @@ class CreditNote(models.Model):
     # what was still open on the invoice, in the invoice's currency, which stays with the
     # customer as an advance for the next invoice.
     to_advance = models.DecimalField(max_digits=18, decimal_places=2, default=0)
+    # Issued from QuickBooks during the catch-up months (owner, 26 Dec 2026; P2-30): dated
+    # inside the catch-up period, approved as usual, and numbered with the QuickBooks number
+    # typed here (a draft has no number, database guard); its total must agree with the
+    # printed one. Never printed or emailed again.
+    catch_up = models.BooleanField(default=False)
+    catch_up_number = models.CharField(max_length=40, blank=True)
+    printed_total = models.DecimalField(max_digits=18, decimal_places=2, null=True, blank=True)
     advance = models.OneToOneField(
         CustomerAdvance,
         null=True,

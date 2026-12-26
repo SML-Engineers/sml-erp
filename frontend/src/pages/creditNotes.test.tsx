@@ -139,3 +139,35 @@ test("asks before approving a credit note, naming its invoice and amount (testin
   fireEvent.click(within(dialog).getByRole("button", { name: "Approve and post" }));
   await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/credit-notes/6/approve/", expect.objectContaining({ method: "POST" })));
 });
+
+test("a credit note dated in the catch-up period takes its QuickBooks number and printed total", async () => {
+  const calls = mockApi({
+    "GET /api/v1/credit-notes/invoice/4/": { body: invoice },
+    "GET /api/v1/catch-up/": {
+      body: {
+        period: {
+          start: "2026-04-01",
+          end: "2027-03-31",
+          is_open: true,
+          opened_by: "Director",
+          opened_at: "2026-12-27T00:00:00Z",
+          closed_by: null,
+          closed_at: null,
+        },
+      },
+    },
+    "POST /api/v1/credit-notes/": { status: 201, body: draft },
+    "GET /api/v1/credit-notes/6/": { body: draft },
+  });
+  renderAt("/credit-notes/new?invoice=4", <CreditNotePage />, "/credit-notes/:id");
+  const form = await screen.findByRole("form", { name: "Credit note details" });
+  fireEvent.change(within(form).getByLabelText("Date"), { target: { value: "2026-05-10" } });
+  fireEvent.change(await within(form).findByLabelText("Credit note no. as printed"), { target: { value: "cn-0007" } });
+  fireEvent.change(within(form).getByLabelText("Total printed on the credit note"), { target: { value: "13987.69" } });
+  fireEvent.change(within(form).getByLabelText("Reason (printed on the note)"), { target: { value: "Price agreed lower" } });
+  fireEvent.change(within(form).getByLabelText("Amount credited, line 1"), { target: { value: "11575.00" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Make the draft credit note" }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/credit-notes/", expect.objectContaining({ method: "POST" })));
+  const [, init] = calls.mock.calls.find(([url, i]) => url === "/api/v1/credit-notes/" && i?.method === "POST")!;
+  expect(JSON.parse(String(init!.body))).toMatchObject({ credit_date: "2026-05-10", catch_up_number: "CN-0007", printed_total: "13987.69" });
+});

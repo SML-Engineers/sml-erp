@@ -9,6 +9,7 @@ import pytest
 from django.utils import timezone
 
 from apps.accounting import snapshot
+from apps.core.models import AccessOverride
 from apps.payroll.models import Employee
 
 from . import test_receivables as ar
@@ -51,9 +52,31 @@ def test_the_same_point_of_an_earlier_year():
 # --- Who sees which tab ------------------------------------------------------------------------
 
 
+def given_snapshot(user):
+    """The Admin gives this person the Company snapshot (owner, 26 Dec 2026: selected
+    people only; at the start the Director and the Accountant)."""
+    AccessOverride.objects.create(
+        user=user, action="report_snapshot", effect="grant", reason="test", created_by=user
+    )
+    user.__dict__.pop("_effective_access", None)
+    return user
+
+
+def test_only_the_director_and_the_accountant_see_the_snapshot_at_the_start():
+    for role, sees in (("director", True), ("accountant", True), ("clerk", False)):
+        api = as_user(person(f"{role}-s@sml.lk", role, all_divisions=True))
+        assert (api.get(URL).status_code == 200) is sees, role
+    for role in ("sales_manager", "hr_payroll_officer", "auditor", "production_manager"):
+        user = person(f"{role}-s@sml.lk", role, all_divisions=True)
+        assert as_user(user).get(URL).status_code == 403, role
+        assert as_user(given_snapshot(user)).get(URL).status_code == 200, role
+
+
 def test_each_person_sees_only_the_tabs_of_their_work():
     tabs = {
-        role: as_user(person(f"{role}-x@sml.lk", role, all_divisions=True)).get(URL).json()["tabs"]
+        role: as_user(given_snapshot(person(f"{role}-x@sml.lk", role, all_divisions=True)))
+        .get(URL)
+        .json()["tabs"]
         for role in ("accountant", "director", "clerk", "hr_payroll_officer", "store_supervisor")
     }
     assert {"money", "customers", "suppliers"} <= set(tabs["accountant"])
@@ -76,7 +99,7 @@ def test_a_tab_the_person_may_not_see_is_refused_on_the_server():
 
 def test_divisions_are_kept_to_the_person_s_own(accountant):
     assert as_user(accountant).get(URL + "money/?division=XX").status_code == 400
-    moulding = person("im@sml.lk", "sales_manager", divisions=["IM"])
+    moulding = given_snapshot(person("im@sml.lk", "sales_manager", divisions=["IM"]))
     body = as_user(moulding).get(URL).json()
     assert body["company"] is False and [d["code"] for d in body["divisions"]] == ["IM"]
     # Not allowed the whole company: the tab opens on their own division.
@@ -221,7 +244,7 @@ def test_sales_by_month_and_product(overdue, director):
 
 
 def test_people_on_the_payroll():
-    hr = person("hr@sml.lk", "hr_payroll_officer", all_divisions=True)
+    hr = given_snapshot(person("hr@sml.lk", "hr_payroll_officer", all_divisions=True))
     Employee.objects.create(
         number="E001",
         full_name="Test Person One",

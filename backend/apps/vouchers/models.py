@@ -91,6 +91,10 @@ class Voucher(models.Model):
         related_name="incoming_vouchers",
     )
     voucher_date = models.DateField()
+    # A voucher for a bill paid or owed in the catch-up months (owner, 26 Dec 2026; P2-30):
+    # dated on its own day in the catch-up period, numbered for that day, and booked as owed
+    # on that day when the Director approves it. It still needs all three approvals.
+    catch_up = models.BooleanField(default=False, editable=False)
     description = models.CharField(max_length=500, blank=True)
     total_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     # Withholding tax kept back from the payee (P2-12): the sum of the lines' WHT. The payee is

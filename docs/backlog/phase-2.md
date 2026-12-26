@@ -801,9 +801,13 @@ Status: `[ ]` to do · `[x]` done
     (the Director, or a person given the right), and on approval takes that number (refused
     if used before; kept so the ERP never gives it) once its total agrees with the printed
     one. No goods come back into stock; never printed.
-  - [ ] Part 3: past supplier bills and vouchers (no PO or GRN, no one-year limit inside the
-    period), all three approvals, with a list to approve a month at a time; receipts and
-    payments on their own dates.
+  - [x] Part 3: past vouchers. A new voucher may be given a date inside the open catch-up
+    period ("Past voucher dated"): it is numbered for that day (PP + that date), its bills
+    need no "more than 2 months old" tick and are not refused at a year old, and when the
+    Director approves it the bill is booked as owed on that day. It still needs all three
+    approvals and never the same person twice; its date never changes. The Director's
+    approval page already filters by date and ticks all shown, so a month is approved at
+    once. Receipts and payments already take their own past dates.
   - [ ] Part 4: each month compared with QuickBooks' trial balance, debtors and creditors.
   - [ ] Part 5: the go-live stock count adjusts the stock account; a monthly payroll journal.
 

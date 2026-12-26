@@ -1294,7 +1294,9 @@
     "noFilesAttached": "No files attached.",
     "noFilesAdvance": "No files yet. Attach the supplier's proforma invoice or written advance request before submitting.",
     "otherPages": "Other voucher pages",
-    "filters": "Filter the vouchers"
+    "filters": "Filter the vouchers",
+    "pastDate": "Past voucher dated (catch-up)",
+    "pastDateHelp": "Only for a bill of the catch-up months entered again from QuickBooks: the voucher is dated and numbered on this day and booked as owed on it. It still needs all three approvals. Leave empty for a voucher of today."
   },
   "voucherReview": {
     "title": "Waiting for my approval",

@@ -199,6 +199,8 @@ export interface VoucherInput {
   transfer_to: number | null;
   description: string;
   lines: VoucherLineInput[];
+  /** Catch-up (P2-30): a new voucher for a bill of the catch-up months, dated on its day. */
+  past_date?: string;
 }
 
 export const vouchersKey = ["vouchers"];

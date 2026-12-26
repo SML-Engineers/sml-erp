@@ -128,6 +128,7 @@ def _summary(v: Voucher, user=None, waiting=None, people=None) -> dict:
         "division": v.division.code,
         "payee": None if v.payee is None else {"id": v.payee_id, "name": v.payee.name},
         "voucher_date": v.voucher_date,
+        "catch_up": v.catch_up,
         "total_amount": f"{v.total_amount:.2f}",
         "created_by": v.created_by.full_name,
         "attachments": v.attachments.count(),
@@ -349,6 +350,8 @@ class VoucherInput(serializers.Serializer):
         max_length=500, required=False, allow_blank=True, default=""
     )
     lines = LineInputSerializer(many=True, required=False, default=list)
+    # Catch-up (P2-30): a new voucher for a bill of the catch-up months, dated on its day.
+    past_date = serializers.DateField(required=False, allow_null=True)
 
 
 def _resolve(data: dict) -> dict:
@@ -356,6 +359,8 @@ def _resolve(data: dict) -> dict:
     if vt is None:
         raise VoucherError("Unknown voucher type.")
     values = {"voucher_type": vt, "description": data["description"]}
+    if data.get("past_date"):
+        values["past_date"] = data["past_date"]
     if data.get("division"):
         values["division"] = Division.objects.filter(code=data["division"].upper()).first()
         if values["division"] is None:

@@ -327,6 +327,11 @@ def test_the_order_and_invoice_agree_with_the_quotation_and_the_books_keep_ssc_l
     assert body["sscl_in_price"] is True
     assert body["lines"][0]["customer_rate"] == "1092.41"
     assert [t["label"] for t in body["taxes"]] == ["SSCL", "VAT"]
+    # Round 10: the screen showed 1,092.41 beside the amount without SSCL. It now also has the
+    # amount as printed, and says which tax is inside the price.
+    assert body["lines"][0]["customer_amount"] == "32772.30"
+    assert body["lines"][0]["customer_discount"] == "0.00"
+    assert [t["inside_price"] for t in body["taxes"]] == [True, False]
     assert Account.objects.get(number="2110")
 
 

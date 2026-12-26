@@ -3,9 +3,10 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import type { WipReport } from "../api/wipReport";
 import { mockApi, renderAt } from "../test-utils";
 import WipReportPage from "./WipReportPage";
+import { factoryNow } from "../lib/time";
 
 function lastMonth(): string {
-  const now = new Date();
+  const now = factoryNow();
   const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }

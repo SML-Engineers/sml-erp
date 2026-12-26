@@ -68,6 +68,8 @@ class BuilderView(_Builder):
                 "max_rows": rb.MAX_ROWS,
                 "relative": [{"key": k, "label": v} for k, v in rb.RELATIVE.items()],
                 "people": schedules.people(),
+                # Scheduled emails wait while the mailbox is not set up (round 10): say so.
+                "mailbox_ready": document_email.account_for("report").is_ready,
             }
         )
 

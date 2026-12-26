@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { RevaluationRow } from "../api/revaluation";
 import { mockApi, renderAt } from "../test-utils";
 import RevaluationPage from "./RevaluationPage";
+import { factoryNow } from "../lib/time";
 
 const draft: RevaluationRow = {
   id: 3,
@@ -36,7 +37,7 @@ const draft: RevaluationRow = {
 };
 
 function lastMonth(): string {
-  const now = new Date();
+  const now = factoryNow();
   const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
 }

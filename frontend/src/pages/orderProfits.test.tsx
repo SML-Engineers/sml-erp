@@ -3,11 +3,12 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import type { ProfitRow } from "../api/orderProfits";
 import { mockApi, renderAt } from "../test-utils";
 import OrderProfitsPage from "./OrderProfitsPage";
+import { factoryNow } from "../lib/time";
 
 function day(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
-const now = new Date();
+const now = factoryNow();
 const start = day(new Date(now.getFullYear(), now.getMonth(), 1));
 const end = day(now);
 const yearStart = `${now.getFullYear()}-01-01`;

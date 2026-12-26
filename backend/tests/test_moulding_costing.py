@@ -217,12 +217,18 @@ def test_wrong_moulding_costing_is_refused(executive, unilever, pp, white, press
         costing.save(executive, q, 1, cap(pp, white, press, **change))
 
 
-def test_the_resin_and_masterbatch_must_be_the_right_kind(executive, unilever, pp, white, press):
+def test_the_resin_and_masterbatch_must_be_the_right_kind(
+    executive, accountant, unilever, pp, white, press
+):
     q = quotation(executive, unilever)
     with pytest.raises(SalesError, match="is a masterbatch: choose the resin"):
         costing.save(executive, q, 1, cap(white, white, press))
     with pytest.raises(SalesError, match="is not a masterbatch"):
         costing.save(executive, q, 1, cap(pp, pp, press))
+    # Round 10: a metal bar was offered in the resin list.
+    en8 = material(accountant, "EN8", "metal", "450")
+    with pytest.raises(SalesError, match="EN8 is a metal: choose the resin"):
+        costing.save(executive, q, 1, cap(en8, white, press))
 
 
 def test_a_workshop_machine_cannot_mould(executive, unilever, pp, white):

@@ -18,9 +18,10 @@ import { ApiError } from "../api/client";
 import DataTable from "../components/DataTable";
 import SearchSelect from "../components/SearchSelect";
 import { formatDecimal } from "../lib/decimal";
+import { factoryNow } from "../lib/time";
 
 function today(): string {
-  const now = new Date();
+  const now = factoryNow();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 

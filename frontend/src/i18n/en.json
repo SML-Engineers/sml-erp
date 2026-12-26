@@ -2474,7 +2474,8 @@
       "pending": "Paid, receipt waiting for approval",
       "credited": "Credited in full"
     },
-    "noTin": "{{customer}} has no TIN on its customer record, so the invoice will print \"TIN: –\". Add the TIN under Customers first if the customer is VAT registered."
+    "noTin": "{{customer}} has no TIN on its customer record, so the invoice will print \"TIN: –\". Add the TIN under Customers first if the customer is VAT registered.",
+    "ssclInside": "SSCL is inside the unit prices, as on the customer's copy, so there is no SSCL line. The books record the sale at {{sale}} and SSCL of {{sscl}} separately."
   },
   "sa": {
     "title": "Sales accounts",
@@ -3626,7 +3627,8 @@
     "makeOrderHelp": "A draft purchase order is made for the supplier chosen, at the last price paid to them unless you type a price. It then goes to the Director for approval as usual.",
     "priceOf": "Price, line {{n}} ({{item}})",
     "makeOrderButton": "Make the draft purchase order",
-    "history": "Approval history"
+    "history": "Approval history",
+    "estimate": "At the last prices paid, this request comes to about {{currency}} {{amount}} before VAT. The purchase order is approved on its own."
   },
   "cheques": {
     "title": "Cheque register",
@@ -4230,6 +4232,7 @@
     "summary": "Totals only (one line for each name, code or date)",
     "emailedOn": "emailed {{when}}",
     "scheduleTitle": "Email it by itself",
+    "mailboxNotReady": "Nothing will be emailed yet: the ERP's mailbox for reports is not set up. You can save this now; ask the Admin to set up the mailbox under Settings → Document email, and the emails start from the next day due.",
     "scheduleHelp": "The report is emailed at 6:30 in the morning on the day chosen, with the Excel file. Each person gets it as their own access shows it, so someone who may not see this data is left out. Moving periods such as last month are worked out on the day it goes.",
     "frequency": "How often",
     "daily": "Every day",
@@ -6632,7 +6635,10 @@
     "mergeAccount": "Merge {{name}} into {{into}}? Its history and sub-accounts move to {{into}}. A merge cannot be undone.",
     "importChart": "Import the chart of accounts from {{file}}?",
     "removeCreditNote": "Remove the supplier's credit note {{credit}} from debit note {{number}}? It can then be recorded again.",
-    "completeShort": "Mark job {{doc}} as completed with {{count}} of {{quantity}} pieces still in work? They will not be made on this job."
+    "completeShort": "Mark job {{doc}} as completed with {{count}} of {{quantity}} pieces still in work? They will not be made on this job.",
+    "approvePrAbout": "Approve purchase request {{doc}}? At the last prices paid it comes to about {{currency}} {{amount}} before VAT.",
+    "removeRun": "Remove {{order}} from {{machine}}, {{shift}} on {{day}}? It can be planned again.",
+    "recordReceipt": "Record a receipt of {{currency}} {{amount}} from {{customer}} against {{count}} invoice(s)? Nothing is posted until the Accountant approves it."
   },
   "totals": {
     "title": "Totals",
@@ -6761,6 +6767,7 @@
     "note": "Note to put at the top of the email",
     "notePlaceholder": "For example: sales were lower because of the December holidays.",
     "accessNote": "Each report is run with the access of the person receiving it. Anyone who may not see a report is told so in the email instead.",
+    "mailboxNotReady": "Nothing will be emailed yet: the ERP's mailbox for reports is not set up. You can save this now; ask the Admin to set up the mailbox under Settings → Document email, and the emails start from the next day due.",
     "save": "Save report pack",
     "delete": "Delete report pack",
     "options": {

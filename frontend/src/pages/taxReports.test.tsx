@@ -3,9 +3,10 @@ import { screen, within } from "@testing-library/react";
 import type { VatReport } from "../api/taxReports";
 import { mockApi, renderAt } from "../test-utils";
 import TaxReportsPage from "./TaxReportsPage";
+import { factoryNow } from "../lib/time";
 
 function lastMonth(): [number, number] {
-  const now = new Date();
+  const now = factoryNow();
   const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   return [d.getFullYear(), d.getMonth() + 1];
 }

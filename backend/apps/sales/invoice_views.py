@@ -14,7 +14,7 @@ from apps.core import print_templates
 from apps.core.models import Division
 from apps.core.permissions import AreaAccess, IsFullyAuthenticated
 
-from . import invoice_email, invoice_printing, invoices, receipts, tracking
+from . import invoice_email, invoice_printing, invoices, pricing, receipts, tracking
 from .models import DeliveryNote, TaxInvoice
 from .proforma_views import EmailInput
 from .services import SalesError
@@ -66,12 +66,12 @@ def _paid_states(rows) -> dict[int, str]:
 def _detail(i: TaxInvoice, user) -> dict:
     body = _summary(i, _paid_states([i]))
     lines = list(i.lines.select_related("delivery_line__note", "tax_code", "account"))
-    # SSCL inside the customer's price (owner, 25 Dec 2026): the rate as printed.
-    printed = (
-        {x.pk: rate for x, rate, _, _ in invoice_printing.printed_lines(i)}
-        if i.sscl_in_price
-        else {}
-    )
+    # SSCL inside the customer's price (owner, 25 Dec 2026): the rate as printed. Round 10:
+    # the screen showed that rate beside the amount without SSCL, so it now also gives the
+    # amount and discount as printed (rate × quantity), and which taxes are inside them.
+    shown = invoice_printing.printed_lines(i) if i.sscl_in_price else []
+    printed = {x.pk: rate for x, rate, _, _ in shown}
+    printed_amount = {x.pk: (amount, discount) for x, _, amount, discount in shown}
     body |= {
         "sscl_in_price": i.sscl_in_price,
         "supply_date": i.supply_date,
@@ -101,6 +101,12 @@ def _detail(i: TaxInvoice, user) -> dict:
                 "quantity": f"{x.quantity:.3f}",
                 "rate": f"{x.rate:.2f}",
                 "customer_rate": f"{printed[x.pk]:.2f}" if x.pk in printed else None,
+                "customer_amount": f"{printed_amount[x.pk][0]:.2f}"
+                if x.pk in printed_amount
+                else None,
+                "customer_discount": f"{printed_amount[x.pk][1]:.2f}"
+                if x.pk in printed_amount
+                else None,
                 "amount": f"{x.amount:.2f}",
                 "discount": f"{x.discount:.2f}",
                 "tax_code": x.tax_code.code if x.tax_code else None,
@@ -115,6 +121,9 @@ def _detail(i: TaxInvoice, user) -> dict:
                 "rate": f"{t.rate.normalize():f}",
                 "on_tax": t.on_tax,
                 "amount": f"{t.amount:.2f}",
+                "inside_price": bool(
+                    i.sscl_in_price and not t.on_tax and pricing.goes_inside(t.component)
+                ),
             }
             for t in i.taxes.all()
         ],

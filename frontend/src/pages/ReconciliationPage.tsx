@@ -23,6 +23,7 @@ import ExportLinks from "../components/ExportLinks";
 import SearchSelect from "../components/SearchSelect";
 import { compareDecimal, formatDecimal } from "../lib/decimal";
 import { useSure } from "../components/ConfirmDialog";
+import { factoryNow } from "../lib/time";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -38,7 +39,7 @@ function ErrorLine({ error }: { error: unknown }) {
 function lastMonthEnd(): string {
   // Retest round 6: in the first days of a month the last month is reconciled; after that,
   // the statement of this month is being worked on.
-  const now = new Date();
+  const now = factoryNow();
   const end = new Date(now.getFullYear(), now.getDate() <= 10 ? now.getMonth() : now.getMonth() + 1, 0);
   return `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`;
 }

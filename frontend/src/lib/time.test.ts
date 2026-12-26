@@ -1,4 +1,4 @@
-import { addDays, daysBetween, factoryToday, formatDate, formatDateTime, formatTime, normaliseTime } from "./time";
+import { addDays, daysBetween, factoryNow, factoryToday, formatDate, formatDateTime, formatTime, normaliseTime } from "./time";
 
 test("moments show in Sri Lanka time on the 24-hour clock, whatever the PC's time zone", () => {
   // 15:30 UTC is 21:00 in Sri Lanka (UTC+05:30); 18:31 UTC crosses midnight there.
@@ -14,6 +14,15 @@ test("today is the factory's date", () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-11-12T19:00:00Z")); // 00:30 on the 13th in Sri Lanka
   expect(factoryToday()).toBe("2026-11-13");
+  vi.useRealTimers();
+});
+
+// Round 10: date boxes used the PC's own clock; a PC in Australia could start on another day.
+test("this month and last month are the factory's, whatever the PC's clock", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-11-30T19:00:00Z")); // 00:30 on 1 December in Sri Lanka
+  const now = factoryNow();
+  expect([now.getFullYear(), now.getMonth() + 1, now.getDate()]).toEqual([2026, 12, 1]);
   vi.useRealTimers();
 });
 

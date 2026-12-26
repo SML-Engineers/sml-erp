@@ -7,13 +7,14 @@ import type { CurrentUser } from "../api/auth";
 import { ApiError } from "../api/client";
 import { changePeriod, listPeriods, periodsKey, type PeriodMonth } from "../api/journal";
 import { useSure } from "../components/ConfirmDialog";
+import { factoryNow, factoryToday } from "../lib/time";
 
 /** Months of the year, open or closed. The Director closes a month once its books are done. */
 export default function PeriodsPage({ me }: { me: CurrentUser }) {
   const { t } = useTranslation();
   const sure = useSure();
   const queryClient = useQueryClient();
-  const [year, setYear] = useState(new Date().getFullYear());
+  const [year, setYear] = useState(factoryNow().getFullYear());
   const [reason, setReason] = useState("");
   const periods = useQuery({ queryKey: [...periodsKey, year], queryFn: () => listPeriods(year) });
   const canClose = canDo(me.access, "close_period");
@@ -24,7 +25,7 @@ export default function PeriodsPage({ me }: { me: CurrentUser }) {
       setReason("");
     },
   });
-  const thisMonth = new Date().toISOString().slice(0, 7);
+  const thisMonth = factoryToday().slice(0, 7);
 
   return (
     <main className="page">

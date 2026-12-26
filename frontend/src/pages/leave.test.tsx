@@ -5,8 +5,9 @@ import type { HolidayList, LeaveList, LeaveTypeList } from "../api/leave";
 import { mockApi, renderAt } from "../test-utils";
 import HolidaysPage from "./HolidaysPage";
 import LeavePage from "./LeavePage";
+import { factoryNow } from "../lib/time";
 
-const year = new Date().getFullYear();
+const year = factoryNow().getFullYear();
 const types: LeaveTypeList = {
   can_manage: true,
   rules: [

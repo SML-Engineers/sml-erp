@@ -1,3 +1,4 @@
+# ruff: noqa: F811 - fixtures imported from other test modules are used by name
 """One search box for everything (owner, 25 Dec 2026; apps/core/search.py).
 
 A user finds only what their own list pages would show them: the right areas, their divisions,
@@ -11,7 +12,9 @@ from apps.core.models import Division
 from apps.masters import customers
 from apps.vouchers.services import LineInput
 
+from . import test_purchasing_reports as buying
 from .test_access import as_user, person
+from .test_purchasing_reports import people, supplier  # noqa: F401 (fixtures)
 from .test_quotations import draft as quotation
 from .test_quotations import line
 from .test_vouchers import draft as voucher
@@ -163,3 +166,15 @@ def test_the_api_needs_a_signed_in_user(client, executive, unilever):
     assert got.json()["groups"][0]["results"][0]["url"] == (
         f"/customers?q={unilever.code}&open={unilever.pk}"
     )
+
+
+def test_a_goods_receipt_is_found_by_its_vehicle_number(people, supplier):
+    """Round 10 retest: stores keep the lorry number on the goods received note, and searching
+    for it found nothing."""
+    from apps.inventory.models import GoodsReceipt
+
+    order = buying.po(people, supplier)
+    note = buying.receipts.create(people["stores"], order)
+    GoodsReceipt.objects.filter(pk=note.pk).update(vehicle_no="WP LK-7788")
+    result = search.search(people["stores"], "lk-7788")
+    assert found(result, "goods_receipts") == [note.number]

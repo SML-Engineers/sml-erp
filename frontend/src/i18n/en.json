@@ -7266,6 +7266,7 @@
     "late": "{{days}} days after the due date, last 12 months",
     "noPayments": "No payments in the last 12 months",
     "invoicedYear": "Invoiced this year, before tax",
+    "invoicedYearWithTax": "Invoiced this year, with VAT and taxes",
     "invoiceCount_one": "{{count}} invoice",
     "invoiceCount_other": "{{count}} invoices",
     "owing": "Customers who owe money",

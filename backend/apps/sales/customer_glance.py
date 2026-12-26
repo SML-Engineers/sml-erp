@@ -41,7 +41,7 @@ def _money(value) -> str:
 
 
 def _qty(value: Decimal) -> str:
-    return f"{value.normalize():f}"
+    return f"{value.normalize():,f}"
 
 
 def can_view(user: User) -> bool:

@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { getWaitingItems, WAITING_PAGES, waitingItemsKey, waitingLink } from "../api/waiting";
 import { formatDecimal } from "../lib/decimal";
+import { formatDate } from "../lib/time";
 
 /**
  * Every document waiting for this person's approval, one row each, oldest first, with a link
@@ -44,7 +45,7 @@ export default function WaitingList({ exclude, title }: { exclude?: string; titl
                   </td>
                   <td className="num">{item.amount ? formatDecimal(item.amount) : ""}</td>
                   <td>{item.created_by}</td>
-                  <td>{item.waiting_since ? item.waiting_since.slice(0, 10) : ""}</td>
+                  <td>{formatDate(item.waiting_since)}</td>
                 </tr>
               ))}
             </tbody>

@@ -112,6 +112,8 @@ def test_the_whole_sales_chain_from_the_invoice(chain, accountant, director):  #
         "Lanka Tiles PLC",
     )
     assert box["url"] == f"/tax-invoices/{invoice.pk}"
+    # Round 10 retest: a paid invoice said "Issued"; the advance and the receipt clear it.
+    assert box["status_label"] == "Paid"
     assert box["date"] == invoice.invoice_date.isoformat()
     assert shown[nid("delivery_note", chain["note"])]["amount"] is None  # no money on a note
     assert found["hidden"] == 0 and found["cut"] is False

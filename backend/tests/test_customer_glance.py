@@ -153,3 +153,26 @@ def test_days_to_pay_is_the_snapshot_s(overdue, cashier, accountant, bank):
     assert glance == snapshot.customer_tab(accountant, overdue.customer_id)["days_to_pay"]
     # Paid today, 45 days after the invoice and 15 past its due date.
     assert (glance["average_days"], glance["average_late"]) == ("45.0", "15.0")
+
+
+def test_deliveries_still_to_make_leave_out_what_was_delivered(order, accountant, stores):
+    """Round 10 retest: after 15,000 of 30,000 caps left, the page still said 30,000 were
+    still to deliver. What was delivered counts against the earliest deliveries first."""
+    base.deliver(stores, order, "20")
+    body = as_user(accountant).get(url(order.customer_id)).json()["open_orders"]
+    (due,) = body["deliveries_due"]
+    assert due["quantity"] == "30 pcs"
+    # The Open orders report reads the same, with the value of what is left.
+    from apps.sales import reports
+
+    (row,) = reports.open_orders(accountant, customer=str(order.customer_id))
+    assert row["quantity"] == "30 pcs"
+    line = order.lines.get()
+    share = (line.amount - line.discount) * 30 / line.quantity
+    assert row["value_lkr"] == f"{share.quantize(D('0.01')):.2f}"
+
+
+def test_quantities_are_grouped_in_thousands(order, stores, accountant):
+    from apps.sales import customer_glance
+
+    assert customer_glance._qty(D("15000.000")) == "15,000"

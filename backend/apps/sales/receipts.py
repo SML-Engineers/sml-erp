@@ -188,6 +188,17 @@ def open_amount(invoice: TaxInvoice) -> Decimal:
     return settlement([invoice])[invoice.pk]["open"]
 
 
+def payment_label(invoice: TaxInvoice) -> str:
+    """Issued, Partly paid or Paid, as the invoice's own page reads (round 10 retest: the
+    relationship map and the search box said "Issued" for an invoice paid in full)."""
+    if invoice.status != TaxInvoice.Status.ISSUED:
+        return invoice.get_status_display()
+    left = open_amount(invoice)
+    if left <= 0:
+        return "Paid"
+    return "Partly paid" if left < invoice.total_amount else "Issued"
+
+
 def to_lkr(amount: Decimal, exchange_rate: Decimal) -> Decimal:
     return (Decimal(amount) * exchange_rate).quantize(Decimal("0.01"), ROUND_HALF_UP)
 

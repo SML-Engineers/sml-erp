@@ -671,3 +671,99 @@ test("the grid, snapping and zoom help place parts, and Ctrl+Z undoes a move", a
   expect(screen.getByText("125%")).toBeInTheDocument();
   expect(sheet.style.width).toBe("125%");
 });
+
+test("Ctrl+Z undoes one step wherever the focus is, and a number typed into a box is one step", async () => {
+  mockApi({ ...LIST, [`GET ${URL_}`]: { body: page() } });
+  renderAt("/settings/printed-documents", <PrintTemplatesPage />);
+  const customer = await screen.findByRole("button", {
+    name: "Customer and delivery address",
+  });
+  fireEvent.focus(customer);
+  const form = screen.getByRole("form", {
+    name: "Customer and delivery address",
+  });
+  const left = within(form).getByLabelText("Left (mm)");
+  // Typed key by key: 1, 12 → one step.
+  fireEvent.change(left, { target: { value: "1" } });
+  fireEvent.change(left, { target: { value: "12" } });
+  fireEvent.change(within(form).getByLabelText("Top (mm)"), {
+    target: { value: "30" },
+  });
+  fireEvent.keyDown(customer, { key: "ArrowRight" });
+  fireEvent.keyDown(customer, { key: "ArrowRight" });
+  expect(left).toHaveValue(14);
+  // The focus is on the page itself, as after a drag with the mouse.
+  (document.activeElement as HTMLElement | null)?.blur();
+  fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+  expect(left).toHaveValue(13);
+  fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+  expect(left).toHaveValue(12);
+  fireEvent.keyDown(left, { key: "z", ctrlKey: true }); // from inside a number box too
+  expect(within(form).getByLabelText("Top (mm)")).toHaveValue(27);
+  fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+  expect(left).toHaveValue(0);
+  expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+  fireEvent.keyDown(document.body, { key: "y", ctrlKey: true });
+  expect(left).toHaveValue(12);
+  fireEvent.keyDown(document.body, { key: "Z", ctrlKey: true, shiftKey: true });
+  expect(within(form).getByLabelText("Top (mm)")).toHaveValue(30);
+});
+
+test("while typing words, Ctrl+Z is left to the text box", async () => {
+  mockApi({ ...LIST, [`GET ${URL_}`]: { body: page() } });
+  renderAt("/settings/printed-documents", <PrintTemplatesPage />);
+  await screen.findByRole("button", { name: "Slogan" });
+  fireEvent.click(screen.getByRole("button", { name: "Add a text block" }));
+  const text = within(
+    screen.getByRole("form", { name: "Your text" }),
+  ).getByLabelText("Text");
+  fireEvent.change(text, { target: { value: "Thank you" } });
+  const press = new KeyboardEvent("keydown", {
+    key: "z",
+    ctrlKey: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  text.dispatchEvent(press);
+  expect(press.defaultPrevented).toBe(false);
+  expect(text).toHaveValue("Thank you");
+});
+
+test("saving keeps the steps before it, so they can still be undone", async () => {
+  mockApi({
+    ...LIST,
+    [`GET ${URL_}`]: { body: page() },
+    [`POST ${URL_}`]: {
+      body: page({
+        version: 3,
+        layout: {
+          blocks: STANDARD.blocks.map((b) =>
+            b.key === "slogan" ? { ...b, y: 230 } : b,
+          ),
+        },
+      }),
+    },
+  });
+  renderAt("/settings/printed-documents", <PrintTemplatesPage />);
+  fireEvent.focus(await screen.findByRole("button", { name: "Slogan" }));
+  fireEvent.change(
+    within(screen.getByRole("form", { name: "Slogan" })).getByLabelText(
+      "Top (mm)",
+    ),
+    { target: { value: "230" } },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save as new version" }));
+  await screen.findByRole("heading", { name: "Delivery note · Version 3" });
+  const undo = screen.getByRole("button", { name: "Undo" });
+  expect(undo).toBeEnabled();
+  fireEvent.click(undo);
+  fireEvent.focus(screen.getByRole("button", { name: "Slogan" }));
+  expect(
+    within(screen.getByRole("form", { name: "Slogan" })).getByLabelText(
+      "Top (mm)",
+    ),
+  ).toHaveValue(241);
+  expect(
+    screen.getByRole("button", { name: "Save as new version" }),
+  ).toBeEnabled();
+});

@@ -21,6 +21,9 @@ balance's date:
 - debtors per customer and creditors per supplier, so their statements start right;
 - stock accounts against Opening balance equity, because the opening stock count posts the
   stock value itself (Opening balance equity then comes back to nil when the two agree);
+  but when the books are brought up from these balances (catch-up, P2-30: the trial balance
+  is dated the day before the catch-up start), the stock accounts at their balance, as
+  audited: the go-live count then sets them to the counted value (inventory/opening.py);
 - the income and cost accounts together as one line to Retained earnings: the profit of the
   years before go-live.
 The Director approves it before it is posted; it is posted once and never changes.
@@ -33,7 +36,7 @@ import io
 import re
 import zipfile
 from collections import OrderedDict, defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from django.db import transaction
@@ -47,7 +50,7 @@ from apps.core.approvals import ApprovalError
 from apps.core.audit import audit_context
 from apps.core.models import ApprovalState, User
 
-from . import journal
+from . import catchup, journal
 from .catalogue import PROFIT_AND_LOSS, section_of
 from .models import Account, OpeningBalance, OpeningBalanceLine
 from .services import AccountingError
@@ -413,7 +416,11 @@ def check(
         "errors": errors,
         "warnings": warnings,
     }
-    lines = [] if errors else _lines(matched, customers, suppliers, stock_ids)
+    lines = (
+        []
+        if errors
+        else _lines(matched, customers, suppliers, stock_ids, _catching_up(tb["as_at"]))
+    )
     return {"report": report, "lines": lines, "as_at": tb["as_at"]}
 
 
@@ -493,7 +500,14 @@ def _over_credited(kind: str, content: bytes, warnings: list[str]) -> list[str]:
     return errors
 
 
-def _lines(matched, customers, suppliers, stock_ids) -> list[dict]:
+def _catching_up(as_at: date | None) -> bool:
+    """The books are brought up from these balances (P2-30): the trial balance is dated the
+    day before the catch-up period starts."""
+    period = catchup.current()
+    return period is not None and as_at is not None and as_at == period.start - timedelta(days=1)
+
+
+def _lines(matched, customers, suppliers, stock_ids, catching_up=False) -> list[dict]:
     retained = _system("retained_earnings", "Retained earnings")
     equity = _system("opening_balance_equity", "Opening balance equity")
     ar = _system("accounts_receivable", "Accounts receivable")
@@ -519,7 +533,7 @@ def _lines(matched, customers, suppliers, stock_ids) -> list[dict]:
             profit -= amount
         elif account.account_type in ("accounts_receivable", "accounts_payable"):
             continue  # per customer and supplier below
-        elif account.pk in stock_ids:
+        elif account.pk in stock_ids and not catching_up:
             add(equity, amount, f"Stock in QuickBooks ({label}); the opening stock count posts it")
         else:
             add(account, amount, f"QuickBooks: {label}")

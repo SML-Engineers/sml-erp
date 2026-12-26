@@ -33,7 +33,7 @@ from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
-from apps.accounting import journal, taxes
+from apps.accounting import catchup, journal, taxes
 from apps.accounting.models import Account, TaxCodeLine
 from apps.accounting.services import AccountingError
 from apps.core.access import division_scope, effective_access
@@ -111,13 +111,15 @@ def orders_to_invoice(user: User) -> QuerySet[SalesOrder]:
 
 
 def can_edit(user: User, invoice: TaxInvoice) -> bool:
+    if invoice.catch_up:  # past invoices are changed on their own page (past_invoices.py)
+        return False
     if invoice.status != St.DRAFT or not can_prepare(user):
         return False
     return invoice.created_by_id == user.pk or effective_access(user).has("accounting", "enter")
 
 
 def can_issue(user: User, invoice: TaxInvoice) -> bool:
-    return invoice.status == St.DRAFT and can_issue_any(user)
+    return invoice.status == St.DRAFT and not invoice.catch_up and can_issue_any(user)
 
 
 # --- Sales accounts --------------------------------------------------------------------------
@@ -513,6 +515,12 @@ def _issue(user: User, invoice: TaxInvoice) -> TaxInvoice:
             raise SalesError("The company's TIN is required on a tax invoice: Settings -> Company.")
         if invoice.invoice_date > timezone.localdate():
             raise SalesError("The invoice date cannot be in the future.")
+        if catchup.covers(invoice.invoice_date):
+            raise SalesError(
+                f"{invoice.invoice_date:%d/%m/%Y} is in the catch-up period: invoices of those "
+                "months were issued in QuickBooks and are entered under Past invoices. Date "
+                "this invoice after the catch-up period."
+            )
         cancelled = invoice.lines.exclude(delivery_line__note__status__in=DELIVERED)
         if cancelled.exists():
             raise SalesError(

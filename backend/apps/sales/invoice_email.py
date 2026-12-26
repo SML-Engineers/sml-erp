@@ -17,6 +17,7 @@ def can_email(user: User, invoice: TaxInvoice) -> bool:
     return (
         invoice.status == TaxInvoice.Status.ISSUED
         and not invoice.opening
+        and not invoice.catch_up
         and invoices.can_prepare(user)
     )
 

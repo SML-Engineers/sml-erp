@@ -119,6 +119,7 @@ import OpeningStocksPage from "./pages/OpeningStocksPage";
 import ManualJournalsPage from "./pages/ManualJournalsPage";
 import RecurringJournalPage from "./pages/RecurringJournalPage";
 import RecurringJournalsPage from "./pages/RecurringJournalsPage";
+import PastInvoicesPage from "./pages/PastInvoicesPage";
 import PeriodsPage from "./pages/PeriodsPage";
 import ReviewPage from "./pages/ReviewPage";
 import SalesAccountsPage from "./pages/SalesAccountsPage";
@@ -199,6 +200,7 @@ export default function App() {
         <Route path="credit-notes" element={<CreditNotesPage />} />
         <Route path="credit-notes/:id" element={<CreditNotePage />} />
         <Route path="tax-invoices" element={<TaxInvoicesPage />} />
+        <Route path="past-invoices" element={<PastInvoicesPage />} />
         <Route path="tax-invoices/:id" element={<TaxInvoicePage />} />
         <Route path="sales-accounts" element={<WithMe page={(me) => <SalesAccountsPage me={me} />} />} />
         <Route path="delivery-notes" element={<DeliveryNotesPage />} />

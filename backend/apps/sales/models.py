@@ -1232,6 +1232,15 @@ class TaxInvoice(models.Model):
     # Open in QuickBooks at go-live (P2-28): only what was still open, no lines, no entry of
     # its own (the opening balances carry it). It is paid and credited like any other.
     opening = models.BooleanField(default=False)
+    # Issued from QuickBooks during the catch-up months (owner, 26 Dec 2026): typed in with its
+    # QuickBooks number and date, with lines and taxes as printed; no order, delivery or
+    # stock; never printed or emailed again (the customer has the QuickBooks copy).
+    catch_up = models.BooleanField(default=False)
+    # The QuickBooks number typed on a catch-up draft; it becomes the number when recorded
+    # (a draft has no number, database guard).
+    catch_up_number = models.CharField(max_length=40, blank=True)
+    # The total printed on the QuickBooks invoice; recording refuses a different total.
+    printed_total = models.DecimalField(max_digits=18, decimal_places=2, null=True, blank=True)
     invoice_date = models.DateField()
     supply_date = models.DateField()
     due_date = models.DateField()
@@ -1292,6 +1301,11 @@ class TaxInvoice(models.Model):
                 condition=models.Q(status="draft") | ~models.Q(number=""),
                 name="sales_invoice_issued_numbered",
             ),
+            models.CheckConstraint(
+                condition=models.Q(catch_up=False)
+                | models.Q(order__isnull=True, opening=False, sscl_in_price=False),
+                name="sales_invoice_catch_up_alone",
+            ),
         ]
 
     def __str__(self):
@@ -1299,12 +1313,17 @@ class TaxInvoice(models.Model):
 
 
 class TaxInvoiceLine(models.Model):
-    """One delivered line: each delivery note line is invoiced once."""
+    """One delivered line: each delivery note line is invoiced once. A catch-up invoice's
+    lines have no delivery line (typed as printed from QuickBooks; database guard)."""
 
     invoice = models.ForeignKey(TaxInvoice, on_delete=models.CASCADE, related_name="lines")
     line_no = models.PositiveSmallIntegerField()
     delivery_line = models.OneToOneField(
-        DeliveryNoteLine, on_delete=models.PROTECT, related_name="invoice_line"
+        DeliveryNoteLine,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="invoice_line",
     )
     product_code = models.CharField(max_length=50, blank=True)
     description = models.TextField()

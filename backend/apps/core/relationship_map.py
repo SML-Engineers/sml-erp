@@ -845,12 +845,16 @@ def _lines_of(key: str, obj: Model) -> list[tuple[object, str, Decimal]]:
         return [(ln.item, "", ln.quantity) for ln in obj.lines.select_related("item")]
     if key == "tax_invoice":
         return [
-            (ln.delivery_line.item, ln.description, ln.quantity)
+            (ln.delivery_line.item if ln.delivery_line else None, ln.description, ln.quantity)
             for ln in obj.lines.select_related("delivery_line__item").order_by("line_no")
         ]
     if key == "credit_note":
         return [
-            (ln.invoice_line.delivery_line.item, ln.invoice_line.description, ln.quantity)
+            (
+                ln.invoice_line.delivery_line.item if ln.invoice_line.delivery_line else None,
+                ln.invoice_line.description,
+                ln.quantity,
+            )
             for ln in obj.lines.select_related("invoice_line__delivery_line__item")
         ]
     if key in ("production_order", "job_order"):

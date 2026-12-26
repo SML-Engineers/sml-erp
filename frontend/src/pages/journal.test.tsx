@@ -157,6 +157,7 @@ const months = {
 test("the Director closes an ended month and reopens a closed one with a reason", async () => {
   const calls = mockApi({
     [`GET /api/v1/accounting-periods/?year=${year}`]: { body: months },
+    "GET /api/v1/catch-up/": { body: { period: null } },
     "POST /api/v1/accounting-periods/2001-02/reopen/": { body: months },
   });
   renderAt("/accounting-periods", <PeriodsPage me={director} />);
@@ -173,7 +174,8 @@ test("the Director closes an ended month and reopens a closed one with a reason"
 });
 
 test("the Accountant sees the periods but cannot close them", async () => {
-  mockApi({ [`GET /api/v1/accounting-periods/?year=${year}`]: { body: months } });
+  mockApi({ [`GET /api/v1/accounting-periods/?year=${year}`]: { body: months },
+    "GET /api/v1/catch-up/": { body: { period: null } } });
   renderAt("/accounting-periods", <PeriodsPage me={accountant} />);
 
   const table = await screen.findByRole("table", { name: "Accounting periods" });
@@ -182,7 +184,8 @@ test("the Accountant sees the periods but cannot close them", async () => {
 });
 
 test("asks before reversing an entry and before closing a month; No sends nothing (testing T49)", async () => {
-  const calls = mockApi({ ...journalApi(), [`GET /api/v1/accounting-periods/?year=${year}`]: { body: months } });
+  const calls = mockApi({ ...journalApi(), [`GET /api/v1/accounting-periods/?year=${year}`]: { body: months },
+    "GET /api/v1/catch-up/": { body: { period: null } } });
   renderAt("/journal", <JournalPage me={accountant} />, "/journal", { ask: true });
   fireEvent.click(await screen.findByRole("button", { name: "JV26100001" }));
   const reverse = await screen.findByRole("form", { name: "Reverse entry" });

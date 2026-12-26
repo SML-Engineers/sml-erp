@@ -111,6 +111,7 @@ export const MENU: MenuSection[] = [
       { label: "salesOrders.title", path: "/sales-orders", area: "sales" },
       { label: "dn.title", path: "/delivery-notes", area: "sales", alsoArea: "stores" },
       { label: "ti.title", path: "/tax-invoices", area: "sales", alsoArea: "accounting" },
+      { label: "past.title", path: "/past-invoices", area: "sales", alsoArea: "accounting" },
       { label: "cn.title", path: "/credit-notes", area: "sales", alsoArea: "accounting" },
       { label: "ar.title", path: "/receivables", area: "sales", alsoArea: "accounting" },
       { label: "holds.title", path: "/credit-holds", area: "sales", alsoArea: "accounting" },

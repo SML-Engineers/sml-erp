@@ -6,6 +6,7 @@ from . import (
     delivery_views,
     invoice_views,
     order_views,
+    past_invoice_views,
     proforma_views,
     public_views,
     receipt_views,
@@ -254,6 +255,18 @@ urlpatterns = [
         name="credit-pdf",
     ),
     path("tax-invoices/", invoice_views.InvoiceListView.as_view(), name="invoice-list"),
+    # Catch-up (P2-30): invoices issued in QuickBooks before go-live, typed in again.
+    path("past-invoices/", past_invoice_views.PastListView.as_view(), name="past-invoice-list"),
+    path(
+        "past-invoices/<int:pk>/",
+        past_invoice_views.PastDetailView.as_view(),
+        name="past-invoice-detail",
+    ),
+    path(
+        "past-invoices/<int:pk>/record/",
+        past_invoice_views.PastRecordView.as_view(),
+        name="past-invoice-record",
+    ),
     path(
         "tax-invoices/orders/",
         invoice_views.OrdersToInvoiceView.as_view(),

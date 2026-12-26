@@ -139,6 +139,49 @@ class RoleActionsView(APIView):
         return Response(access_admin.role_actions())
 
 
+class RoleReportRightsView(APIView):
+    """Owner, 26 Dec 2026: several "See report" and "Download report" ticks of one role,
+    saved together with one reason."""
+
+    permission_classes = [AreaAccess]
+    access_area = "users"
+    access_write_level = "manage"
+
+    def put(self, request, code):
+        role = get_object_or_404(Role, code=code)
+        try:
+            access_admin.set_role_report_rights(
+                request.user,
+                role,
+                request.data.get("changes"),
+                str(request.data.get("reason") or ""),
+            )
+        except access.AccessError as error:
+            return _error(error)
+        return Response(access_admin.role_actions())
+
+
+class UserReportRightsView(APIView):
+    """Owner, 26 Dec 2026: several report rights of one person, saved together."""
+
+    permission_classes = [AreaAccess]
+    access_area = "users"
+    access_write_level = "manage"
+
+    def put(self, request, pk):
+        user = get_object_or_404(User, pk=pk)
+        try:
+            access_admin.set_person_report_rights(
+                request.user,
+                user,
+                request.data.get("changes"),
+                str(request.data.get("reason") or ""),
+            )
+        except access.AccessError as error:
+            return _error(error, 403 if user.pk == request.user.pk else 400)
+        return Response(access_admin.access_grid(User.objects.get(pk=pk)))
+
+
 class UserListView(APIView):
     permission_classes = [AreaAccess]
     access_area = "users"

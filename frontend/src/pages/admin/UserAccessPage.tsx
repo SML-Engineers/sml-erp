@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 
-import { can, canDo, type Level } from "../../api/access";
+import { can, canDo, DOWNLOAD_REPORTS, type Level } from "../../api/access";
 import {
   confirmOverride,
   copyAccess,
@@ -17,6 +17,7 @@ import {
   reactivateUser,
   resetOverrides,
   revokeOverride,
+  setUserReportRights,
   setUserRoles,
   setUserScope,
   type AccessGrid,
@@ -28,6 +29,7 @@ import type { CurrentUser } from "../../api/auth";
 import { ApiError } from "../../api/client";
 import AuditTable from "../../components/AuditTable";
 import PasswordResetPanel from "../../components/PasswordResetPanel";
+import ReportRightsGrid from "../../components/ReportRightsGrid";
 import SectionScopePanel from "../../components/SectionScopePanel";
 
 const LEVELS: Level[] = ["view", "enter", "approve", "manage"];
@@ -111,6 +113,22 @@ export default function UserAccessPage({ me }: { me: CurrentUser }) {
       />
       <SectionScopePanel userId={id} editable={canManage && !own} />
       <GridPanel grid={grid.data} userId={id} editable={canManage && !own} onDone={refresh} />
+      {grid.data.reports && (
+        <section className="panel">
+          <h2>{t("reportRights.title")}</h2>
+          <p className="muted">{t("reportRights.personHelp")}</p>
+          <ReportRightsGrid
+            reports={grid.data.reports}
+            who={user.full_name}
+            readOnly={!(canManage && !own)}
+            has={(code) => grid.data.actions.some((a) => a.action === code && a.effective)}
+            save={async (changes, why) => {
+              await setUserReportRights(id, changes, why);
+              refresh();
+            }}
+          />
+        </section>
+      )}
 
       <section className="panel">
         <h2>{t("access.overrides")}</h2>
@@ -476,6 +494,11 @@ function ScopePanel(props: { user: UserRecord; editable: boolean; onDone: () => 
   );
 }
 
+/** Report rights are set in their own grid (owner, 26 Dec 2026), not in the actions list. */
+function reportRight(grid: AccessGrid, action: string) {
+  return action === DOWNLOAD_REPORTS || (grid.reports ?? []).some((r) => r.see === action || r.download === action);
+}
+
 function GridPanel(props: {
   grid: AccessGrid;
   userId: number;
@@ -564,7 +587,7 @@ function GridPanel(props: {
 
       <h3>{t("access.actions")}</h3>
       <ul className="action-list">
-        {props.grid.actions.map((a) => {
+        {props.grid.actions.filter((a) => !reportRight(props.grid, a.action)).map((a) => {
           const { mark, kind } = cellMark(a.from_roles, a.override, a.effective);
           return (
             <li key={a.action} className={`cell ${kind}`}>

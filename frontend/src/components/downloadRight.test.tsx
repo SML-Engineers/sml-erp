@@ -18,3 +18,20 @@ test("with the right, Excel and PDF are offered", () => {
   expect(screen.getByRole("link", { name: "Excel" })).toHaveAttribute("href", expect.stringContaining("export=xlsx"));
   expect(screen.getByRole("link", { name: "PDF" })).toBeInTheDocument();
 });
+
+test("a download right for one report shows that report's links only (owner, 26 Dec 2026)", () => {
+  mockApi({});
+  renderAt(
+    "/r",
+    <>
+      <ExportLinks path="/sales/reports/register/" label="Register" />
+      <ExportLinks path="/reports/trial-balance/" label="Trial balance" />
+      <ExportLinks path="/vouchers/" label="Vouchers" />
+    </>,
+    "/r",
+    { me: me(["download_sales"]) },
+  );
+  expect(screen.getByRole("group", { name: /Register/ })).toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: /Trial balance/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: /Vouchers/ })).not.toBeInTheDocument();
+});

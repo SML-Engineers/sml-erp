@@ -307,6 +307,7 @@ def access_grid(target: User) -> dict:
             }
             for action, label in ACTIONS.items()
         ],
+        "reports": _report_list(),
     }
 
 
@@ -426,7 +427,18 @@ def role_actions() -> dict:
         "per_person_only": [
             {"action": c, "label": ACTIONS[c]} for c in ACTIONS if c not in editable
         ],
+        "reports": _report_list(),
     }
+
+
+def _report_list() -> list[dict]:
+    """The reports, for the report-by-report grid of See and Download ticks."""
+    from .report_rights import REPORTS, action, download_action
+
+    return [
+        {"key": k, "label": v[0], "see": action(k), "download": download_action(k)}
+        for k, v in REPORTS.items()
+    ]
 
 
 @transaction.atomic
@@ -453,3 +465,72 @@ def set_role_action(actor: User, role: Role, action: str, on: bool, reason: str)
             role.actions.create(action=action)
         elif not on:
             found.delete()
+
+
+# --- Report rights, many at once (owner, 26 Dec 2026) --------------------------------------
+
+
+def _report_changes(changes) -> dict[str, bool]:
+    """{action: on} for report rights only ("See report", "Download report" and "Download
+    all reports"); anything else is refused, so this cannot be used for other actions."""
+    from .report_rights import ACTIONS as REPORT_ACTIONS
+
+    wanted: dict[str, bool] = {}
+    for change in changes or []:
+        code = str((change or {}).get("action") or "")
+        if code not in REPORT_ACTIONS:
+            raise AccessError("Only report rights can be changed here.")
+        wanted[code] = bool(change.get("on"))
+    if not wanted:
+        raise AccessError("Nothing to change.")
+    return wanted
+
+
+@transaction.atomic
+def set_role_report_rights(actor: User, role: Role, changes, reason: str) -> int:
+    """Tick or untick several report rights of one role in one go; each change is recorded
+    in the audit log like a single one. Returns how many changed."""
+    wanted = _report_changes(changes)
+    held = set(role.actions.values_list("action", flat=True))
+    changed = 0
+    for code, on in wanted.items():
+        if on != (code in held):
+            set_role_action(actor, role, code, on, reason)
+            changed += 1
+    return changed
+
+
+@transaction.atomic
+def set_person_report_rights(actor: User, target: User, changes, reason: str) -> int:
+    """Give or take several report rights from one person in one go, over what their roles
+    give: an earlier grant or removal is ended where that is enough, otherwise a new one is
+    made. Each change is recorded in the audit log. Returns how many changed."""
+    _not_self(actor, target)
+    if not access.effective_access(actor).has("users", "manage"):
+        raise AccessError("Only the Admin changes access.")
+    reason = (reason or "").strip()
+    if not reason:
+        raise AccessError("A reason is required.")
+    wanted = _report_changes(changes)
+    _, from_roles = access.role_access(target)
+    open_overrides = list(
+        target.access_overrides.filter(revoked_at__isnull=True)
+        .exclude(ends_on__lt=timezone.localdate())
+        .exclude(action="")
+    )
+    changed = 0
+    for code, on in wanted.items():
+        mine = [o for o in open_overrides if o.action == code]
+        has = (code in from_roles or any(o.effect == "grant" for o in mine)) and not any(
+            o.effect == "remove" for o in mine
+        )
+        if on == has:
+            continue
+        for o in mine:  # end what stands in the way
+            revoke_override(actor, o, reason)
+        if on != (code in from_roles):
+            effect = AccessOverride.Effect.GRANT if on else AccessOverride.Effect.REMOVE
+            create_override(actor, target, effect=effect, reason=reason, action=code)
+        changed += 1
+    target.__dict__.pop("_effective_access", None)
+    return changed

@@ -677,6 +677,10 @@ Status: `[ ]` to do · `[x]` done
   server; the screen hides what the person may not use, and the Reports menu goes when they
   have no reports. Excel and PDF added to WIP, production reports, OEE, machine hours, order
   profitability, the company snapshot and customer at a glance.
+- [x] **P2-26k Download rights report by report** (spec 1.2; owner, 26 Dec 2026)
+  A "Download report" right for each report beside "Download all reports and lists" (which
+  keeps everyone who had it). A grid of See and Download ticks per report on Roles and on
+  each person's page, saved together with one reason; each change is in the audit log.
 
 - [x] **P2-27 Pay Now and invoice tracking** (spec 7A)
   The emailed invoice links to a customer page with the PDF, a Pay Now button through a Sri

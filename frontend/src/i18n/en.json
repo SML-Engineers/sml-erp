@@ -7409,5 +7409,23 @@
     "nobodyOnLeave": "Nobody is on leave today.",
     "halfDay": "half day",
     "until": "until {{date}}"
+  },
+  "reportRights": {
+    "title": "Reports: who sees and who downloads",
+    "roleHelp": "Pick a role, then tick the reports its people may see and the ones they may also download. Change as many as you like and save once with a reason. Each change is kept in the audit log, and a person's own page can still give or take a report.",
+    "personHelp": "What this person may see and download, from their roles and their own changes. Tick or untick as many as you like and save once with a reason.",
+    "downloadAll": "Download all reports and lists",
+    "downloadAllHelp": "Excel and PDF of every report and of lists such as vouchers, stock and items, and emailed reports. Without it, only the reports ticked under Download below can be downloaded.",
+    "tableOf": "Reports for {{who}}",
+    "report": "Report",
+    "see": "See",
+    "download": "Download",
+    "seeAll": "See every report",
+    "downloadEach": "Download every report",
+    "coveredByAll": "Covered by Download all reports and lists",
+    "noChanges": "No changes yet.",
+    "saved": "Saved.",
+    "changes_one": "{{count}} change for {{who}}.",
+    "changes_other": "{{count}} changes for {{who}}."
   }
 }

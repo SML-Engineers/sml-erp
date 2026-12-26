@@ -28,7 +28,7 @@ function ErrorLine({ error }: { error: unknown }) {
 
 function Downloads({ report, year, month }: { report: "vat" | "vat/purchases" | "sscl" | "wht"; year: number; month: number }) {
   return (
-    <Downloadable>
+    <Downloadable report="tax">
       <span className="row-actions">
         <a className="button-link secondary small" href={taxExportUrl(report, year, month, "xlsx")}>
           Excel

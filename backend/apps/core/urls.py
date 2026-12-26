@@ -152,6 +152,16 @@ urlpatterns = [
     ],
     path("roles/", access_views.RoleListView.as_view(), name="role-list"),
     path("roles/actions/", access_views.RoleActionsView.as_view(), name="role-actions"),
+    path(
+        "roles/<str:code>/report-rights/",
+        access_views.RoleReportRightsView.as_view(),
+        name="role-report-rights",
+    ),
+    path(
+        "users/<int:pk>/report-rights/",
+        access_views.UserReportRightsView.as_view(),
+        name="user-report-rights",
+    ),
     path("roles/<slug:code>/", access_views.RoleDetailView.as_view(), name="role-detail"),
     path("users/", access_views.UserListView.as_view(), name="user-list"),
     path("users/<int:pk>/", access_views.UserDetailView.as_view(), name="user-detail"),

@@ -68,6 +68,7 @@ export interface AccessGrid {
     override: OverrideInfo | null;
     effective: boolean;
   }[];
+  reports?: ReportRight[];
 }
 
 export interface Override {
@@ -205,7 +206,21 @@ export interface RoleActions {
   actions: { action: string; label: string }[];
   roles: { code: string; name: string; is_standard: boolean; actions: string[] }[];
   per_person_only: { action: string; label: string }[];
+  reports: ReportRight[];
 }
+/** One report's two rights (owner, 26 Dec 2026): the action codes of "See report" and
+ * "Download report". */
+export interface ReportRight {
+  key: string;
+  label: string;
+  see: string;
+  download: string;
+}
+export type RightChange = { action: string; on: boolean };
+export const setRoleReportRights = (role: string, changes: RightChange[], reason: string) =>
+  apiSend<RoleActions>("PUT", `/roles/${encodeURIComponent(role)}/report-rights/`, { changes, reason });
+export const setUserReportRights = (id: number, changes: RightChange[], reason: string) =>
+  apiSend<AccessGrid>("PUT", `/users/${id}/report-rights/`, { changes, reason });
 export const roleActionsKey = ["role-actions"];
 export const getRoleActions = () => apiGet<RoleActions>("/roles/actions/");
 export const setRoleAction = (input: { role: string; action: string; on: boolean; reason: string }) =>

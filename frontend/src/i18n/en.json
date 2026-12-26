@@ -368,6 +368,10 @@
     "snapshot": "Company snapshot"
   },
   "layout": {
+    "hideMenu": "Hide the menu",
+    "showMenu": "Show the menu",
+    "openAll": "Open all",
+    "closeAll": "Close all",
     "menu": "Menu",
     "mainMenu": "Main menu",
     "closeMenu": "Close menu",

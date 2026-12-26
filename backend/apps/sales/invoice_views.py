@@ -49,6 +49,7 @@ def _summary(i: TaxInvoice, paid: dict | None = None) -> dict:
         "customer": {"id": i.customer_id, "name": i.customer.name},
         "order": {"id": i.order_id, "number": i.order.number} if i.order_id else None,
         "opening": i.opening,
+        "catch_up": i.catch_up,
         "customer_po": i.customer_po,
         "currency": i.currency.code,
         "total_amount": f"{i.total_amount:.2f}",
@@ -90,10 +91,9 @@ def _detail(i: TaxInvoice, user) -> dict:
         "lines": [
             {
                 "line_no": x.line_no,
-                "delivery_note": {
-                    "id": x.delivery_line.note_id,
-                    "number": x.delivery_line.note.number,
-                },
+                "delivery_note": None
+                if x.delivery_line is None
+                else {"id": x.delivery_line.note_id, "number": x.delivery_line.note.number},
                 "product_code": x.product_code,
                 "description": x.description,
                 "po_no": x.po_no,
@@ -293,10 +293,8 @@ class InvoiceIssueView(_Invoices):
 class InvoicePdfView(_Invoices):
     def get(self, request, pk):
         invoice = _get(request.user, pk)
-        if invoice.opening:
-            return _error(
-                SalesError("This invoice was brought over from QuickBooks: print it there.")
-            )
+        if invoice.opening or invoice.catch_up:
+            return _error(SalesError("This invoice was issued in QuickBooks: print it there."))
         with print_templates.choosing(request.query_params.get("template")):
             pdf = invoice_printing.render(invoice)
         response = HttpResponse(pdf, content_type="application/pdf")

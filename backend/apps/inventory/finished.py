@@ -213,6 +213,8 @@ def take_back(user, credit_note) -> None:
     plan = []  # (item, lot, quantity, value)
     for x in lines:
         delivered = x.invoice_line.delivery_line
+        if delivered is None:  # a catch-up invoice: nothing left the ERP's stock
+            continue
         # A set (owner, 25 Dec 2026): each part comes back, as many pieces as the sets
         # returned hold, at the cost its pieces left at.
         pieces = [

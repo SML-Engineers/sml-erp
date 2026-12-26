@@ -988,3 +988,42 @@ class OpeningBalanceLine(models.Model):
 
     def __str__(self):
         return f"{self.opening_id}/{self.line_no}"
+
+
+class CatchUpPeriod(models.Model):
+    """The months entered after the event from QuickBooks before go-live (owner, 26 Dec 2026):
+    1 April 2026 to 31 March 2027, from the audited accounts at 31 March 2026. The Director
+    opens it and closes it at go-live. Only documents dated inside it use the catch-up pages
+    (past invoices keep their QuickBooks number and date; no order, delivery or stock); new
+    work keeps every normal rule. There is at most one, and once closed it stays closed."""
+
+    start = models.DateField()  # the first day of a month
+    end = models.DateField()  # the last day of a month
+    opened_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    opened_at = models.DateTimeField(default=timezone.now)
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(start__day=1) & models.Q(end__gte=models.F("start")),
+                name="catch_up_months",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(closed_at__isnull=True, closed_by__isnull=True)
+                | models.Q(closed_at__isnull=False, closed_by__isnull=False),
+                name="catch_up_closed_by_whom",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Catch-up {self.start} to {self.end}"
+
+    @property
+    def is_open(self) -> bool:
+        return self.closed_at is None

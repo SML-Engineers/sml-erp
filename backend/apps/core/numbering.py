@@ -303,3 +303,44 @@ def update_series(
         series.when_full = when_full
     series.save()
     return series
+
+
+def pattern(document_type: str, *, division: Division | None, on_date: date) -> re.Pattern:
+    """What a number of this series looks like for the division and date, with the running
+    number as the group "run" (catch-up invoices typed from QuickBooks are checked against
+    it). The running number may be longer than its width when the series grows."""
+    parsed = parse_format(_series(document_type).format)
+    pieces = []
+    for kind, value in parsed.parts:
+        if kind == "text":
+            pieces.append(re.escape(value))
+        elif value == "RUN":
+            pieces.append(rf"(?P<run>\d{{{parsed.width},}})")
+        else:
+            pieces.append(re.escape(render(ParsedFormat([(kind, value)]), division, on_date, 0)))
+    return re.compile("^" + "".join(pieces) + "$")
+
+
+def reserve(document_type: str, number: str, *, division: Division | None = None) -> None:
+    """Keep a number given outside the ERP (a QuickBooks invoice entered at catch-up), so that
+    `allocate()` never gives it again. Inside the saving transaction; refused if it was given
+    before."""
+    if not connection.in_atomic_block:
+        raise NumberSeriesError("Numbers are kept only inside the saving transaction.")
+    series = _series(document_type)
+    try:
+        with transaction.atomic():
+            IssuedNumber.objects.create(series=series, number=number, division=division)
+    except IntegrityError:
+        raise NumberSeriesError(f"The number {number} has been given before.") from None
+
+
+def was_given(document_type: str, number: str) -> bool:
+    return IssuedNumber.objects.filter(series__document_type=document_type, number=number).exists()
+
+
+def example(document_type: str, *, division: Division | None, on_date: date, running: int = 1):
+    """A number of this series as it would look (for messages), and the running number's
+    width."""
+    parsed = parse_format(_series(document_type).format)
+    return render(parsed, division, on_date, running), parsed.width

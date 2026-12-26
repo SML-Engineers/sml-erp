@@ -775,6 +775,34 @@ Status: `[ ]` to do · `[x]` done
     supplier whose balance differs from the ERP's at that date (differences first, nothing
     posted). Remaining: the parallel month, the auditors' and owner's sign-off, go-live.
 
+- [ ] **P2-30 Catch-up from the audited accounts at 31 March 2026** (owner, 26 Dec 2026; spec
+  6.1, 8.2). The ERP starts from the audited accounts at 31 March 2026; every document from
+  1 April 2026 to 31 March 2027 is entered again from QuickBooks; everyone starts new work in
+  the ERP on 1 April 2027. About 40 customer invoices a month, typed (no invoice import);
+  imports for bills, receipts and payments wait for their numbers per month. Plan:
+  https://claude.ai/artifact/EpeJXi27vMZ2Kc98stEX2Z
+  - [x] Part 1: the catch-up period and past sales invoices. Accounting periods → Catch-up
+    period: the Director opens it once for whole months, moves its last month with a reason,
+    and closes it at go-live (no drafts left); one period, never deleted, closed for good
+    (database). Sales → Past invoices: a quick form (division, date, number as printed,
+    customer, lines with tax code and a tooling tick, the printed total); after recording,
+    the form keeps the division, date and tax code for the next one. Recording (the right to
+    issue tax invoices) refuses a number used before or given by the ERP and keeps it so
+    the ERP never gives it; checks the number's form for the division and month (another
+    form must be confirmed); works out the taxes at the invoice date's rates and refuses a
+    total that differs from the printed one; posts Dr Accounts receivable (customer), Cr
+    sales or tooling and the taxes, dated the invoice date (closed months refused). No
+    order, delivery note, stock or credit check; never printed or emailed. Missing running
+    numbers per division and month are listed. A normal tax invoice cannot be dated inside
+    the open catch-up period. Catch-up invoice lines alone have no delivery note line, and an
+    invoice never stops or starts being catch-up (database).
+  - [ ] Part 2: past credit notes with their QuickBooks numbers.
+  - [ ] Part 3: past supplier bills and vouchers (no PO or GRN, no one-year limit inside the
+    period), all three approvals, with a list to approve a month at a time; receipts and
+    payments on their own dates.
+  - [ ] Part 4: each month compared with QuickBooks' trial balance, debtors and creditors.
+  - [ ] Part 5: the go-live stock count adjusts the stock account; a monthly payroll journal.
+
 ---
 
 ## Questions for the owner

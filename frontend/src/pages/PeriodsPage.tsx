@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { canDo } from "../api/access";
 import type { CurrentUser } from "../api/auth";
 import { ApiError } from "../api/client";
+import { catchUpKey, changeCatchUp, getCatchUp } from "../api/catchUp";
 import { changePeriod, listPeriods, periodsKey, type PeriodMonth } from "../api/journal";
 import { useSure } from "../components/ConfirmDialog";
 
@@ -95,6 +96,85 @@ export default function PeriodsPage({ me }: { me: CurrentUser }) {
           {change.error instanceof ApiError && change.error.detail ? change.error.detail : t("common.error")}
         </p>
       )}
+      <CatchUpPanel canChange={canClose} />
     </main>
+  );
+}
+
+/** The catch-up period (P2-30): the months after the audited accounts entered again from
+ * QuickBooks. The Director opens it for whole months, can move its last month, and closes it
+ * at go-live. */
+function CatchUpPanel({ canChange }: { canChange: boolean }) {
+  const { t } = useTranslation();
+  const sure = useSure();
+  const queryClient = useQueryClient();
+  const current = useQuery({ queryKey: catchUpKey, queryFn: getCatchUp });
+  const [first, setFirst] = useState("2026-04");
+  const [last, setLast] = useState("2027-03");
+  const [reason, setReason] = useState("");
+  const act = useMutation({
+    mutationFn: (action: "open" | "change_end" | "close") =>
+      changeCatchUp({ action, start: `${first}-01`, end: `${last}-01`, reason }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: catchUpKey });
+      setReason("");
+    },
+  });
+  const period = current.data?.period;
+  return (
+    <section className="panel" aria-label={t("catchUp.title")}>
+      <h2>{t("catchUp.title")}</h2>
+      <p className="muted">{t("catchUp.help")}</p>
+      {current.data && (
+        <p>
+          {!period
+            ? t("catchUp.none")
+            : period.is_open
+              ? t("catchUp.open", { start: period.start, end: period.end, who: period.opened_by })
+              : t("catchUp.closed", { start: period.start, end: period.end, who: period.closed_by })}
+        </p>
+      )}
+      {canChange && current.data && (!period || period.is_open) && (
+        <div className="toolbar">
+          {!period && (
+            <label>
+              {t("catchUp.first")}
+              <input type="month" value={first} onChange={(e) => setFirst(e.target.value)} />
+            </label>
+          )}
+          <label>
+            {t("catchUp.last")}
+            <input type="month" value={last} onChange={(e) => setLast(e.target.value)} />
+          </label>
+          {!period ? (
+            <button type="button" disabled={act.isPending} onClick={() => act.mutate("open")}>
+              {t("catchUp.openIt")}
+            </button>
+          ) : (
+            <>
+              <label>
+                {t("access.reason")}
+                <input value={reason} onChange={(e) => setReason(e.target.value)} />
+              </label>
+              <button type="button" className="secondary" disabled={act.isPending} onClick={() => act.mutate("change_end")}>
+                {t("catchUp.changeEnd")}
+              </button>
+              <button
+                type="button"
+                disabled={act.isPending}
+                onClick={() => void sure(t("catchUp.confirmClose"), t("catchUp.close"), () => act.mutate("close"), true)}
+              >
+                {t("catchUp.close")}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {act.error && (
+        <p className="form-error" role="alert">
+          {act.error instanceof ApiError && act.error.detail ? act.error.detail : t("common.error")}
+        </p>
+      )}
+    </section>
   );
 }

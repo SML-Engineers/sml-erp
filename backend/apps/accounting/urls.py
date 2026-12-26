@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import budget_views as bv
+from . import catchup_views
 from . import close_views as cv
 from . import details_views as dv
 from . import journal_views as j
@@ -172,6 +173,7 @@ urlpatterns = [
         name="mj-attachment",
     ),
     path("accounting-periods/", j.PeriodListView.as_view(), name="period-list"),
+    path("catch-up/", catchup_views.CatchUpView.as_view(), name="catch-up"),
     path(
         "accounting-periods/<str:month>/<str:action>/",
         j.PeriodChangeView.as_view(),

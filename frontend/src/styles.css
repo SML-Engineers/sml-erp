@@ -268,6 +268,14 @@ button.secondary {
   gap: 12px;
   margin: 8px 0;
 }
+/* Round 11: a long list (e.g. "Copy access from") stays within a phone's screen. */
+.inline-form label {
+  max-width: 100%;
+  min-width: 0;
+}
+.inline-form select {
+  max-width: 100%;
+}
 
 /* The advance's Set off form: the invoice list full width, clear of the history below. */
 .set-off-form {

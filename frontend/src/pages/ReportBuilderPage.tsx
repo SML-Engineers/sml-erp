@@ -366,6 +366,7 @@ function Designer(props: {
           key={props.savedId}
           reportId={props.savedId}
           people={builder.people}
+          mailboxReady={builder.mailbox_ready !== false}
           current={builder.saved.find((s) => s.id === props.savedId)?.schedule ?? null}
         />
       )}
@@ -378,7 +379,17 @@ const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "satur
 /** A saved report emailed by itself (report builder part 2): every day, week or month, to the
  * people chosen. Each gets it as their own access shows it; moving periods ("last month") are
  * worked out on the day it goes. Only the report's owner sees this. */
-function ScheduleForm({ reportId, people, current }: { reportId: number; people: Builder["people"]; current: Schedule | null }) {
+function ScheduleForm({
+  reportId,
+  people,
+  current,
+  mailboxReady = true,
+}: {
+  reportId: number;
+  people: Builder["people"];
+  current: Schedule | null;
+  mailboxReady?: boolean;
+}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [frequency, setFrequency] = useState<Schedule["frequency"]>(current?.frequency ?? "monthly");
@@ -404,6 +415,7 @@ function ScheduleForm({ reportId, people, current }: { reportId: number; people:
     <div aria-label={t("rb.scheduleTitle")} role="group">
       <h3>{t("rb.scheduleTitle")}</h3>
       <p className="muted">{t("rb.scheduleHelp")}</p>
+      {!mailboxReady && <p className="notice notice-warn">{t("rb.mailboxNotReady")}</p>}
       <div className="form-grid">
         <label>
           {t("rb.frequency")}

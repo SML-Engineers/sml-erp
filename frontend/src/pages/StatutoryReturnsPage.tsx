@@ -5,12 +5,13 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../api/client";
 import { getReturn, returnUrl, type ReturnKind } from "../api/payroll";
 import { formatDecimal } from "../lib/decimal";
+import { factoryNow } from "../lib/time";
 
 const KINDS: ReturnKind[] = ["epf", "etf", "apit", "etf-half", "apit-year"];
 
 /** The last pay month that has normally been paid: the month before this one. */
 function lastMonth(): string {
-  const now = new Date();
+  const now = factoryNow();
   const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }

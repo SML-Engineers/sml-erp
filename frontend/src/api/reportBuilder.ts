@@ -57,6 +57,8 @@ export interface Builder {
   relative: { key: string; label: string }[];
   /** Who a saved report can be emailed to. */
   people: { id: number; name: string }[];
+  /** False while the ERP's report mailbox is not set up: nothing is emailed until it is. */
+  mailbox_ready?: boolean;
 }
 
 export interface ReportResult {

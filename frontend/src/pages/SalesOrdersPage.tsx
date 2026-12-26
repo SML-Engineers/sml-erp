@@ -12,6 +12,7 @@ import { createDirectOrder, listSalesOrders, SALES_ORDER_STATUSES, salesOrderSta
 import DataTable from "../components/DataTable";
 import SearchSelect from "../components/SearchSelect";
 import { formatDecimal } from "../lib/decimal";
+import { factoryToday } from "../lib/time";
 
 /** Sales orders (spec 5.3): confirmed customer orders, from a quotation, a proforma or typed in. */
 export default function SalesOrdersPage({ me }: { me: CurrentUser }) {
@@ -129,7 +130,7 @@ export default function SalesOrdersPage({ me }: { me: CurrentUser }) {
   );
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => factoryToday();
 
 /** A repeat order typed in directly (no quotation): it goes to the Director before it is open. */
 function NewRepeatOrder({ onClose }: { onClose: () => void }) {

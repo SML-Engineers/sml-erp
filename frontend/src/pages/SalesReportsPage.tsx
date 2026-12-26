@@ -17,13 +17,14 @@ import {
 import DataTable from "../components/DataTable";
 import ExportLinks from "../components/ExportLinks";
 import { formatDecimal } from "../lib/decimal";
+import { factoryNow } from "../lib/time";
 
 type Tab = "register" | "winLoss" | "attention" | "orders" | "advances";
 const TABS: Tab[] = ["register", "winLoss", "attention", "orders", "advances"];
 const STATUSES = ["draft", "awaiting_approval", "approved", "sent", "accepted", "lost", "expired", "revised"];
 
 const monthStart = () => {
-  const now = new Date();
+  const now = factoryNow();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
 };
 

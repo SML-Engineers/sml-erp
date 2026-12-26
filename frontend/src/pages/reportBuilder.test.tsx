@@ -201,3 +201,54 @@ test("the owner has a saved report emailed by itself every month", async () => {
   const put = calls.mock.calls.find(([url, init]) => String(url).includes("/schedule/") && init?.method === "PUT");
   expect(JSON.parse(String(put?.[1]?.body))).toEqual({ frequency: "monthly", weekday: null, day_of_month: 1, recipients: [7], is_active: true });
 });
+
+// Round 10: with the mailbox not set up nothing was sent, and the page did not say so.
+test("the emailing says so when the ERP's mailbox is not set up", async () => {
+  const saved: Builder = {
+    ...builder,
+    mailbox_ready: false,
+    saved: [
+      {
+        id: 3,
+        name: "Costs",
+        definition: { source: "journal_lines", columns: ["account", "debit"] },
+        owner: "Kamala Accountant",
+        mine: true,
+        shared_role: null,
+        shared_role_name: null,
+        updated_at: "2026-12-25T00:00:00Z",
+        schedule: null,
+      },
+    ],
+  };
+  mockApi({ "GET /api/v1/report-builder/": { body: saved } });
+  renderAt("/report-builder", <ReportBuilderPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Costs" }));
+  const form = screen.getByRole("group", { name: "Email it by itself" });
+  expect(within(form).getByText(/Nothing will be emailed yet: the ERP's mailbox for reports is not set up/)).toBeInTheDocument();
+});
+
+test("no mailbox warning once the mailbox is set up", async () => {
+  const saved: Builder = {
+    ...builder,
+    mailbox_ready: true,
+    saved: [
+      {
+        id: 3,
+        name: "Costs",
+        definition: { source: "journal_lines", columns: ["account", "debit"] },
+        owner: "Kamala Accountant",
+        mine: true,
+        shared_role: null,
+        shared_role_name: null,
+        updated_at: "2026-12-25T00:00:00Z",
+        schedule: null,
+      },
+    ],
+  };
+  mockApi({ "GET /api/v1/report-builder/": { body: saved } });
+  renderAt("/report-builder", <ReportBuilderPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Costs" }));
+  const form = screen.getByRole("group", { name: "Email it by itself" });
+  expect(within(form).queryByText(/Nothing will be emailed yet/)).not.toBeInTheDocument();
+});

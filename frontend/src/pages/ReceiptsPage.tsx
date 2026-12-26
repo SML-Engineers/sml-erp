@@ -18,10 +18,12 @@ import {
 } from "../api/receipts";
 import DataTable from "../components/DataTable";
 import SearchSelect from "../components/SearchSelect";
+import { useSure } from "../components/ConfirmDialog";
 import { compareDecimal, formatDecimal, isDecimal, sumDecimal } from "../lib/decimal";
+import { factoryNow } from "../lib/time";
 
 function today(): string {
-  const now = new Date();
+  const now = factoryNow();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
@@ -183,9 +185,20 @@ function NewReceipt() {
     },
   });
 
+  // Round 10: recording a receipt asks first, like the other buttons that save money.
+  const sure = useSure();
   function submit(event: FormEvent) {
     event.preventDefault();
-    save.mutate();
+    void sure(
+      t("confirm.recordReceipt", {
+        currency,
+        amount: formatDecimal(amount),
+        customer: customer ? customer.name : "",
+        count: amounts.length,
+      }),
+      t("advances.record"),
+      () => save.mutate(),
+    );
   }
 
   return (

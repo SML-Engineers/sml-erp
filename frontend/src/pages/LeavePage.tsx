@@ -16,6 +16,7 @@ import {
   type LeaveRecord,
 } from "../api/leave";
 import { useSure } from "../components/ConfirmDialog";
+import { factoryNow } from "../lib/time";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -31,7 +32,7 @@ function ErrorLine({ error }: { error: unknown }) {
 export default function LeavePage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const year = Number(params.get("year")) || new Date().getFullYear();
+  const year = Number(params.get("year")) || factoryNow().getFullYear();
   const query = new URLSearchParams(params);
   query.set("year", String(year));
   const list = useQuery({ queryKey: [...leaveKey, query.toString()], queryFn: () => listLeave(query.toString()) });

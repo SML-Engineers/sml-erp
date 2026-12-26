@@ -184,6 +184,23 @@ class WaitingForMeView(APIView):
         return Response(rows)
 
 
+def _amount_of(state) -> str | None:
+    """The amount shown on the approvals list. Opening balances are sent without one (it does
+    not choose who approves them), so the list showed none (round 10): their total debits."""
+    if state.amount is not None:
+        return f"{state.amount:.2f}"
+    if state.document_type == "opening_balances":
+        from django.db.models import Sum
+
+        from apps.accounting.models import OpeningBalanceLine
+
+        total = OpeningBalanceLine.objects.filter(opening_id=state.document_id).aggregate(
+            total=Sum("debit")
+        )["total"]
+        return None if total is None else f"{total:.2f}"
+    return None
+
+
 class WaitingItemsView(APIView):
     """Everything waiting for this person's approval, one row per document (round 8, owner
     22 Dec 2026: the Director sees all of it on one page). Each row links to the page where
@@ -202,7 +219,7 @@ class WaitingItemsView(APIView):
                     "label": kind.name if kind else state.document_type,
                     "title": state.title,
                     "link": state.link,
-                    "amount": None if state.amount is None else f"{state.amount:.2f}",
+                    "amount": _amount_of(state),
                     "division": state.division.code if state.division_id else None,
                     "created_by": state.created_by.full_name,
                     "level": state.current_level,

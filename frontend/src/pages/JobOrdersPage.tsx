@@ -36,6 +36,7 @@ import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { useSure } from "../components/ConfirmDialog";
 import { WithJournal } from "../components/JournalLink";
 import RelationshipMapLink from "../components/RelationshipMapLink";
+import { factoryToday } from "../lib/time";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -47,7 +48,7 @@ function ErrorLine({ error }: { error: unknown }) {
   );
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => factoryToday();
 
 /** P3-11: machining job orders, their operations and materials, material issue and returns. */
 export default function JobOrdersPage() {
@@ -253,11 +254,16 @@ function NewJob({
                   // Retest round 3: the line's part fills the part code (it can still be changed).
                   // A set (owner, 25 Dec 2026) is listed part by part: each part has its own job.
                   const chosen = lines.data?.results.find((l) => lineKey(l) === key);
+                  // Round 10: the description and the quantity left to make (of the part, for a
+                  // set) are filled in here too, not only when the job is saved.
+                  const left = chosen ? chosen.left.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") : "";
                   setValues({
                     ...values,
                     sales_line: chosen ? String(chosen.id) : "",
                     set_part: chosen?.set_part ? String(chosen.set_part.id) : "",
                     item: chosen?.part || values.item || "",
+                    description: chosen ? (chosen.set_part?.description ?? chosen.description) : values.description,
+                    quantity: chosen && Number(chosen.left) > 0 ? left : values.quantity,
                   });
                 }}
               />

@@ -314,3 +314,24 @@ test("asks before rejecting a receipt; No sends nothing (testing T49)", async ()
   fireEvent.click(within(dialog).getByRole("button", { name: "No, go back" }));
   expect(calls).not.toHaveBeenCalledWith("/api/v1/receipts/5/reject/", expect.anything());
 });
+
+// Round 10: recording a receipt had no "Are you sure?".
+test("asks before recording a receipt; No sends nothing", async () => {
+  const calls = mockApi({
+    "GET /api/v1/receipts/": { body: [] },
+    "GET /api/v1/receipts/options/": { body: options },
+    "POST /api/v1/receipts/": { status: 201, body: made },
+  });
+  renderAt("/receipts", <ReceiptsPage me={cashier} />, "/receipts", { ask: true });
+  const form = await screen.findByRole("form", { name: "Receive a payment for invoices" });
+  await chooseCustomer(form);
+  fireEvent.change(within(form).getByLabelText("Into account"), { target: { value: "1" } });
+  fireEvent.change(within(form).getByLabelText("Amount LKR"), { target: { value: "100,000.00" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Fill oldest first" }));
+  fireEvent.click(within(form).getByRole("button", { name: "Record and send to the Accountant" }));
+  const dialog = await screen.findByRole("alertdialog", {
+    name: "Record a receipt of LKR 100,000.00 from Lanka Tiles PLC against 2 invoice(s)? Nothing is posted until the Accountant approves it.",
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "No, go back" }));
+  expect(calls).not.toHaveBeenCalledWith("/api/v1/receipts/", expect.objectContaining({ method: "POST" }));
+});

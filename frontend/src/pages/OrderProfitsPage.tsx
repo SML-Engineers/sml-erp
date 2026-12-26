@@ -17,6 +17,7 @@ import {
 import { RagTag } from "../components/OrderProfitPanel";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import ExportLinks from "../components/ExportLinks";
+import { factoryNow } from "../lib/time";
 
 const money = (value: string | null) => (value === null ? "–" : formatDecimal(value));
 
@@ -31,12 +32,12 @@ function ErrorLine({ error }: { error: unknown }) {
 }
 
 function monthStart(): string {
-  const now = new Date();
+  const now = factoryNow();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
 }
 
 function today(): string {
-  const now = new Date();
+  const now = factoryNow();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
@@ -310,7 +311,7 @@ function PartActualsPanel() {
  * quotations were from the actual costs. */
 function ClosedOrdersPanel() {
   const { t } = useTranslation();
-  const now = new Date();
+  const now = factoryNow();
   const [by, setBy] = useState<MarginGroup>("customer");
   const [start, setStart] = useState(`${now.getFullYear()}-01-01`);
   const [end, setEnd] = useState(today());

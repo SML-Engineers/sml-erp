@@ -3,11 +3,12 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Reconciliation } from "../api/reconciliation";
 import { mockApi, renderAt } from "../test-utils";
 import ReconciliationPage from "./ReconciliationPage";
+import { factoryNow } from "../lib/time";
 
 function lastMonthEnd(): string {
   // Retest round 6: in the first days of a month the last month is reconciled; after that,
   // the statement of this month is being worked on.
-  const now = new Date();
+  const now = factoryNow();
   const end = new Date(now.getFullYear(), now.getDate() <= 10 ? now.getMonth() : now.getMonth() + 1, 0);
   return `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`;
 }

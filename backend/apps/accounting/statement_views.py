@@ -245,11 +245,14 @@ def _pack_people_and_catalogue():
     from apps.accounting import report_packs
     from apps.accounting.report_builder import RELATIVE
     from apps.accounting.report_schedules import people
+    from apps.core import document_email
 
     return {
         "reports": report_packs.catalogue(),
         "periods": [{"key": k, "label": v} for k, v in RELATIVE.items()],
         "people": people(),
+        # Packs wait while the mailbox is not set up (round 10): the page says so.
+        "mailbox_ready": document_email.account_for("report").is_ready,
     }
 
 

@@ -7,6 +7,7 @@ import { visibleMenu } from "../layout/menu";
 import { mockApi, renderAt, sampleUser } from "../test-utils";
 import EmployeePage from "./EmployeePage";
 import EmployeesPage from "./EmployeesPage";
+import { factoryNow } from "../lib/time";
 
 const hr: CurrentUser = {
   ...sampleUser,
@@ -79,7 +80,7 @@ const employee: Employee = {
   can_check_bank: true,
 };
 
-const thisYear = new Date().getFullYear();
+const thisYear = factoryNow().getFullYear();
 const noLeave = { year: thisYear, balances: [], grants: [], leave: [], can_adjust: false };
 const leaveRoute = { [`GET /api/v1/employees/7/leave/balances/?year=${thisYear}`]: { body: noLeave } };
 

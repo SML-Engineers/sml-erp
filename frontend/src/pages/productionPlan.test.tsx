@@ -3,8 +3,9 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { PlanBoard } from "../api/productionPlan";
 import { mockApi, renderAt } from "../test-utils";
 import ProductionPlanPage from "./ProductionPlanPage";
+import { factoryNow } from "../lib/time";
 
-const d = new Date();
+const d = factoryNow();
 const TODAY = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const URL = `/api/v1/production-plan/?start=${TODAY}&days=3`;
 
@@ -166,4 +167,17 @@ test("a machine whose section has no shift supervisor is flagged", async () => {
   expect(within(form).getByRole("status")).toHaveTextContent(note);
   fireEvent.change(within(form).getByLabelText("Machine"), { target: { value: "IMM-250" } });
   expect(within(form).queryByRole("status")).not.toBeInTheDocument();
+});
+
+// Round 10: removing a run had no "Are you sure?".
+test("asks before removing a run; No removes nothing", async () => {
+  const calls = mockApi({ [`GET ${URL}`]: { body: board } });
+  renderAt("/production-plan", <ProductionPlanPage />, "/production-plan", { ask: true });
+  const run = await screen.findByLabelText("MO26110001 on IMM-250, General");
+  fireEvent.click(within(run).getByRole("button", { name: "Remove" }));
+  const dialog = await screen.findByRole("alertdialog", {
+    name: `Remove MO26110001 from IMM-250, General on ${TODAY}? It can be planned again.`,
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "No, go back" }));
+  expect(calls).not.toHaveBeenCalledWith("/api/v1/production-plan/5/", expect.objectContaining({ method: "DELETE" }));
 });

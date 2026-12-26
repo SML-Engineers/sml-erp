@@ -528,3 +528,37 @@ test("completing a job with pieces still in work asks for the reason", async () 
   );
   expect(await within(panel).findByText("Completed short: Customer cut the order")).toBeInTheDocument();
 });
+
+// Round 10: a job for a part of a set did not fill in the description and quantity on the
+// form (they were filled in only when saved).
+test("choosing a set's part fills in its description and the pieces left to make", async () => {
+  const line = {
+    id: 31,
+    order: "SO26122604",
+    line_no: 1,
+    customer: "Lanka Tea",
+    description: "Shaft and bush set",
+    quantity: "5.000",
+    unit: "set",
+    division: "WS",
+    part: "BUSH-01",
+    set_part: { id: 2, line_no: 2, description: "Bush, bronze", drawing_no: "", drawing_rev: "", qty_per_set: "2.000", unit: "pcs" },
+    planned: "0.000",
+    left: "10.000",
+    schedule: [],
+  };
+  mockApi({
+    "GET /api/v1/job-orders/waiting/": { body: { results: [] } },
+    "GET /api/v1/job-orders/?q=&status=open&purpose=": { body: list },
+    "GET /api/v1/job-orders/sales-lines/?q=": { body: { results: [line] } },
+    "GET /api/v1/job-orders/sales-lines/?q=bush": { body: { results: [line] } },
+  });
+  renderAt("/job-orders", <JobOrdersPage />, "/job-orders");
+  fireEvent.click(await screen.findByRole("button", { name: "New job" }));
+  const form = screen.getByRole("form", { name: "New job" });
+  fireEvent.change(within(form).getByRole("combobox", { name: "Sales order line" }), { target: { value: "bush" } });
+  fireEvent.mouseDown(await within(form).findByRole("option", { name: /SO26122604 line 1 — Lanka Tea — Shaft and bush set – part: Bush, bronze/ }));
+  expect(within(form).getByLabelText("Description")).toHaveValue("Bush, bronze");
+  expect(within(form).getByLabelText("Quantity")).toHaveValue("10");
+  expect(within(form).getByLabelText("Part code")).toHaveValue("BUSH-01");
+});

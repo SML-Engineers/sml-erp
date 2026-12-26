@@ -22,9 +22,10 @@ import { listPayAccounts } from "../api/payments";
 import { formatDecimal, sumDecimal } from "../lib/decimal";
 import { useSure } from "../components/ConfirmDialog";
 import JournalLink from "../components/JournalLink";
+import { factoryNow } from "../lib/time";
 
 function today(): string {
-  const now = new Date();
+  const now = factoryNow();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 

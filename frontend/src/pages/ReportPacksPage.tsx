@@ -231,6 +231,7 @@ function PackForm({ page, pack, onDone }: { page: PackPage; pack: ReportPack | n
         </div>
       </fieldset>
       <p className="muted">{t("packs.accessNote")}</p>
+      {page.mailbox_ready === false && <p className="notice notice-warn">{t("packs.mailboxNotReady")}</p>}
       <div className="row-actions">
         <button type="button" disabled={save.isPending || !name.trim() || items.length === 0 || chosen.length === 0} onClick={() => save.mutate()}>
           {t("packs.save")}

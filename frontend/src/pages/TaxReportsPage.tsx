@@ -7,11 +7,12 @@ import { ApiError } from "../api/client";
 import { getSscl, getVat, getWht, taxExportUrl, taxReportsKey, type Category } from "../api/taxReports";
 import { formatDecimal } from "../lib/decimal";
 import Downloadable from "../components/Downloadable";
+import { factoryNow } from "../lib/time";
 
 const CATEGORIES: Category[] = ["standard", "zero", "exempt", "outside"];
 
 function lastMonth(): string {
-  const now = new Date();
+  const now = factoryNow();
   const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }

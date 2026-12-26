@@ -7,9 +7,10 @@ import { ApiError } from "../api/client";
 import { getWipReport, wipReportKey } from "../api/wipReport";
 import { compareDecimal, formatDecimal, formatQuantity } from "../lib/decimal";
 import ExportLinks from "../components/ExportLinks";
+import { factoryNow } from "../lib/time";
 
 function lastMonth(): string {
-  const now = new Date();
+  const now = factoryNow();
   const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }

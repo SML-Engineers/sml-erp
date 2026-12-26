@@ -657,9 +657,11 @@ def describe(key: str, obj: Model, user: User) -> dict:
     elif key == "job_order":
         what = obj.item.code if obj.item_id else obj.description
         row.update(
-            date=obj.due_date,
+            # Round 10: the date the job was made, like every other box (it showed the due
+            # date); the due date is in the detail.
+            date=timezone.localdate(obj.created_at),
             url=f"/job-orders?job={obj.pk}",
-            detail=f"{what} × {_qty(obj.quantity)}",
+            detail=f"{what} × {_qty(obj.quantity)}, due {obj.due_date:%Y-%m-%d}",
         )
     elif key == "purchase_request":
         row.update(

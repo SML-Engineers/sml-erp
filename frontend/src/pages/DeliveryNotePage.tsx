@@ -370,7 +370,13 @@ function SetInvoices({ line }: { line: DNOrderLine }) {
   const { t } = useTranslation();
   return (
     <div>
-      <p className="muted">{t("dn.setInvoices", { sets: formatQuantity(line.invoice_quantity ?? "0"), unit: line.unit })}</p>
+      <p className="muted">
+        {t("dn.setInvoices", {
+          sets: formatQuantity(line.invoice_quantity ?? "0"),
+          // Round 10: "invoices 5 set" now reads "5 sets".
+          unit: line.unit === "set" && Number(line.invoice_quantity ?? "0") !== 1 ? "sets" : line.unit,
+        })}
+      </p>
       {line.whole_set && <p className="muted">{t("dn.wholeSetDone", { name: line.whole_set.by, reason: line.whole_set.reason })}</p>}
     </div>
   );

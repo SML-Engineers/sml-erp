@@ -713,6 +713,9 @@ def _moulding_values(quotation: Quotation, data: CostingInput) -> dict:
         raise SalesError("Choose the resin.")
     if resin.kind == Material.Kind.MASTERBATCH:
         raise SalesError(f"{resin.code} is a masterbatch: choose the resin.")
+    if resin.kind == Material.Kind.METAL:
+        # Round 10: a metal bar was offered in the resin list.
+        raise SalesError(f"{resin.code} is a metal: choose the resin.")
     values = {
         "material": resin,
         "material_rate": _priced(resin, on, "resin"),

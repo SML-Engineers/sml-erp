@@ -236,6 +236,8 @@ function CostingForm({ page, line }: { page: CostingPage; line: CostingLine }) {
   }
   const resins = materials.filter((m) => m.kind !== "masterbatch");
   const masterbatches = materials.filter((m) => m.kind === "masterbatch");
+  // Round 10: a metal bar (EN8) was offered as a resin on moulding costings.
+  const mouldingResins = resins.filter((m) => m.kind !== "metal");
   const machines = [...page.machines];
   for (const op of c?.operations ?? []) {
     if (!machines.some((m) => m.id === op.machine.id)) machines.push({ ...op.machine, rate: op.rate });
@@ -304,7 +306,7 @@ function CostingForm({ page, line }: { page: CostingPage; line: CostingLine }) {
             {t("quoteCosting.resin")}
             <select value={values.material} onChange={(e) => set("material")(e.target.value)}>
               <option value="">—</option>
-              {resins.map((m) => (
+              {mouldingResins.map((m) => (
                 <option key={m.id} value={m.id}>
                   {codeAndName(m.code, m.name)} ({t("quoteCosting.perKg", { rate: formatDecimal(m.rate) })})
                 </option>

@@ -212,7 +212,11 @@ def test_reset_logs_each_ended_override(admin):
 
 
 def test_new_users_are_logged(admin):
-    as_user(admin).post("/api/v1/users/", {"email": "n@sml.lk", "full_name": "N"}, format="json")
+    as_user(admin).post(
+        "/api/v1/users/",
+        {"email": "n@sml.lk", "full_name": "N", "login_expires_on": "2099-12-31"},
+        format="json",
+    )
     [row] = rows(event="user_created")
     assert row.changes["email"] == [None, "n@sml.lk"]
     assert row.changes["password"] == [None, "(hidden)"]

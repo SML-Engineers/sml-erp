@@ -16,7 +16,14 @@ export interface CurrentUser {
 
 export type Me =
   | { authenticated: true; user: CurrentUser }
-  | { authenticated: false; two_factor_pending: boolean; signed_out_reason?: "computer" | "phone" | null };
+  | {
+      authenticated: false;
+      two_factor_pending: boolean;
+      /** Why this device was signed out: a newer sign-in elsewhere, or the login expired. */
+      signed_out_reason?: "computer" | "phone" | "expired" | null;
+      /** With "expired": the message to contact the Admin (owner, 26 Dec 2026). */
+      expired_message?: string | null;
+    };
 
 export type SignInResponse =
   | { status: "ok"; user: CurrentUser }

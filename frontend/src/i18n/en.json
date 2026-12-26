@@ -35,7 +35,8 @@
     "failed": "Sign-in failed. Please try again.",
     "replacedLabel": "Why you were signed out",
     "replacedComputer": "You were signed out because you signed in on another computer. You can be signed in on one computer and one phone at a time.",
-    "replacedPhone": "You were signed out because you signed in on another phone. You can be signed in on one computer and one phone at a time."
+    "replacedPhone": "You were signed out because you signed in on another phone. You can be signed in on one computer and one phone at a time.",
+    "expiredLabel": "Your login has expired"
   },
   "twoFactor": {
     "title": "Set up two-factor sign-in",
@@ -72,7 +73,16 @@
     "inactive": "Deactivated",
     "notYetActive": "Not yet activated",
     "thenActivate": "The account stays switched off until you give it roles and divisions and activate it.",
-    "setUp": "Set up {{name}} now"
+    "setUp": "Set up {{name}} now",
+    "expiresOn": "Login expires on",
+    "expiresHelp": "Every login except the Admin's has an expiry date. It works until the end of that day.",
+    "expiry": "Login expires",
+    "expiryAdmin": "Never (Admin)",
+    "expiryMissing": "No date yet",
+    "expiryExpired": "Expired {{date}}",
+    "expirySoon": "{{date}} (soon)",
+    "missingDates_one": "{{count}} login has no expiry date yet. Open it and give one.",
+    "missingDates_other": "{{count}} logins have no expiry date yet. Open each and give one."
   },
   "access": {
     "ownAccount": "This is your own account. Another administrator must change your access.",
@@ -131,7 +141,15 @@
       "deactivate": "Yes, deactivate"
     },
     "reasonForNewRole": "Reason for the new role (the Director sees it)",
-    "rolesSaved": "Saved."
+    "rolesSaved": "Saved.",
+    "expiryAdminNote": "This person is an Admin, so their login does not expire.",
+    "expiryNone": "This login has no expiry date yet. Give one below.",
+    "expiryOk": "The login works until the end of {{date}}.",
+    "expiryExpired": "The login expired on {{date}}. {{name}} is told to contact the Admin when signing in. Give a new date to let them sign in again, with the same roles and history.",
+    "newExpiry": "New expiry date",
+    "saveExpiry": "Save expiry date",
+    "reactivateLogin": "Reactivate with this date",
+    "expirySaved": "Saved. The login now works until the end of {{date}}."
   },
   "review": {
     "link": "Access review",
@@ -311,7 +329,9 @@
       "notice_change_refused": "Top-bar notice change refused",
       "notice_change_withdrawn": "Top-bar notice change withdrawn",
       "role_action_granted": "Special action given to a role",
-      "role_action_removed": "Special action taken from a role"
+      "role_action_removed": "Special action taken from a role",
+      "login_expiry_set": "Login expiry date changed",
+      "login_reactivated": "Expired login reactivated with a new date"
     },
     "field": {
       "all_divisions": "All divisions",

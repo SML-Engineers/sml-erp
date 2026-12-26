@@ -186,8 +186,21 @@ def not_ready(user: User) -> str:
     if not user.all_divisions and not user.divisions.exists():
         missing.append("the divisions they work in")
     if not missing:
+        missing += _expiry_missing(user)
+    if not missing:
         return ""
     return f"Give {user.full_name} {' and '.join(missing)} before activating the account."
+
+
+def _expiry_missing(user: User) -> list[str]:
+    """Every login but the Admin's needs an expiry date still to come (owner, 26 Dec 2026)."""
+    from . import login_expiry
+
+    if login_expiry.is_admin(user):
+        return []
+    if user.login_expires_on is None or user.login_expires_on < timezone.localdate():
+        return ["a login expiry date that has not passed"]
+    return []
 
 
 @audited("user_deactivated", reason_arg="reason")

@@ -37,6 +37,7 @@ EVENTS = {
     "order_profit_alert": "An order is over its cost, below its margin or over its rejects",
     "document_cancelled": "A document I approved was cancelled",
     "rejected_stock_waiting": "Rejected goods have waited over 14 days to go back to the supplier",
+    "login_expiring": "A login (mine, or one I look after as Admin) expires within a week",
 }
 
 log = logging.getLogger(__name__)

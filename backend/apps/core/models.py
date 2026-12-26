@@ -69,6 +69,14 @@ class User(AbstractBaseUser, PermissionsMixin):
     all_sections = models.BooleanField(default=True)
     divisions = models.ManyToManyField("core.Division", blank=True, related_name="users")
 
+    # Owner, 26 Dec 2026: every login except the Admin's has an expiry date. It works until the
+    # end of that day (Sri Lanka time); after it the person is told to contact the Admin, who
+    # gives a new date. Empty only for Admins and for logins made before the rule
+    # (apps.core.login_expiry).
+    login_expires_on = models.DateField(null=True, blank=True)
+    # The date already warned about, so the warning before expiry goes out once per date.
+    login_expiry_warned_for = models.DateField(null=True, blank=True)
+
     objects = UserManager()
 
     USERNAME_FIELD = "email"
@@ -91,6 +99,7 @@ class LoginEvent(models.Model):
         BAD_CREDENTIALS = "bad_credentials", "Wrong email or password"
         BAD_CODE = "bad_code", "Wrong two-factor code"
         LOCKED = "locked", "Refused: account temporarily locked"
+        EXPIRED = "expired", "Refused: login expired"
         LOGOUT = "logout", "Signed out"
         PASSWORD_CHANGED = "password_changed", "Password changed"
         TWO_FACTOR_ENABLED = "two_factor_enabled", "Two-factor sign-in turned on"

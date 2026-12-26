@@ -25,7 +25,12 @@ export interface UserRecord {
   pending_roles?: RoleRequestRow[];
   last_login: string | null;
   date_joined: string;
+  /** Every login except the Admin's has one (owner, 26 Dec 2026); "YYYY-MM-DD". */
+  login_expires_on: string | null;
+  login_expiry_state: LoginExpiryState;
 }
+
+export type LoginExpiryState = "admin" | "missing" | "expired" | "expiring" | "ok";
 
 export interface Role {
   id: number;
@@ -111,8 +116,8 @@ export interface OverrideRequest {
 }
 
 export const listUsers = () => apiGet<UserRecord[]>("/users/");
-export const createUser = (email: string, full_name: string) =>
-  apiPost<UserRecord & { temporary_password: string }>("/users/", { email, full_name });
+export const createUser = (email: string, full_name: string, login_expires_on: string) =>
+  apiPost<UserRecord & { temporary_password: string }>("/users/", { email, full_name, login_expires_on });
 export const listRoles = () => apiGet<Role[]>("/roles/");
 export const listDivisions = () => apiGet<Division[]>("/divisions/");
 export const getAccessGrid = (id: number) => apiGet<AccessGrid>(`/users/${id}/access/`);
@@ -138,8 +143,11 @@ export const copyAccess = (id: number, source_user: number, reason: string) =>
   });
 export const deactivateUser = (id: number, reason: string) =>
   apiPost<UserRecord>(`/users/${id}/deactivate/`, { reason });
-export const reactivateUser = (id: number) =>
-  apiSend<UserRecord>("PATCH", `/users/${id}/`, { is_active: true });
+export const reactivateUser = (id: number, login_expires_on?: string) =>
+  apiSend<UserRecord>("PATCH", `/users/${id}/`, login_expires_on ? { is_active: true, login_expires_on } : { is_active: true });
+/** A new expiry date; an expired login works again at once (owner, 26 Dec 2026). */
+export const setLoginExpiry = (id: number, login_expires_on: string) =>
+  apiSend<UserRecord>("PATCH", `/users/${id}/`, { login_expires_on });
 export const getReview = () => apiGet<{ period: string; rows: ReviewRow[] }>("/access-review/");
 export const recordReview = (user: number, outcome: "confirmed" | "changed", note = "") =>
   apiPost<{ period: string; rows: ReviewRow[] }>("/access-review/", { user, outcome, note });

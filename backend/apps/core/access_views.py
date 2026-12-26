@@ -8,7 +8,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import access, access_admin, password_resets
+from . import access, access_admin, login_expiry, password_resets
 from .access_defaults import ACTIONS, AREAS, LEVELS
 from .access_serializers import (
     CopyAccessInput,
@@ -202,6 +202,10 @@ class UserListView(APIView):
                 {"detail": "A user with this email already exists."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        try:
+            expires_on = login_expiry.check_new_date(data.validated_data["login_expires_on"])
+        except access.AccessError as error:
+            return _error(error)
         temporary_password = secrets.token_urlsafe(12)
         with audit_context("user_created"):
             user = User.objects.create_user(
@@ -211,6 +215,7 @@ class UserListView(APIView):
                 must_change_password=True,
                 # Off until the Admin has given roles and divisions and activates the account.
                 is_active=False,
+                login_expires_on=expires_on,
             )
         body = UserSerializer(user).data
         body["temporary_password"] = temporary_password  # shown once, never stored in clear
@@ -225,10 +230,20 @@ class UserDetailView(APIView):
     def get(self, request, pk):
         return Response(UserSerializer(get_object_or_404(User, pk=pk)).data)
 
+    @transaction.atomic
     def patch(self, request, pk):
         user = get_object_or_404(User, pk=pk)
         data = UserUpdateInput(data=request.data)
         data.is_valid(raise_exception=True)
+        if "login_expires_on" in data.validated_data:
+            # A new date brings an expired login back (owner, 26 Dec 2026).
+            try:
+                login_expiry.set_expiry(
+                    request.user, user, data.validated_data.pop("login_expires_on")
+                )
+            except access.AccessError as error:
+                own = user.pk == request.user.pk
+                return _error(error, status.HTTP_403_FORBIDDEN if own else 400)
         if user.pk == request.user.pk and data.validated_data.get("is_active") is False:
             return Response(
                 {"detail": "You cannot deactivate your own account."},

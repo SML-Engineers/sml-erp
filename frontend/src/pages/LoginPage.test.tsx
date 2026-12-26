@@ -93,3 +93,42 @@ test("shows no reason after an ordinary sign-out", async () => {
   expect(await screen.findByRole("button", { name: "Sign in" })).toBeInTheDocument();
   expect(screen.queryByRole("status", { name: "Why you were signed out" })).not.toBeInTheDocument();
 });
+
+// Login expiry dates (owner, 26 Dec 2026).
+test("says to contact the Admin when the login expired while signed in", async () => {
+  mockApi({
+    "GET /api/v1/auth/me/": {
+      body: {
+        authenticated: false,
+        two_factor_pending: false,
+        signed_out_reason: "expired",
+        expired_message: "Your login expired on 25 December 2026. Please contact the Admin to reactivate your account.",
+      },
+    },
+  });
+  renderAt("/login", <LoginPage />);
+
+  expect(await screen.findByRole("alert", { name: "Your login has expired" })).toHaveTextContent(
+    "Please contact the Admin to reactivate your account.",
+  );
+  expect(screen.queryByRole("status", { name: "Why you were signed out" })).not.toBeInTheDocument();
+});
+
+test("shows the contact-the-Admin message when an expired login signs in", async () => {
+  mockApi({
+    "POST /api/v1/auth/login/": {
+      status: 403,
+      body: {
+        status: "expired",
+        detail: "Your login expired on 25 December 2026. Please contact the Admin to reactivate your account.",
+      },
+    },
+  });
+  renderAt("/login", <LoginPage />);
+
+  fill("Email", "clerk@sml.lk");
+  fill("Password", "right-password");
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Please contact the Admin to reactivate your account.");
+});

@@ -54,6 +54,8 @@ class RoleInput(serializers.Serializer):
 class UserSerializer(serializers.ModelSerializer):
     roles = serializers.SerializerMethodField()
     pending_roles = serializers.SerializerMethodField()
+    # admin, missing, expired, expiring or ok (apps.core.login_expiry).
+    login_expiry_state = serializers.SerializerMethodField()
     divisions = serializers.SlugRelatedField(many=True, read_only=True, slug_field="code")
 
     class Meta:
@@ -72,7 +74,14 @@ class UserSerializer(serializers.ModelSerializer):
             "pending_roles",
             "last_login",
             "date_joined",
+            "login_expires_on",
+            "login_expiry_state",
         ]
+
+    def get_login_expiry_state(self, user):
+        from .login_expiry import state
+
+        return state(user)
 
     def get_roles(self, user):
         return [
@@ -94,11 +103,19 @@ class UserSerializer(serializers.ModelSerializer):
 class UserCreateInput(serializers.Serializer):
     email = serializers.EmailField()
     full_name = serializers.CharField(max_length=150)
+    # Owner, 26 Dec 2026: given when the login is made; not used once the person is an Admin.
+    login_expires_on = serializers.DateField(
+        error_messages={
+            "required": "Give the date the login expires.",
+            "null": "Give the date the login expires.",
+        }
+    )
 
 
 class UserUpdateInput(serializers.Serializer):
     full_name = serializers.CharField(max_length=150, required=False)
     is_active = serializers.BooleanField(required=False)
+    login_expires_on = serializers.DateField(required=False)
 
 
 class UserRolesInput(serializers.Serializer):

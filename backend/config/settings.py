@@ -176,6 +176,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.core.tasks.notify_expired_access",
         "schedule": crontab(hour=0, minute=10),
     },
+    # Logins expiring within a week (owner, 26 Dec 2026): the person and the Admins are told.
+    "warn-expiring-logins": {
+        "task": "apps.core.tasks.warn_expiring_logins",
+        "schedule": crontab(hour=7, minute=30),
+    },
     "deactivate-inactive-accounts": {
         "task": "apps.core.tasks.deactivate_inactive_accounts",
         "schedule": crontab(hour=0, minute=20),

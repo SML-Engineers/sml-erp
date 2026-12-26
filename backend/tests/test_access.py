@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 
 from apps.core import access
 from apps.core.access_defaults import AREAS, STANDARD_ROLES_V1, TEAM_LEADER_ROLE_V1
-from apps.core.models import AuditEvent, Division, Role, User, UserRole
+from apps.core.models import AccessOverride, AuditEvent, Division, Role, User, UserRole
 from apps.core.permissions import AreaAccess
 
 from .conftest import PASSWORD
@@ -26,6 +26,15 @@ def person(email, *role_codes, divisions=(), all_divisions=False):
         UserRole.objects.create(user=user, role=Role.objects.get(code=code))
     user.divisions.set(Division.objects.filter(code__in=divisions))
     return User.objects.get(pk=user.pk)
+
+
+def may_download(user):
+    """Give this person the Download reports right, as the Admin would (owner, 25 Dec 2026)."""
+    AccessOverride.objects.create(
+        user=user, action="download_reports", effect="grant", reason="test", created_by=user
+    )
+    user.__dict__.pop("_effective_access", None)  # worked out before the grant
+    return user
 
 
 def as_user(user):
@@ -100,7 +109,9 @@ def test_auditor_reads_everything_and_changes_nothing():
         assert not rights.has(area, "enter")
         assert not rights.has(area, "approve")
         assert not rights.has(area, "manage")
-    assert rights.actions == set()
+    # Owner, 25 Dec 2026: the auditor sees every report but downloads none.
+    assert all(a.startswith("report_") for a in rights.actions)
+    assert "report_financial" in rights.actions and "download_reports" not in rights.actions
 
 
 def test_manage_includes_enter_and_view():

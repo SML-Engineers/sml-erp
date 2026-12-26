@@ -14,7 +14,7 @@ from apps.payments import services as payments
 from apps.vouchers import services
 from apps.vouchers.services import CodingInput, LineInput
 
-from .test_access import as_user, person
+from .test_access import as_user, may_download, person
 from .test_voucher_amendments import approved
 from .test_vouchers import attach, draft, payee, ws
 
@@ -82,7 +82,7 @@ def test_the_voucher_list_exports_to_excel_and_pdf(clerk, accountant):
 def test_the_approved_list_by_date_and_division(clerk, accountant, director, cashier):
     voucher = approved(clerk, accountant, director)
     submitted(clerk, "S0009")  # not approved: not on the list
-    client = as_user(cashier)
+    client = as_user(may_download(cashier))
     rows = client.get(f"/api/v1/vouchers/reports/approved/?from={TODAY}&to={TODAY}").json()
     assert [(r["number"], r["approved_by"], r["paid"]) for r in rows] == [
         (voucher.number, director.full_name, "0.00")
@@ -130,7 +130,9 @@ def test_the_approval_history_of_one_voucher(clerk, accountant, director):
         (1, "Cancellation: submitted", accountant.full_name),
     ]
     assert rows[-1]["reason"] == "Supplier will not deliver"
-    exported = as_user(clerk).get(f"/api/v1/vouchers/{voucher.pk}/history/?export=xlsx")
+    exported = as_user(may_download(clerk)).get(
+        f"/api/v1/vouchers/{voucher.pk}/history/?export=xlsx"
+    )
     assert list(sheet(exported).values)[0][0] == f"Approval history of voucher {voucher.number}"
 
 
@@ -156,7 +158,7 @@ def test_payments_by_period_export(clerk, accountant, director, cashier):
     payments.record(
         cashier, voucher, account=bank, method="cheque", amount="400.00", payment_date=TODAY
     )
-    client = as_user(cashier)
+    client = as_user(may_download(cashier))
     rows = list(sheet(client.get(f"/api/v1/payments/?from={TODAY}&to={TODAY}&export=xlsx")).values)
     assert rows[1][0] == f"Supplier payments, {TODAY} to {TODAY}"
     assert rows[4][2] == voucher.number and rows[4][5] == "Cheque" and rows[4][-1] == 400

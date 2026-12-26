@@ -312,6 +312,18 @@ class CustomerGlanceView(_Receivables):
         from . import customer_glance
 
         try:
-            return Response(customer_glance.glance(request.user, pk))
+            body = customer_glance.glance(request.user, pk)
         except customer_glance.GlanceError as error:
             return Response({"detail": str(error)}, status=status.HTTP_404_NOT_FOUND)
+        fmt = exports.wanted(request)
+        if fmt:
+            # Owner, 25 Dec 2026: what the page shows, for those who may download.
+            return exports.sections_response(
+                fmt,
+                request,
+                title="Customer at a glance",
+                subtitle=f"As at {timezone.localdate():%d/%m/%Y}",
+                sections=exports.auto_sections(body),
+                filename="customer-glance",
+            )
+        return Response(body)

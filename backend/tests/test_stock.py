@@ -21,7 +21,7 @@ from apps.masters.models import Currency, Supplier
 from apps.purchasing import orders
 from apps.purchasing.orders import LineInput as POLine
 
-from .test_access import as_user, person
+from .test_access import as_user, may_download, person
 
 pytestmark = pytest.mark.django_db
 
@@ -285,7 +285,7 @@ def test_the_api_shows_stock_on_hand_and_movements(buyer, director, stores, qc, 
     row = next(r for r in seen["rows"] if r["store"]["code"] == "IM-MAIN")
     assert (row["quantity"], row["value"], row["average_cost"]) == ("75.000", None, None)
     assert {m["value"] for m in as_user(planner).get("/api/v1/stock/movements/").json()} == {None}
-    sheet = as_user(planner).get("/api/v1/stock/?export=xlsx")
+    sheet = as_user(may_download(planner)).get("/api/v1/stock/?export=xlsx")
     assert sheet.status_code == 200
     content = b"".join(sheet.streaming_content) if sheet.streaming else sheet.content
     cells = {

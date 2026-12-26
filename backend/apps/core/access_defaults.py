@@ -32,7 +32,7 @@ AREAS = {
 }
 
 LEVELS = {
-    "view": "View: read, search, print and export",
+    "view": "View: read, search and print (downloads need the Download reports right)",
     "enter": "Enter: create and edit own records, and submit them",
     "approve": "Approve: review, approve, return or reject at the role's level",
     "manage": "Manage: full maintenance of the area's records or settings",
@@ -65,6 +65,12 @@ ACTIONS = {
     "edit_print_templates": "Change the layout of printed documents",
     "raise_purchase_requests": "Raise purchase requests",
 }
+
+# Owner, 25 Dec 2026 (core migration 0046): a "See report" right per report page and the
+# Download reports right (apps.core.report_rights).
+from .report_rights import ACTIONS as _REPORT_ACTIONS  # noqa: E402
+
+ACTIONS.update(_REPORT_ACTIONS)
 
 # Access that counts as sensitive (spec 1.3): an override granting it needs the Director.
 # Entering supplier payments or customer receipts moves money, so a grant of it needs the

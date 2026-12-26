@@ -25,3 +25,6 @@ export function worksIn(access: Access | undefined, divisionCode: string): boole
   if (!access) return false;
   return access.divisions === "all" || access.divisions.includes(divisionCode);
 }
+
+/** Owner, 25 Dec 2026: downloading reports and lists is a right of its own. */
+export const DOWNLOAD_REPORTS = "download_reports";

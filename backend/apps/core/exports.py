@@ -213,7 +213,11 @@ def response(
     fmt: str, *, title, subtitle, columns, rows, filename, user, totals: bool = True
 ) -> HttpResponse:
     """The report as a download: fmt is "xlsx" or "pdf". Rows with STRONG set print in bold
-    (subtotals); totals=False leaves out the summed foot line (e.g. a balance sheet)."""
+    (subtotals); totals=False leaves out the summed foot line (e.g. a balance sheet).
+    Refused without the Download reports right (owner, 25 Dec 2026)."""
+    from .report_rights import check_download
+
+    check_download(user)
     if fmt == "xlsx":
         content, kind = xlsx(title, subtitle, columns, rows, totals), XLSX
     else:
@@ -234,3 +238,140 @@ def period_words(start, end) -> str:
     if end:
         return f"up to {end:%d/%m/%Y}"
     return "all dates"
+
+
+def wanted(request) -> str | None:
+    """The download asked for (?export=xlsx|pdf), or None for the page's own JSON."""
+    fmt = (request.query_params.get("export") or "").lower()
+    return fmt if fmt in FORMATS else None
+
+
+def table(fmt, request, *, title, subtitle, spec, rows, filename, totals=False) -> HttpResponse:
+    """A download from a column spec of (key, title, kind) tuples (owner, 25 Dec 2026: the
+    reports that had none)."""
+    columns = [Column(key, name, kind) for key, name, kind in spec]
+    return response(
+        fmt,
+        title=title,
+        subtitle=subtitle,
+        columns=columns,
+        rows=rows,
+        filename=filename,
+        user=request.user,
+        totals=totals,
+    )
+
+
+# --- Reports of several parts (owner, 25 Dec 2026: the company snapshot, customer at a glance) --
+
+_WORDS = {"lkr": "LKR", "pct": "%", "h": "hours", "qty": "quantity", "id": "ID"}
+_DECIMAL = re.compile(r"^-?\d+(\.\d+)?$")
+
+
+def _title(key: str) -> str:
+    words = [_WORDS.get(w, w) for w in key.split("_")]
+    text = " ".join(words)
+    return text[:1].upper() + text[1:]
+
+
+def _scalar(value) -> bool:
+    return value is None or isinstance(value, (str, int, float, Decimal, bool, date))
+
+
+def _kind(values: list) -> str:
+    seen = [v for v in values if v not in (None, "")]
+    if seen and all(
+        isinstance(v, (int, Decimal))
+        and not isinstance(v, bool)
+        or (isinstance(v, str) and _DECIMAL.match(v))
+        for v in seen
+    ):
+        return "number"
+    return "text"
+
+
+def _show(value):
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    return value
+
+
+def auto_sections(body: dict, heading: str = "") -> list[tuple[str, list[Column], list[dict]]]:
+    """A page's reply as tables: its single figures as Item | Figure, each list of records as
+    a table of its plain fields (ids left out), nested parts under their own headings."""
+    out = []
+    figures = []
+    for key, value in body.items():
+        name = f"{heading}: {_title(key)}" if heading else _title(key)
+        if key == "id" or key.endswith("_id"):
+            continue
+        if _scalar(value):
+            figures.append({"item": _title(key), "figure": _show(value)})
+        elif isinstance(value, dict):
+            out += auto_sections(value, name)
+        elif isinstance(value, list) and value and all(isinstance(v, dict) for v in value):
+            keys = [
+                k
+                for k in value[0]
+                if k != "id" and not k.endswith("_id") and all(_scalar(v.get(k)) for v in value)
+            ]
+            columns = [Column(k, _title(k), _kind([v.get(k) for v in value])) for k in keys]
+            rows = [{k: _show(v.get(k)) for k in keys} for v in value]
+            out.append((name, columns, rows))
+        elif isinstance(value, list) and value and all(_scalar(v) for v in value):
+            figures.append({"item": _title(key), "figure": ", ".join(str(v) for v in value)})
+    if figures:
+        columns = [Column("item", "Item", "text", 2), Column("figure", "Figure", "text", 1)]
+        out.insert(0, (heading or "Summary", columns, figures))
+    return out
+
+
+def sections_response(fmt, request, *, title, subtitle, sections, filename) -> HttpResponse:
+    """Several tables as one download: a sheet each in Excel, one after another in the PDF."""
+    from .report_rights import check_download
+
+    check_download(request.user)
+    if fmt == "xlsx":
+        book = Workbook()
+        book.remove(book.active)
+        used = set()
+        for heading, columns, rows in sections:
+            name = re.sub(r"[\\/*?:\[\]]", "", heading)[:28] or "Sheet"
+            base, n = name, 2
+            while name in used:
+                name, n = f"{base[:25]} {n}", n + 1
+            used.add(name)
+            sheet = book.create_sheet(name)
+            sheet.append([title])
+            sheet["A1"].font = Font(bold=True, size=13)
+            sheet.append([f"{subtitle} · {heading}"])
+            sheet.append([])
+            sheet.append([c.title for c in columns])
+            for cell in sheet[4]:
+                cell.font = Font(bold=True)
+            for row in rows:
+                sheet.append([_value(row.get(c.key), c.kind) for c in columns])
+            for index, column in enumerate(columns, start=1):
+                sheet.column_dimensions[get_column_letter(index)].width = max(
+                    12, min(45, 14 * column.width)
+                )
+        if not sections:
+            book.create_sheet("Report").append([title, "Nothing to show."])
+        out = io.BytesIO()
+        book.save(out)
+        reply = HttpResponse(out.getvalue(), content_type=XLSX)
+    else:
+        parts = [
+            pdf(f"{title} · {heading}", subtitle, columns, rows, request.user.full_name, False)
+            for heading, columns, rows in sections
+        ] or [pdf(title, subtitle, [Column("x", "")], [], request.user.full_name, False)]
+        from pypdf import PdfWriter
+
+        writer = PdfWriter()
+        for part in parts:
+            writer.append(io.BytesIO(part))
+        out = io.BytesIO()
+        writer.write(out)
+        reply = HttpResponse(out.getvalue(), content_type="application/pdf")
+    reply["Content-Disposition"] = f'attachment; filename="{filename}.{fmt}"'
+    return reply

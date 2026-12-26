@@ -8,6 +8,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core import exports
 from apps.core.access import has_access
 from apps.core.permissions import AreaAccess, IsFullyAuthenticated
 
@@ -90,8 +91,32 @@ class MachineHoursView(_MachineTime):
             today = timezone.localdate()
             start = date.fromisoformat(q.get("start") or today.replace(day=1).isoformat())
             end = date.fromisoformat(q.get("end") or today.isoformat())
-            return Response(machine_hours.report(request.user, start, end, q.get("by") or "day"))
+            body = machine_hours.report(request.user, start, end, q.get("by") or "day")
         except ValueError:
             return _error("Give the dates as YYYY-MM-DD.")
         except MachineHoursError as error:
             return _error(error)
+        fmt = exports.wanted(request)
+        if fmt:
+            # Owner, 25 Dec 2026: each machine's total, then its periods.
+            rows = []
+            for m in body["machines"]:
+                rows.append(m | {"period": "Total", exports.STRONG: True})
+                rows += [p | {"machine": m["machine"], "name": m["name"]} for p in m["periods"]]
+            return exports.table(
+                fmt,
+                request,
+                title="Machine hours",
+                subtitle=f"{start:%d/%m/%Y} to {end:%d/%m/%Y}, by {body['by']}",
+                spec=[
+                    ("machine", "Machine", "text"),
+                    ("name", "Name", "text"),
+                    ("period", "Period", "text"),
+                    ("hours", "Hours run", "number"),
+                    ("downtime_hours", "Downtime hours", "number"),
+                    ("utilisation", "Utilisation %", "number"),
+                ],
+                rows=rows,
+                filename="machine-hours",
+            )
+        return Response(body)

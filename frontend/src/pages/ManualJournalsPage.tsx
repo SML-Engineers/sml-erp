@@ -9,6 +9,7 @@ import { listDeletedManualJournals, withDeleted } from "../api/deletedDrafts";
 import DataTable from "../components/DataTable";
 import { formatDecimal } from "../lib/decimal";
 import { formatDateTime } from "../lib/time";
+import Downloadable from "../components/Downloadable";
 
 /** Manual journals (P2-01): typed by the Accountant, posted only after the Director approves. */
 export default function ManualJournalsPage({ me }: { me: CurrentUser }) {
@@ -60,12 +61,14 @@ export default function ManualJournalsPage({ me }: { me: CurrentUser }) {
           <input type="checkbox" checked={waiting === "me"} onChange={(e) => set("waiting", e.target.checked ? "me" : "")} />{" "}
           {t("quotations.waitingForMe")}
         </label>
-        <a className="button-link secondary" href={manualJournalsExportUrl("xlsx")}>
-          Excel
-        </a>
-        <a className="button-link secondary" href={manualJournalsExportUrl("pdf")}>
-          PDF
-        </a>
+        <Downloadable>
+          <a className="button-link secondary" href={manualJournalsExportUrl("xlsx")}>
+            Excel
+          </a>
+          <a className="button-link secondary" href={manualJournalsExportUrl("pdf")}>
+            PDF
+          </a>
+        </Downloadable>
       </div>
       {shown && (
         <DataTable

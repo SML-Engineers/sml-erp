@@ -14,7 +14,7 @@ from apps.sales.orders import Delivery
 from apps.sales.orders import LineInput as OrderLine
 from apps.sales.services import LineInput
 
-from .test_access import as_user, person
+from .test_access import as_user, may_download, person
 
 pytestmark = pytest.mark.django_db
 
@@ -282,7 +282,7 @@ def test_the_dashboard_agrees_with_the_reports(executive, director, unilever):
 
 def test_the_api_gives_rows_and_downloads(executive, director, unilever):
     approved(executive, director, unilever)
-    client = as_user(executive)
+    client = as_user(may_download(executive))
     body = client.get("/api/v1/sales/reports/register/?status=approved").json()
     assert [r["status_code"] for r in body["rows"]] == ["approved"]
     assert body["summary"][0]["count"] == 1
@@ -305,7 +305,7 @@ def test_the_register_downloads_one_salespersons_quotations(
 
     quote(executive, unilever)
     quote(colleague, unilever, price="1.00")
-    client = as_user(manager)
+    client = as_user(may_download(manager))
     url = f"/api/v1/sales/reports/register/?salesperson={colleague.pk}&status=draft"
     body = client.get(url).json()
     assert [r["salesperson"] for r in body["rows"]] == [colleague.full_name]
@@ -333,7 +333,7 @@ def test_the_register_download_uses_the_screens_words_and_names_its_filters(
     won = approved(executive, director, unilever)
     workflow.mark_sent(executive, won)
     workflow.record_outcome(executive, won, accepted=True, reason="price")
-    client = as_user(manager)
+    client = as_user(may_download(manager))
     xlsx = client.get("/api/v1/sales/reports/register/?status=accepted&export=xlsx")
     sheet = openpyxl.load_workbook(io.BytesIO(xlsx.content)).active
     cells = [str(c) for row in sheet.iter_rows(values_only=True) for c in row if c]

@@ -23,6 +23,10 @@ class IsFullyAuthenticated(BasePermission):
         pending = setup_requirements(user)
         if pending:
             raise PermissionDenied(detail=_MESSAGES[pending[0]], code=pending[0])
+        # Owner, 25 Dec 2026: each report page needs its own "See report" right.
+        from .report_rights import check_report
+
+        check_report(request)
         return True
 
 

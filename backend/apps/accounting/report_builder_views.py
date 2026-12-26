@@ -111,6 +111,9 @@ class EmailView(_Builder):
             return _error(error)
 
     def post(self, request):
+        from apps.core.report_rights import check_download
+
+        check_download(request.user)  # an emailed report is a download (owner, 25 Dec 2026)
         data = request.data
         try:
             d = rb.parse(request.user, data.get("definition"))

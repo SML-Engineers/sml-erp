@@ -20,6 +20,7 @@ import {
   type Schedule,
 } from "../api/reportBuilder";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
+import Downloadable from "../components/Downloadable";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -499,15 +500,17 @@ function Result({ result, def, name }: { result: ReportResult; def: Definition; 
     <section className="panel" aria-label={t("rb.result")}>
       <h2>
         {name || t("rb.result")}{" "}
-        <a className="button-link secondary small" href={reportExportUrl(def, "xlsx", name)}>
-          Excel
-        </a>{" "}
-        <a className="button-link secondary small" href={reportExportUrl(def, "pdf", name)}>
-          PDF
-        </a>{" "}
-        <button type="button" className="small secondary" onClick={() => draft.mutate()}>
-          {t("rb.email")}
-        </button>
+        <Downloadable>
+          <a className="button-link secondary small" href={reportExportUrl(def, "xlsx", name)}>
+            Excel
+          </a>{" "}
+          <a className="button-link secondary small" href={reportExportUrl(def, "pdf", name)}>
+            PDF
+          </a>{" "}
+          <button type="button" className="small secondary" onClick={() => draft.mutate()}>
+            {t("rb.email")}
+          </button>
+        </Downloadable>
       </h2>
       {result.truncated && <p className="notice">{t("rb.truncated", { count: String(result.count) })}</p>}
       {mailOpen && (

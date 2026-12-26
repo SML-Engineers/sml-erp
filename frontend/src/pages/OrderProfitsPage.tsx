@@ -16,6 +16,7 @@ import {
 } from "../api/orderProfits";
 import { RagTag } from "../components/OrderProfitPanel";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
+import ExportLinks from "../components/ExportLinks";
 
 const money = (value: string | null) => (value === null ? "–" : formatDecimal(value));
 
@@ -105,6 +106,7 @@ export default function OrderProfitsPage() {
           {t("profit.dueBy")}
           <input type="date" value={dueBy} onChange={(e) => setDueBy(e.target.value)} />
         </label>
+        <ExportLinks path="/order-profits/" params={{ state, division, due_by: dueBy }} label={t("profit.pageTitle")} />
       </div>
       <ErrorLine error={found.error} />
       {found.data && (
@@ -184,6 +186,7 @@ export default function OrderProfitsPage() {
             {t("profit.to")}
             <input type="date" value={end} onChange={(e) => e.target.value && setEnd(e.target.value)} />
           </label>
+          <ExportLinks path="/order-profits/moulding/" params={{ start, end }} label={t("profit.moulding")} />
         </div>
         <ErrorLine error={moulding.error} />
         {moulding.data &&
@@ -338,6 +341,7 @@ function ClosedOrdersPanel() {
             ))}
           </select>
         </label>
+        <ExportLinks path="/order-profits/closed/margins/" params={{ by, start, end }} label={t("closedOrders.title")} />
       </div>
       <ErrorLine error={margins.error ?? accuracy.error} />
       {m &&
@@ -390,6 +394,7 @@ function ClosedOrdersPanel() {
       {a && a.orders > 0 && (
         <>
           <h3>{t("closedOrders.accuracy")}</h3>
+          <ExportLinks path="/order-profits/closed/accuracy/" params={{ start, end }} label={t("closedOrders.accuracy")} />
           <p className="muted">{t("closedOrders.accuracyHelp", { count: a.orders })}</p>
           <div className="table-wrap">
             <table aria-label={t("closedOrders.accuracy")}>

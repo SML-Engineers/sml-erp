@@ -670,6 +670,13 @@ Status: `[ ]` to do · `[x]` done
   purchasing, Inventory, Production, Human resources, with the report builder and report packs
   on top. Paths and access rules are unchanged: old links still work, and each user sees only
   the reports their role allows.
+- [x] **P2-26j Who sees each report and who downloads** (spec 1.2; owner, 25 Dec 2026)
+  A "See report" right per report page (given per role or per person; every role that could
+  open a report keeps it at the start) and a "Download reports" right for Excel, PDF and
+  emailed reports, held at the start by the Director and the Accountant only. Checked on the
+  server; the screen hides what the person may not use, and the Reports menu goes when they
+  have no reports. Excel and PDF added to WIP, production reports, OEE, machine hours, order
+  profitability, the company snapshot and customer at a glance.
 
 - [x] **P2-27 Pay Now and invoice tracking** (spec 7A)
   The emailed invoice links to a customer page with the PDF, a Pay Now button through a Sri

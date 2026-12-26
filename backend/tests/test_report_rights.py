@@ -65,7 +65,9 @@ def test_every_role_keeps_the_reports_it_saw_before():
     hr = access.effective_access(person("hr@sml.lk", "hr_payroll_officer", all_divisions=True))
     assert hr.can("report_payroll") and not hr.can("report_financial")
     auditor = access.effective_access(person("a@sml.lk", "auditor", all_divisions=True))
-    assert all(auditor.can(f"report_{key}") for key in REPORTS)
+    assert all(auditor.can(f"report_{key}") for key in REPORTS if key != "snapshot")
+    # Owner, 26 Dec 2026: the Company snapshot is for selected people only.
+    assert not auditor.can("report_snapshot")
 
 
 def test_each_report_address_belongs_to_one_report():

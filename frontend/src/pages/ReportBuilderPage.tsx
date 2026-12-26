@@ -500,7 +500,7 @@ function Result({ result, def, name }: { result: ReportResult; def: Definition; 
     <section className="panel" aria-label={t("rb.result")}>
       <h2>
         {name || t("rb.result")}{" "}
-        <Downloadable>
+        <Downloadable report="report_builder">
           <a className="button-link secondary small" href={reportExportUrl(def, "xlsx", name)}>
             Excel
           </a>{" "}

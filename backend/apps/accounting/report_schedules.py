@@ -167,7 +167,7 @@ def send_one(schedule: ReportSchedule, today: date) -> tuple[int, list[str]]:
     for person in schedule.recipients.filter(is_active=True).order_by("full_name"):
         # Owner, 25 Dec 2026: the file goes only to people who may see the report builder's
         # reports and download them.
-        if not (may_see(person, "report_builder") and may_download(person)):
+        if not (may_see(person, "report_builder") and may_download(person, "report_builder")):
             notes.append(f"{person.full_name}: not sent (no right to download reports)")
             continue
         try:

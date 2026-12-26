@@ -173,7 +173,7 @@ export default function PurchasingReportsPage() {
             </label>
           </>
         )}
-        <Downloadable>
+        <Downloadable report="purchasing">
           <span className="export-links">
             <a href={reportExportUrl(tab.report, filters, "xlsx")}>Excel</a> · <a href={reportExportUrl(tab.report, filters, "pdf")}>PDF</a>
           </span>

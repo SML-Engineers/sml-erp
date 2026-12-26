@@ -185,3 +185,118 @@ def test_customer_at_a_glance_downloads(director, auditor):
     }
     assert any("Unilever" in c for c in cells)
     assert as_user(director).get(path, {"export": "pdf"})["Content-Type"] == "application/pdf"
+
+
+# --- Download rights report by report (owner, 26 Dec 2026) ------------------------------
+
+
+def grant(user, action):
+    AccessOverride.objects.create(
+        user=user, action=action, effect="grant", reason="test", created_by=user
+    )
+
+
+def test_a_download_right_for_one_report_downloads_that_report_only(auditor):
+    grant(auditor, "download_tax")
+    api = as_user(User.objects.get(pk=auditor.pk))
+    assert api.get("/api/v1/tax-reports/vat/", {"export": "xlsx"}).status_code == 200
+    refused = api.get(TB, {"export": "xlsx"})
+    assert refused.status_code == 403 and refused.json()["detail"] == DOWNLOAD_REFUSED
+    # A list that is not a report needs the right for all reports and lists.
+    assert api.get("/api/v1/vouchers/", {"export": "xlsx"}).status_code == 403
+
+
+def test_someone_with_one_report_download_cannot_email_report_builder_reports(auditor):
+    grant(auditor, "download_tax")
+    api = as_user(User.objects.get(pk=auditor.pk))
+    assert api.post("/api/v1/report-builder/email/", {}, format="json").status_code == 403
+    grant(auditor, "download_report_builder")
+    fresh = User.objects.get(pk=auditor.pk)
+    from apps.core.report_rights import may_download
+
+    assert may_download(fresh, "report_builder") and not may_download(fresh, "financial")
+
+
+def test_the_screen_knows_which_report_each_download_belongs_to():
+    """The screen's copy of the report addresses (it only hides links) matches the server's."""
+    from pathlib import Path
+
+    from apps.core.report_rights import _PREFIXES
+
+    source = Path(__file__).resolve().parents[2] / "frontend/src/lib/reportPaths.ts"
+    if not source.exists():  # the backend image has no frontend
+        pytest.skip("frontend not here")
+    text = source.read_text()
+    for prefix, key in _PREFIXES:
+        quoted = f'"{key}"' if key else "null"
+        assert f'["{prefix.removeprefix("/api/v1")}", {quoted}]' in text, prefix
+
+
+@pytest.fixture
+def admin():
+    return person("admin@sml.lk", "system_admin", all_divisions=True)
+
+
+def test_the_admin_sets_many_report_rights_of_a_role_at_once(admin):
+    from apps.core.models import AuditEvent, Role
+
+    api = as_user(admin)
+    url = "/api/v1/roles/production_planner/report-rights/"
+    changes = [
+        {"action": "download_planning", "on": True},
+        {"action": "report_planning", "on": True},  # already held: no change
+        {"action": "report_production", "on": False},
+    ]
+    assert api.put(url, {"changes": changes, "reason": ""}, format="json").status_code == 400
+    before = AuditEvent.objects.count()
+    got = api.put(url, {"changes": changes, "reason": "Planner downloads plans"}, format="json")
+    assert got.status_code == 200, got.json()
+    held = set(Role.objects.get(code="production_planner").actions.values_list("action", flat=True))
+    assert "download_planning" in held and "report_planning" in held
+    assert "report_production" not in held
+    assert AuditEvent.objects.count() >= before + 2
+    planner = person("planner@sml.lk", "production_planner", all_divisions=True)
+    rights = access.effective_access(planner)
+    assert rights.can("download_planning") and not rights.can("download_reports")
+    # Only report rights here.
+    other = {"changes": [{"action": "record_payments", "on": True}], "reason": "x"}
+    assert api.put(url, other, format="json").status_code == 400
+    # Only the Admin.
+    clerk = person("clerk@sml.lk", "clerk", all_divisions=True)
+    assert as_user(clerk).put(url, other, format="json").status_code == 403
+
+
+def test_the_admin_sets_many_report_rights_of_one_person_at_once(admin, accountant):
+    api = as_user(admin)
+    url = f"/api/v1/users/{accountant.pk}/report-rights/"
+    changes = [
+        {"action": "download_reports", "on": False},  # from the role: a removal
+        {"action": "download_tax", "on": True},  # a grant
+        {"action": "report_financial", "on": True},  # held already: nothing to do
+    ]
+    got = api.put(url, {"changes": changes, "reason": "Tax only"}, format="json")
+    assert got.status_code == 200, got.json()
+    rights = access.effective_access(User.objects.get(pk=accountant.pk))
+    assert not rights.can("download_reports") and rights.can("download_tax")
+    assert {(o.action, o.effect) for o in accountant.access_overrides.all()} == {
+        ("download_reports", "remove"),
+        ("download_tax", "grant"),
+    }
+    # Giving back what the role gives ends the removal rather than adding a grant.
+    back = {"changes": [{"action": "download_reports", "on": True}], "reason": "Back"}
+    assert api.put(url, back, format="json").status_code == 200
+    assert access.effective_access(User.objects.get(pk=accountant.pk)).can("download_reports")
+    assert not accountant.access_overrides.filter(
+        action="download_reports", revoked_at__isnull=True
+    ).exists()
+    # Nobody changes their own.
+    own = f"/api/v1/users/{admin.pk}/report-rights/"
+    assert api.put(own, back, format="json").status_code == 403
+
+
+def test_the_role_and_person_pages_list_the_reports(admin, accountant):
+    roles = as_user(admin).get("/api/v1/roles/actions/").json()
+    tax = {"key": "tax", "label": "Tax returns", "see": "report_tax", "download": "download_tax"}
+    assert tax in roles["reports"]
+    grid = as_user(admin).get(f"/api/v1/users/{accountant.pk}/access/").json()
+    assert tax in grid["reports"]

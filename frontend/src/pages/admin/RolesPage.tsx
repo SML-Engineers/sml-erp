@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getRoleActions, roleActionsKey, setRoleAction } from "../../api/admin";
+import { DOWNLOAD_REPORTS } from "../../api/access";
+import { getRoleActions, roleActionsKey, setRoleAction, setRoleReportRights } from "../../api/admin";
 import { ApiError } from "../../api/client";
+import ReportRightsGrid from "../../components/ReportRightsGrid";
 
 function ErrorLine({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -34,7 +36,12 @@ export default function RolesPage() {
       setReason("");
     },
   });
-  const chosen = action || data.data?.actions[0]?.action || "";
+  // Report rights have their own grid below (owner, 26 Dec 2026), not this long list.
+  const reportCodes = new Set([DOWNLOAD_REPORTS, ...(data.data?.reports ?? []).flatMap((r) => [r.see, r.download])]);
+  const actions = (data.data?.actions ?? []).filter((a) => !reportCodes.has(a.action));
+  const [reportRole, setReportRole] = useState("");
+  const roleForReports = data.data?.roles.find((r) => r.code === reportRole) ?? data.data?.roles[0];
+  const chosen = action || actions[0]?.action || "";
   const label = data.data?.actions.find((a) => a.action === chosen)?.label ?? "";
   return (
     <main className="page">
@@ -52,7 +59,7 @@ export default function RolesPage() {
                 setPending(null);
               }}
             >
-              {data.data.actions.map((a) => (
+              {actions.map((a) => (
                 <option key={a.action} value={a.action}>
                   {a.label}
                 </option>
@@ -119,6 +126,32 @@ export default function RolesPage() {
               </button>
               <ErrorLine error={save.error} />
             </form>
+          )}
+          <h2>{t("reportRights.title")}</h2>
+          <p className="muted">{t("reportRights.roleHelp")}</p>
+          {roleForReports && (
+            <>
+              <label>
+                {t("rolesPage.role")}
+                <select value={roleForReports.code} onChange={(e) => setReportRole(e.target.value)}>
+                  {data.data.roles.map((r) => (
+                    <option key={r.code} value={r.code}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <ReportRightsGrid
+                key={roleForReports.code}
+                reports={data.data.reports}
+                who={roleForReports.name}
+                has={(code) => roleForReports.actions.includes(code)}
+                save={async (changes, why) => {
+                  const fresh = await setRoleReportRights(roleForReports.code, changes, why);
+                  queryClient.setQueryData(roleActionsKey, fresh);
+                }}
+              />
+            </>
           )}
           <h2>{t("rolesPage.perPerson")}</h2>
           <p className="muted">{t("rolesPage.perPersonHelp")}</p>

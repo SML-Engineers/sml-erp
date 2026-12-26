@@ -14,6 +14,10 @@ const before: RoleActions = {
     { code: "stores", name: "Stores", is_standard: true, actions: ["raise_purchase_requests"] },
   ],
   per_person_only: [{ action: "approve_payments", label: "Approve payments" }],
+  reports: [
+    { key: "financial", label: "Financial reports", see: "report_financial", download: "download_financial" },
+    { key: "tax", label: "Tax reports", see: "report_tax", download: "download_tax" },
+  ],
 };
 
 it("gives a special action to a whole role, with a reason", async () => {
@@ -37,9 +41,9 @@ it("gives a special action to a whole role, with a reason", async () => {
   expect(box).not.toBeChecked();
   expect(screen.getByText("Approve payments")).toBeInTheDocument();
   fireEvent.click(box);
-  const save = screen.getByRole("button", { name: "Save" });
+  const save = screen.getAllByRole("button", { name: "Save" })[0];
   expect(save).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("Reason"), {
+  fireEvent.change(screen.getAllByLabelText("Reason")[0], {
     target: { value: "Planners raise requests for orders" },
   });
   fireEvent.click(save);
@@ -52,4 +56,42 @@ it("gives a special action to a whole role, with a reason", async () => {
       reason: "Planners raise requests for orders",
     },
   ]);
+});
+
+it("sets many report rights of one role together, with one reason (owner, 26 Dec 2026)", async () => {
+  const sent: unknown[] = [];
+  const withReports: RoleActions = {
+    ...before,
+    actions: [...before.actions, { action: "report_tax", label: "See report: Tax reports" }],
+    roles: before.roles.map((r) => (r.code === "planner" ? { ...r, actions: ["report_tax"] } : r)),
+  };
+  mockApi({
+    "GET /api/v1/roles/actions/": { body: withReports },
+    "PUT /api/v1/roles/planner/report-rights/": (body) => {
+      sent.push(body);
+      return { body: withReports };
+    },
+  });
+  renderAt("/admin/roles", <RolesPage />);
+  // Report rights are not in the long list of special actions.
+  await screen.findByRole("checkbox", { name: "Raise purchase requests: Production planner" });
+  expect(screen.queryByRole("option", { name: "See report: Tax reports" })).toBeNull();
+  expect(screen.getByRole("checkbox", { name: "See: Tax reports" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "See: Financial reports" })).not.toBeChecked();
+  // Download ticks See too.
+  fireEvent.click(screen.getByRole("checkbox", { name: "Download: Financial reports" }));
+  expect(screen.getByRole("checkbox", { name: "See: Financial reports" })).toBeChecked();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Download: Tax reports" }));
+  expect(screen.getByText("3 changes for Production planner.")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Planner downloads these" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toEqual({
+    changes: [
+      { action: "download_financial", on: true },
+      { action: "report_financial", on: true },
+      { action: "download_tax", on: true },
+    ],
+    reason: "Planner downloads these",
+  });
 });

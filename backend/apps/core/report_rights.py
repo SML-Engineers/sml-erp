@@ -3,22 +3,25 @@
 - **Seeing a report** is a right of its own, one per report page, given in Roles (and to one
   person in Access overrides): "See report: …". It comes on top of the area access the page
   always needed. When the rights were made, every role that could open a report page kept it
-  (core migration 0046), so nobody lost a report; the Admin takes it away from a role or a
+  (core migration 0049), so nobody lost a report; the Admin takes it away from a role or a
   person. Someone with none of these rights has no Reports menu.
 - **Downloading** (Excel or PDF of a report or a list, emailed report packs and saved
-  reports) is the "download_reports" right. At the start only the Director and the
-  Accountant have it. Without it, a report is read on screen only.
+  reports) is the "download_reports" right, for every report and list. At the start only the
+  Director and the Accountant have it. Without it, a report is read on screen only.
+- **Downloading one report** (owner, 26 Dec 2026): "Download report: …" lets a person
+  download that report alone, so someone can see several reports and download only some.
+  Lists that are not reports (vouchers, stock, items…) still need "download_reports".
 
 Both are checked here, on the server, for every request: `report_for(path)` names the report a
-request belongs to, and `check_download(user)` refuses a download. The screen only hides what
-the server would refuse.
+request belongs to (kept on the user for the rest of the request), and `check_download(user)`
+refuses a download. The screen only hides what the server would refuse.
 """
 
 from rest_framework.exceptions import PermissionDenied
 
 DOWNLOAD = "download_reports"
 DOWNLOAD_REFUSED = (
-    "You can read this report on screen; downloading needs the Download reports right."
+    "You can read this report on screen; downloading it needs a download right from the Admin."
 )
 SEE_REFUSED = "This report is not open to you. The Admin gives reports in Roles."
 
@@ -120,9 +123,15 @@ def action(key: str) -> str:
     return f"report_{key}"
 
 
-ACTIONS = {action(k): f"See report: {v[0]}" for k, v in REPORTS.items()} | {
-    DOWNLOAD: "Download reports and lists (Excel, PDF, emailed reports)"
-}
+def download_action(key: str) -> str:
+    return f"download_{key}"
+
+
+ACTIONS = (
+    {action(k): f"See report: {v[0]}" for k, v in REPORTS.items()}
+    | {DOWNLOAD: "Download all reports and lists (Excel, PDF, emailed reports)"}
+    | {download_action(k): f"Download report: {v[0]}" for k, v in REPORTS.items()}
+)
 
 _PREFIXES = sorted(
     [(p, k) for k, v in REPORTS.items() for p in v[2]] + [(p, None) for p in NOT_REPORTS],
@@ -145,18 +154,27 @@ def may_see(user, key: str) -> bool:
     return effective_access(user).can(action(key))
 
 
-def may_download(user) -> bool:
+_UNSET = object()
+
+
+def may_download(user, key=_UNSET) -> bool:
+    """Whether the person may download report `key` (None: a list that is not a report).
+    Left out, the report of the request being answered."""
     from .access import effective_access
 
-    return effective_access(user).can(DOWNLOAD)
+    if key is _UNSET:
+        key = getattr(user, "_report_key", None)
+    rights = effective_access(user)
+    return rights.can(DOWNLOAD) or (key is not None and rights.can(download_action(key)))
 
 
 def check_report(request) -> None:
     key = report_for(request.path)
+    request.user._report_key = key  # for check_download later in this request
     if key is not None and not may_see(request.user, key):
         raise PermissionDenied(SEE_REFUSED)
 
 
-def check_download(user) -> None:
-    if not may_download(user):
+def check_download(user, key=_UNSET) -> None:
+    if not may_download(user, key):
         raise PermissionDenied(DOWNLOAD_REFUSED)

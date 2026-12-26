@@ -20,7 +20,10 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   // Why this device was signed out, when a newer sign-in on another computer (or phone) ended it.
   const me = useQuery({ queryKey: meQueryKey, queryFn: getMe, retry: false });
-  const replaced = me.data && !me.data.authenticated ? me.data.signed_out_reason : null;
+  const signedOut = me.data && !me.data.authenticated ? me.data : null;
+  const replaced = signedOut?.signed_out_reason === "expired" ? null : signedOut?.signed_out_reason;
+  // Signed out because the login expired while in use: the message to contact the Admin.
+  const expired = signedOut?.signed_out_reason === "expired" ? signedOut.expired_message : null;
 
   async function finish(response: SignInResponse) {
     if (response.status === "two_factor_required") {
@@ -54,6 +57,11 @@ export default function LoginPage() {
       {replaced && (
         <p className="notice" role="status" aria-label={t("login.replacedLabel")}>
           {t(replaced === "phone" ? "login.replacedPhone" : "login.replacedComputer")}
+        </p>
+      )}
+      {expired && !error && (
+        <p className="form-error" role="alert" aria-label={t("login.expiredLabel")}>
+          {expired}
         </p>
       )}
       <form onSubmit={submit} noValidate>

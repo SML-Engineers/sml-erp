@@ -253,7 +253,13 @@ def register_core_models():
 
     register(
         m.User,
-        exclude=("last_login", "totp_last_timestep", "password_changed_at", "date_joined"),
+        exclude=(
+            "last_login",
+            "totp_last_timestep",
+            "password_changed_at",
+            "date_joined",
+            "login_expiry_warned_for",  # bookkeeping for the warning before expiry
+        ),
         secret=("password", "totp_secret_encrypted"),
     )
     register(m.Company, exclude=("updated_at",))

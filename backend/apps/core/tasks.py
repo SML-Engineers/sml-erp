@@ -22,6 +22,13 @@ def deactivate_inactive_accounts() -> list[str]:
 
 
 @shared_task
+def warn_expiring_logins() -> int:
+    from .login_expiry import warn_expiring
+
+    return warn_expiring()
+
+
+@shared_task
 def send_notification_email(notification_id: int) -> bool:
     from .notifications import send_email
 

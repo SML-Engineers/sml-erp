@@ -314,7 +314,9 @@ def test_admin_sets_a_users_divisions(admin):
 
 def test_admin_creates_a_user_with_a_temporary_password(admin):
     response = as_user(admin).post(
-        "/api/v1/users/", {"email": "New@SML.lk", "full_name": "New Person"}, format="json"
+        "/api/v1/users/",
+        {"email": "New@SML.lk", "full_name": "New Person", "login_expires_on": "2099-12-31"},
+        format="json",
     )
     assert response.status_code == 201
     created = User.objects.get(email="new@sml.lk")
@@ -326,7 +328,9 @@ def test_a_new_user_stays_inactive_until_given_roles_and_divisions(admin):
     """Owner's decision (31 Oct 2026): the Admin sets the account up first, then activates it."""
     client = as_user(admin)
     made = client.post(
-        "/api/v1/users/", {"email": "ajith@sml.lk", "full_name": "Ajith"}, format="json"
+        "/api/v1/users/",
+        {"email": "ajith@sml.lk", "full_name": "Ajith", "login_expires_on": "2099-12-31"},
+        format="json",
     ).json()
     assert made["is_active"] is False
     password = made["temporary_password"]

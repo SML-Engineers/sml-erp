@@ -32,6 +32,8 @@ const clerk: UserRecord = {
   roles: [{ code: "clerk", name: "Accounts Clerk", assigned_at: "", reason: "", conflict_warning: "" }],
   last_login: null,
   date_joined: "2026-10-01T00:00:00Z",
+  login_expires_on: "2027-06-30",
+  login_expiry_state: "ok",
 };
 
 const grid: AccessGrid = {
@@ -85,6 +87,7 @@ test("users list shows people and gives a one-time temporary password", async ()
   expect(await screen.findByRole("link", { name: "Nimal Perera" })).toHaveAttribute("href", "/admin/users/7");
   fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "New Person" } });
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@sml.lk" } });
+  fireEvent.change(screen.getByLabelText("Login expires on"), { target: { value: "2027-03-31" } });
   fireEvent.click(screen.getByRole("button", { name: "Create user" }));
   expect(await screen.findByText("Tmp-9x2kLm")).toBeInTheDocument();
   expect(screen.getByText(/stays switched off until you give it roles and divisions/)).toBeInTheDocument();
@@ -252,4 +255,73 @@ test("a new role needs a reason, and saving says so (testing T38)", async () => 
     "/api/v1/users/7/roles/",
     expect.objectContaining({ body: JSON.stringify({ roles: ["clerk", "cashier"], reason: "Leave cover" }) }),
   );
+});
+
+// Login expiry dates (owner, 26 Dec 2026).
+test("a new login is made with its expiry date", async () => {
+  const api = mockApi({
+    "GET /api/v1/users/": { body: [clerk] },
+    "POST /api/v1/users/": { status: 201, body: { ...clerk, id: 8, temporary_password: "Tmp-1" } },
+  });
+  renderAt("/admin/users", <UsersPage me={admin} />);
+  await screen.findByText("Nimal Perera");
+  fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "New Person" } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@sml.lk" } });
+  fireEvent.change(screen.getByLabelText("Login expires on"), { target: { value: "2027-03-31" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create user" }));
+  await screen.findByText("Tmp-1");
+  const call = api.mock.calls.find(([url, init]) => url === "/api/v1/users/" && init?.method === "POST");
+  expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+    email: "new@sml.lk",
+    full_name: "New Person",
+    login_expires_on: "2027-03-31",
+  });
+});
+
+test("the users list shows each login's expiry and which still need a date", async () => {
+  mockApi({
+    "GET /api/v1/users/": {
+      body: [
+        clerk,
+        { ...clerk, id: 8, full_name: "Old Login", login_expires_on: null, login_expiry_state: "missing" },
+        { ...clerk, id: 9, full_name: "Gone", login_expires_on: "2026-12-01", login_expiry_state: "expired" },
+        { ...clerk, id: 10, full_name: "Admin Person", login_expires_on: null, login_expiry_state: "admin" },
+      ],
+    },
+  });
+  renderAt("/admin/users", <UsersPage me={admin} />);
+  await screen.findByText("Old Login");
+  expect(screen.getByText("2027-06-30")).toBeInTheDocument();
+  expect(screen.getByText("No date yet")).toBeInTheDocument();
+  expect(screen.getByText("Expired 2026-12-01")).toBeInTheDocument();
+  expect(screen.getByText("Never (Admin)")).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("1 login has no expiry date yet.");
+});
+
+test("the Admin reactivates an expired login by giving a new date", async () => {
+  const expired: UserRecord = { ...clerk, login_expires_on: "2026-12-01", login_expiry_state: "expired" };
+  const api = mockApi(
+    accessPageApi({
+      "GET /api/v1/users/7/access/": { body: { ...grid, user: expired } },
+      "PATCH /api/v1/users/7/": { body: { ...clerk, login_expires_on: "2027-12-31" } },
+    }),
+  );
+  renderAt("/admin/users/7", <UserAccessPage me={admin} />, "/admin/users/:id");
+
+  expect(await screen.findByText(/The login expired on 2026-12-01\. Nimal Perera is told to contact the Admin/)).toBeInTheDocument();
+  const button = screen.getByRole("button", { name: "Reactivate with this date" });
+  expect(button).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("New expiry date"), { target: { value: "2027-12-31" } });
+  fireEvent.click(button);
+
+  expect(await screen.findByText("Saved. The login now works until the end of 2027-12-31.")).toBeInTheDocument();
+  const call = api.mock.calls.find(([url, init]) => url === "/api/v1/users/7/" && init?.method === "PATCH");
+  expect(JSON.parse(String(call?.[1]?.body))).toEqual({ login_expires_on: "2027-12-31" });
+});
+
+test("an Admin's login shows that it does not expire", async () => {
+  mockApi(accessPageApi({ "GET /api/v1/users/7/access/": { body: { ...grid, user: { ...clerk, login_expiry_state: "admin" } } } }));
+  renderAt("/admin/users/7", <UserAccessPage me={admin} />, "/admin/users/:id");
+  expect(await screen.findByText("This person is an Admin, so their login does not expire.")).toBeInTheDocument();
+  expect(screen.queryByLabelText("New expiry date")).not.toBeInTheDocument();
 });

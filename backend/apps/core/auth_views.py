@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import auth_services as auth
+from . import login_expiry
 from .access_serializers import access_payload
 from .serializers import (
     CodeSerializer,
@@ -53,6 +54,11 @@ def _result_response(result):
         return Response({"status": "ok", "user": _user_payload(result.user)})
     if result.status == "two_factor_required":
         return Response({"status": "two_factor_required"})
+    if result.status == "expired":
+        return Response(
+            {"status": "expired", "detail": login_expiry.expired_message(result.user)},
+            status=status.HTTP_403_FORBIDDEN,
+        )
     if result.status == "locked":
         return Response({"status": "locked", "detail": LOCKED_MESSAGE}, status=429)
     return Response(
@@ -109,14 +115,16 @@ class MeView(APIView):
     def get(self, request):
         if request.user.is_authenticated:
             return Response({"authenticated": True, "user": _user_payload(request.user)})
-        return Response(
-            {
-                "authenticated": False,
-                "two_factor_pending": auth.pending_two_factor_user(request) is not None,
-                # "computer" or "phone" when a newer sign-in on another one ended this one.
-                "signed_out_reason": request.session.get(auth.SESSION_SIGNED_OUT_REASON),
-            }
-        )
+        body = {
+            "authenticated": False,
+            "two_factor_pending": auth.pending_two_factor_user(request) is not None,
+            # "computer" or "phone" when a newer sign-in on another one ended this one, and
+            # "expired" when the login expired while signed in (owner, 26 Dec 2026).
+            "signed_out_reason": request.session.get(auth.SESSION_SIGNED_OUT_REASON),
+        }
+        if body["signed_out_reason"] == "expired":
+            body["expired_message"] = request.session.get(auth.SESSION_EXPIRED_MESSAGE)
+        return Response(body)
 
 
 class TwoFactorSetupView(APIView):

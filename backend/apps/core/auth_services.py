@@ -18,7 +18,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from . import crypto
+from . import crypto, login_expiry
 from .audit import audited
 from .models import LoginEvent, LoginLock, RecoveryCode, User, normalize_email
 
@@ -28,6 +28,7 @@ SESSION_PENDING_AT = "pending_2fa_at"
 SESSION_SIGN_IN_EVENT = "sign_in_event"
 SESSION_DEVICE = "device_kind"
 SESSION_SIGNED_OUT_REASON = "signed_out_reason"
+SESSION_EXPIRED_MESSAGE = "expired_message"
 
 # One computer and one phone at a time (owner, 21 Nov 2026). The browser says what it is;
 # tablets count as phones.
@@ -46,7 +47,7 @@ TWO_FACTOR_SETUP_REQUIRED = "two_factor_setup_required"
 
 @dataclass
 class SignInResult:
-    status: str  # "ok", "two_factor_required", "invalid", "locked"
+    status: str  # "ok", "two_factor_required", "invalid", "locked", "expired"
     user: User | None = None
     requirements: list[str] = field(default_factory=list)
 
@@ -151,6 +152,11 @@ def sign_in(request, email: str, password: str) -> SignInResult:
         _register_failure(request, email, LoginEvent.Outcome.BAD_CREDENTIALS, known)
         return SignInResult("invalid")
 
+    # Only after a correct password, so the message reveals nothing to a stranger.
+    if login_expiry.is_expired(user):
+        record_event(request, email, LoginEvent.Outcome.EXPIRED, user)
+        return SignInResult("expired", user)
+
     if user.two_factor_enabled and _two_factor_on():
         request.session.cycle_key()
         request.session[SESSION_PENDING_USER] = user.pk
@@ -171,6 +177,7 @@ def _complete_sign_in(request, user: User, outcome: str = LoginEvent.Outcome.SUC
     request.session.pop(SESSION_PENDING_USER, None)
     request.session.pop(SESSION_PENDING_AT, None)
     request.session.pop(SESSION_SIGNED_OUT_REASON, None)
+    request.session.pop(SESSION_EXPIRED_MESSAGE, None)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     request.session[SESSION_AUTH_TIME] = timezone.now().isoformat()
     event = record_event(request, user.email, outcome, user)
@@ -205,6 +212,20 @@ def replaced_by_newer_sign_in(request) -> bool:
     return True
 
 
+def ended_by_login_expiry(request) -> bool:
+    """Sign out someone whose login expired while they were signed in (checked on every
+    request, on the server). Their sign-in page then says to contact the Admin."""
+    user = request.user
+    if not user.is_authenticated or not login_expiry.is_expired(user):
+        return False
+    message = login_expiry.expired_message(user)
+    record_event(request, user.email, LoginEvent.Outcome.EXPIRED, user)
+    logout(request)
+    request.session[SESSION_SIGNED_OUT_REASON] = "expired"
+    request.session[SESSION_EXPIRED_MESSAGE] = message
+    return True
+
+
 def pending_two_factor_user(request) -> User | None:
     """The user who entered a correct password and still owes a two-factor code."""
     user_id = request.session.get(SESSION_PENDING_USER)
@@ -227,6 +248,12 @@ def verify_second_factor(request, code: str) -> SignInResult:
     if is_locked(user.email):
         record_event(request, user.email, LoginEvent.Outcome.LOCKED, user)
         return SignInResult("locked")
+
+    if login_expiry.is_expired(user):
+        request.session.pop(SESSION_PENDING_USER, None)
+        request.session.pop(SESSION_PENDING_AT, None)
+        record_event(request, user.email, LoginEvent.Outcome.EXPIRED, user)
+        return SignInResult("expired", user)
 
     user = User.objects.select_for_update().get(pk=user.pk)
     if _verify_totp(user, code):

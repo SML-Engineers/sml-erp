@@ -15,6 +15,7 @@ import {
   listRoles,
   listUsers,
   reactivateUser,
+  setLoginExpiry,
   resetOverrides,
   revokeOverride,
   setUserReportRights,
@@ -31,6 +32,7 @@ import AuditTable from "../../components/AuditTable";
 import PasswordResetPanel from "../../components/PasswordResetPanel";
 import ReportRightsGrid from "../../components/ReportRightsGrid";
 import SectionScopePanel from "../../components/SectionScopePanel";
+import { factoryToday } from "../../lib/time";
 
 const LEVELS: Level[] = ["view", "enter", "approve", "manage"];
 
@@ -231,6 +233,23 @@ function OverrideButton(props: {
   );
 }
 
+/** Where the login's expiry date stands (owner, 26 Dec 2026). */
+function LoginExpiry({ user }: { user: UserRecord }) {
+  const { t } = useTranslation();
+  const date = user.login_expires_on ?? "";
+  if (user.login_expiry_state === "admin") return <p className="muted">{t("access.expiryAdminNote")}</p>;
+  if (user.login_expiry_state === "missing") return <p className="warning-text">{t("access.expiryNone")}</p>;
+  if (user.login_expiry_state === "expired")
+    return (
+      <p className="form-error" role="status">
+        {t("access.expiryExpired", { date, name: user.full_name })}
+      </p>
+    );
+  return (
+    <p className={user.login_expiry_state === "expiring" ? "warning-text" : "muted"}>{t("access.expiryOk", { date })}</p>
+  );
+}
+
 type Change = "deactivate" | "reset" | "copy";
 
 /** Account changes. Deactivate, reset and copy first say exactly what will happen and need a
@@ -243,10 +262,14 @@ function Lifecycle({ user, onDone }: { user: UserRecord; onDone: () => void }) {
   const [asking, setAsking] = useState<Change | null>(null);
   const users = useQuery({ queryKey: ["users"], queryFn: listUsers });
   const from = users.data?.find((u) => String(u.id) === source);
+  const [expiresOn, setExpiresOn] = useState("");
+  const [expirySaved, setExpirySaved] = useState<string | null>(null);
   const act = useMutation({
-    mutationFn: (what: Change | "reactivate"): Promise<unknown> => {
+    mutationFn: (what: Change | "reactivate" | "expiry"): Promise<unknown> => {
+      setExpirySaved(null);
       if (what === "deactivate") return deactivateUser(user.id, reason);
-      if (what === "reactivate") return reactivateUser(user.id);
+      if (what === "reactivate") return reactivateUser(user.id, expiresOn || undefined);
+      if (what === "expiry") return setLoginExpiry(user.id, expiresOn).then(() => setExpirySaved(expiresOn));
       if (what === "reset") return resetOverrides(user.id, reason);
       return copyAccess(user.id, Number(source), reason);
     },
@@ -254,6 +277,7 @@ function Lifecycle({ user, onDone }: { user: UserRecord; onDone: () => void }) {
       setAsking(null);
       setReason("");
       setSource("");
+      setExpiresOn("");
       onDone();
     },
   });
@@ -267,6 +291,25 @@ function Lifecycle({ user, onDone }: { user: UserRecord; onDone: () => void }) {
   return (
     <section className="panel">
       <h2>{t("access.account")}</h2>
+      <LoginExpiry user={user} />
+      {user.login_expiry_state !== "admin" && (
+        <div className="inline-form">
+          <label>
+            {t("access.newExpiry")}
+            <input type="date" value={expiresOn} min={factoryToday()} onChange={(e) => setExpiresOn(e.target.value)} />
+          </label>
+          {user.is_active && (
+            <button type="button" disabled={!expiresOn || act.isPending} onClick={() => act.mutate("expiry")}>
+              {user.login_expiry_state === "expired" ? t("access.reactivateLogin") : t("access.saveExpiry")}
+            </button>
+          )}
+        </div>
+      )}
+      {expirySaved && (
+        <p className="notice" role="status">
+          {t("access.expirySaved", { date: expirySaved })}
+        </p>
+      )}
       <div className="inline-form">
         {user.is_active ? (
           <button type="button" className="danger" onClick={() => ask("deactivate")}>

@@ -210,3 +210,29 @@ test("from the side panel the Director sends a voucher back to the Accountant", 
   expect(await screen.findByText("Voucher WS261029001 was sent back.")).toBeInTheDocument();
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
 });
+
+test("the Accountant codes a voucher first; Approve all leaves it out (catch-up month list)", async () => {
+  const calls = mockApi({
+    "GET /api/v1/vouchers/waiting/": {
+      body: [
+        { ...row(1, "CHQ", "Cheque Payment", "1000.00", "Lanka Steel"), waiting_level: 2, to_code: [] },
+        { ...row(2, "CHQ", "Cheque Payment", "2000.00", "Ceylon Oxygen"), waiting_level: 2, to_code: [1] },
+      ],
+    },
+    "POST /api/v1/vouchers/decisions/": { body: { confirmed: 1, approved: 1, rejected: 0, fully_approved: [] } },
+  });
+  renderAt("/vouchers/approve", <DirectorPage />);
+
+  await screen.findByLabelText("Approve WS261029001");
+  expect(screen.queryByLabelText("Approve WS261029002")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Code first" })).toHaveAttribute("href", "/vouchers/2");
+  fireEvent.click(screen.getByRole("button", { name: "Approve all" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Yes, confirm" }));
+  await waitFor(() =>
+    expect(calls).toHaveBeenCalledWith(
+      "/api/v1/vouchers/decisions/",
+      expect.objectContaining({ body: JSON.stringify({ decisions: [{ id: 1, decision: "approve", reason: "" }] }) }),
+    ),
+  );
+});

@@ -10,6 +10,7 @@ import pytest
 from apps.accounting import catchup
 from apps.accounting.models import Account
 from apps.core.models import Division
+from apps.masters.models import Supplier
 from apps.vouchers import services
 from apps.vouchers.services import CodingInput, LineInput, VoucherError
 
@@ -67,9 +68,9 @@ def past(clerk, day=MAY, invoice_date=date(2026, 5, 3), code="S0001"):
         None,
         voucher_type=vt("CHQ"),
         division=ws(),
-        payee=payee(code=code),
+        payee=Supplier.objects.filter(code=code).first() or payee(code=code),
         description="Steel, May 2026",
-        lines=[LineInput(amount="1000.00", invoice_no="LS-5501", invoice_date=invoice_date)],
+        lines=[LineInput(amount="1000.00", invoice_no=f"LS-{day:%m%d}", invoice_date=invoice_date)],
         past_date=day,
     )
 
@@ -174,3 +175,70 @@ def test_the_clerk_enters_a_past_voucher_through_the_api(clerk, period):
     body = response.json()
     assert body["catch_up"] is True and body["voucher_date"] == "2026-05-12"
     assert Decimal(body["total_amount"]) == Decimal("1000")
+
+
+# --- The month list (P2-30): the Clerk sends a month at once; the Accountant sees what to code
+
+
+def test_the_clerk_sends_a_month_of_drafts_at_once(clerk, accountant, period):
+    first, second = past(clerk), past(clerk, day=date(2026, 5, 20))
+    attach(clerk, first)
+    attach(clerk, second)
+    response = as_user(clerk).post(
+        "/api/v1/vouchers/send/", {"ids": [first.pk, second.pk]}, format="json"
+    )
+    assert response.status_code == 200, response.content
+    assert {fresh(first).status, fresh(second).status} == {"submitted"}
+    rows = as_user(accountant).get("/api/v1/vouchers/waiting/").json()
+    assert [r["to_code"] for r in rows] == [[1], [1]]
+
+
+def test_nothing_is_sent_when_one_is_refused(clerk, period):
+    ready, no_scan = past(clerk), past(clerk, day=date(2026, 5, 20))
+    attach(clerk, ready)
+    response = as_user(clerk).post(
+        "/api/v1/vouchers/send/", {"ids": [ready.pk, no_scan.pk]}, format="json"
+    )
+    assert response.status_code == 400
+    assert list(response.json()["errors"]) == [str(no_scan.pk)]
+    assert fresh(ready).status == "draft" and fresh(no_scan).status == "draft"
+
+
+def test_only_its_creator_sends_a_draft(clerk, period):
+    voucher = past(clerk)
+    attach(clerk, voucher)
+    other = person("clerk2@sml.lk", "clerk", all_divisions=True)
+    response = as_user(other).post("/api/v1/vouchers/send/", {"ids": [voucher.pk]}, format="json")
+    assert response.status_code == 400
+    assert fresh(voucher).status == "draft"
+
+
+def test_the_accountant_approves_a_coded_month_together(clerk, accountant, director, period):
+    first, second = past(clerk), past(clerk, day=date(2026, 5, 20))
+    for voucher in (first, second):
+        attach(clerk, voucher)
+    services.submit_many(clerk, [first.pk, second.pk])
+    services.code_lines(
+        accountant,
+        fresh(first),
+        [CodingInput(line_no=1, account=Account.objects.get(number="6210"), division=ws())],
+    )
+    # One still uncoded: nothing is approved.
+    with pytest.raises(services.BulkRefused):
+        services.decide_many(
+            accountant,
+            [services.Decision(first.pk, "approve"), services.Decision(second.pk, "approve")],
+        )
+    assert fresh(first).status == "submitted"
+    services.code_lines(
+        accountant,
+        fresh(second),
+        [CodingInput(line_no=1, account=Account.objects.get(number="6210"), division=ws())],
+    )
+    services.decide_many(
+        accountant,
+        [services.Decision(first.pk, "approve"), services.Decision(second.pk, "approve")],
+    )
+    assert {fresh(first).status, fresh(second).status} == {"accountant_approved"}
+    rows = as_user(director).get("/api/v1/vouchers/waiting/").json()
+    assert [r["to_code"] for r in rows] == [[], []]

@@ -506,6 +506,31 @@ class SubmitView(_Vouchers):
         return Response(_detail(voucher, request.user))
 
 
+class SendManyInput(serializers.Serializer):
+    ids = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
+
+
+class SendManyView(_Vouchers):
+    """Send several drafts to the Accountant at once (a month of catch-up vouchers, P2-30)."""
+
+    def post(self, request):
+        data = SendManyInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        try:
+            done = services.submit_many(request.user, data.validated_data["ids"])
+        except services.BulkRefused as refused:
+            return Response(
+                {
+                    "detail": "Nothing was sent.",
+                    "errors": {str(k): v for k, v in refused.errors.items()},
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except VoucherError as error:
+            return _error(error)
+        return Response({"sent": [v.number for v in done]})
+
+
 class AttachmentListView(_Vouchers):
     parser_classes = [MultiPartParser]
 
@@ -589,6 +614,9 @@ class WaitingView(_Approving):
             row["waiting_for"] = waits["waiting_for"]  # the level in words (testing T41)
             checked = [h for h in approvals.history(services.DOC, v.pk) if h.action == "approve"]
             row["last_comment"] = checked[-1].reason if checked else ""
+            # At the Accountant's level: lines still to code before it can be approved, so the
+            # month list (P2-30) links to the voucher instead of ticking it.
+            row["to_code"] = services.uncoded_lines(v) if waiting.get(v.pk) else []
             result.append(row)
         return Response(result)
 

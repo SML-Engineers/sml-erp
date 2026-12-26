@@ -192,3 +192,22 @@ test("the other voucher pages are on their own line, apart from the filters", as
   expect(within(filters).queryByRole("link", { name: /report|amend|cancel|deleted/i })).not.toBeInTheDocument();
   expect(within(filters).getByLabelText("Number, payee or invoice no.")).toBeInTheDocument();
 });
+
+test("the Clerk sends all the drafts shown at once; a refusal lists each voucher", async () => {
+  const draft = { ...summary, status: "draft" as const, actions: [] };
+  const calls = mockApi({
+    "GET /api/v1/vouchers/?status=draft": { body: [draft, { ...draft, id: 2, number: "WS261029002" }] },
+    "GET /api/v1/voucher-types/": { body: [] },
+    "POST /api/v1/vouchers/send/": {
+      status: 400,
+      body: { detail: "Nothing was sent.", errors: { "2": "WS261029002: Attach the scanned invoice before sending." } },
+    },
+  });
+  renderAt("/vouchers?status=draft", <VouchersPage me={clerk} />, "/vouchers", { ask: true });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Send all 2 shown to the Accountant" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Yes, send them" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was sent");
+  expect(screen.getByRole("alert")).toHaveTextContent("WS261029002: Attach the scanned invoice");
+  expect(calls).toHaveBeenCalledWith("/api/v1/vouchers/send/", expect.objectContaining({ body: JSON.stringify({ ids: [1, 2] }) }));
+});

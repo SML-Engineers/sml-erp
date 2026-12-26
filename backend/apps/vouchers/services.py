@@ -1279,6 +1279,35 @@ def decide_many(user: User, decisions: list[Decision]) -> list[Voucher]:
     return done
 
 
+def submit_many(user: User, voucher_ids: list[int]) -> list[Voucher]:
+    """Send several drafts (or returned vouchers) to the Accountant at once, e.g. a month of
+    catch-up vouchers (P2-30). All or nothing: each is checked exactly as when sent on its own
+    (only its own creator, scans attached, payee, total…); if any is refused nothing is sent
+    and every refused one is reported by voucher id."""
+    ids = list(dict.fromkeys(voucher_ids))
+    if not ids:
+        raise VoucherError("Choose at least one voucher to send.")
+    found = {v.pk: v for v in visible(user).filter(pk__in=ids)}
+    errors: dict[int, str] = {}
+    done = []
+    with transaction.atomic():
+        for pk in ids:
+            voucher = found.get(pk)
+            if voucher is None:
+                errors[pk] = "Voucher not found."
+                continue
+            try:
+                with transaction.atomic():
+                    done.append(submit(user, voucher))
+            except VoucherError as error:
+                errors[pk] = f"{voucher.number}: {error}"
+        if errors:
+            transaction.set_rollback(True)
+    if errors:
+        raise BulkRefused(errors)
+    return done
+
+
 # --- Row actions: edit while waiting, delete, print (P1-04b) ----------------------------
 
 

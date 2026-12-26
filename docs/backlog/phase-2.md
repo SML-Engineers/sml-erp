@@ -808,6 +808,11 @@ Status: `[ ]` to do · `[x]` done
     approvals and never the same person twice; its date never changes. The Director's
     approval page already filters by date and ticks all shown, so a month is approved at
     once. Receipts and payments already take their own past dates.
+    The month list: on Vouchers with the status Draft (or Returned) and a date range, the
+    Clerk sends all shown to the Accountant at once ("Send all shown"; all or nothing, each
+    checked as if sent on its own). On Approve vouchers the Accountant sees "Code first" on
+    a voucher still to code, and "Approve all" ticks only the coded ones, so a month is
+    coded one by one and approved together. The Director approves a month as before.
   - [ ] Part 4: each month compared with QuickBooks' trial balance, debtors and creditors.
   - [ ] Part 5: the go-live stock count adjusts the stock account; a monthly payroll journal.
 

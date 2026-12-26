@@ -385,3 +385,8 @@ export const voucherHistory = (id: number) => apiGet<HistoryRow[]>(`/vouchers/${
 export function voucherStatus(t: TFunction, v: Pick<VoucherSummary, "status" | "created_by" | "people">): string {
   return approvalStatus(t, v, "director_approved") ?? t(`vouchers.statuses.${v.status}`);
 }
+
+/** Send several drafts to the Accountant at once (a month of catch-up vouchers); all or nothing. */
+export function sendVouchers(ids: number[]) {
+  return apiSend<{ sent: string[] }>("POST", "/vouchers/send/", { ids });
+}

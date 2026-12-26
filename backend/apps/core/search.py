@@ -14,6 +14,7 @@ from operator import or_
 from urllib.parse import quote
 
 from django.db.models import Model, Q, QuerySet
+from django.utils import timezone
 
 from .access import effective_access, kept_from_money
 from .models import User
@@ -219,6 +220,7 @@ def _kinds() -> list[Kind]:
                 i.customer_name or _party(i.customer),
                 i.invoice_date,
                 f"/tax-invoices/{i.pk}",
+                status=receipts.payment_label(i),
             ),
         ),
         Kind(
@@ -268,7 +270,14 @@ def _kinds() -> list[Kind]:
             "goods_receipts",
             ("stores",),
             lambda u: grns.visible(u).select_related("supplier"),
-            ("number", *supp, "delivery_note_no", "supplier_invoice_no", "purchase_order__number"),
+            (
+                "number",
+                *supp,
+                "delivery_note_no",
+                "supplier_invoice_no",
+                "purchase_order__number",
+                "vehicle_no",
+            ),
             lambda g: _row(
                 g, g.number, _party(g.supplier), g.receipt_date, f"/goods-receipts/{g.pk}"
             ),
@@ -337,7 +346,7 @@ def _kinds() -> list[Kind]:
                 o,
                 o.number,
                 f"{o.item.code} {o.item.name}",
-                o.created_at.date(),
+                timezone.localdate(o.created_at),
                 f"/production-orders?order={o.pk}",
             ),
         ),

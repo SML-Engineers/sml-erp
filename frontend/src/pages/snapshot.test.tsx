@@ -180,6 +180,8 @@ test("customers who owe money open their own tab", async () => {
   expect(screen.getByRole("link", { name: /^Overdue LKR/ })).toHaveTextContent("1 overdue invoice");
   expect(screen.getByRole("link", { name: "Receipts waiting for approval" })).toHaveAttribute("href", "/receipts");
   expect(screen.getByRole("img", { name: /Paid 9,000.00, Unpaid 5,000.00/ })).toBeInTheDocument();
+  // Round 10 retest: the invoiced total includes VAT and taxes, and was labelled "before tax".
+  expect(screen.getByText("Invoiced this year, with VAT and taxes")).toBeInTheDocument();
 });
 
 test("one customer: picked from a list, with credit room left and recent invoices", async () => {

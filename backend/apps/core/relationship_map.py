@@ -24,6 +24,7 @@ from decimal import Decimal
 
 from django.apps import apps
 from django.db.models import Model, QuerySet, Sum
+from django.utils import timezone
 
 from .access import effective_access, kept_from_money
 from .models import User
@@ -560,7 +561,8 @@ def _money(value) -> str:
 
 
 def _qty(value) -> str:
-    return f"{Decimal(value or 0).normalize():f}"
+    # Round 10 retest: "15000 pcs" read badly beside "LKR 85,500.07"; group the thousands.
+    return f"{Decimal(value or 0).normalize():,f}"
 
 
 def _status(obj) -> str:
@@ -616,7 +618,14 @@ def describe(key: str, obj: Model, user: User) -> dict:
             detail=f"{_qty(quantity)} pcs" if quantity else "",
         )
     elif key == "tax_invoice":
-        row.update(date=obj.invoice_date, party=obj.customer.name, url=f"/tax-invoices/{obj.pk}")
+        from apps.sales.receipts import payment_label
+
+        row.update(
+            date=obj.invoice_date,
+            party=obj.customer.name,
+            url=f"/tax-invoices/{obj.pk}",
+            status_label=payment_label(obj),
+        )
         money(obj.total_amount, obj.currency)
     elif key == "credit_note":
         row.update(
@@ -636,7 +645,8 @@ def describe(key: str, obj: Model, user: User) -> dict:
         money(obj.amount, obj.currency)
     elif key == "production_order":
         row.update(
-            date=obj.created_at.date(),
+            # Round 10 retest: the UTC date showed the day before before 05:30 Sri Lanka time.
+            date=timezone.localdate(obj.created_at),
             url=f"/production-orders?order={obj.pk}",
             detail=f"{obj.item.code} × {_qty(obj.quantity)}",
         )
@@ -649,7 +659,7 @@ def describe(key: str, obj: Model, user: User) -> dict:
         )
     elif key == "purchase_request":
         row.update(
-            date=obj.created_at.date(),
+            date=timezone.localdate(obj.created_at),
             url=f"/purchase-requests/{obj.pk}",
             party=obj.supplier.name if obj.supplier_id else "",
         )

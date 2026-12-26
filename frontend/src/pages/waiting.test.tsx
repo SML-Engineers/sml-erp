@@ -32,7 +32,7 @@ test("everything waiting for my approval is on one page, each with a link to app
             division: null,
             created_by: "Kumari",
             level: 2,
-            waiting_since: "2026-12-22T09:00:00Z",
+            waiting_since: "2026-12-22T20:00:00Z",
           },
         ],
         access: 1,
@@ -50,5 +50,8 @@ test("everything waiting for my approval is on one page, each with a link to app
     "/vouchers/12",
   );
   expect(within(table).getByText("30,000.00")).toBeInTheDocument();
+  // Round 10 retest: the date was cut from the UTC time, so 01:30 on 23 Dec in Sri Lanka
+  // showed as 22 Dec.
+  expect(within(table).getByText("2026-12-23")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "1 access request to confirm" })).toBeInTheDocument();
 });

@@ -339,7 +339,7 @@ function CustomersView({ division }: { division: string }) {
           note={h.average_late === null ? t("snap.noPayments") : t("snap.late", { days: h.average_late })}
         />
         <Tile
-          label={t("snap.invoicedYear")}
+          label={t("snap.invoicedYearWithTax")}
           figure={lkr(d.invoices.billed_lkr)}
           note={t("snap.invoiceCount", { count: d.invoices.count })}
           to="/tax-invoices"

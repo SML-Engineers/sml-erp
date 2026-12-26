@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("core", "0049_report_rights"),
+        ("core", "0050_snapshot_for_selected_people"),
     ]
 
     operations = [

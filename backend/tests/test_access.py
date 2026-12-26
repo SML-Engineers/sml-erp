@@ -33,6 +33,7 @@ def may_download(user):
     AccessOverride.objects.create(
         user=user, action="download_reports", effect="grant", reason="test", created_by=user
     )
+    user.__dict__.pop("_effective_access", None)  # worked out before the grant
     return user
 
 

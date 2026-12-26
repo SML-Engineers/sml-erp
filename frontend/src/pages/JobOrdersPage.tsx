@@ -29,6 +29,7 @@ import {
 } from "../api/jobOrders";
 import type { OpenSalesLine } from "../api/productionOrders";
 import OrderCostsPanel from "../components/OrderCostsPanel";
+import SearchSelect from "../components/SearchSelect";
 import OrderClosePanel from "../components/OrderClosePanel";
 import OrderProfitPanel from "../components/OrderProfitPanel";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
@@ -231,18 +232,27 @@ function NewJob({
         </label>
         {purpose === "sales" ? (
           <>
-            <label>
-              {t("job.findLine")}
-              <input value={find} onChange={(e) => setFind(e.target.value)} />
-            </label>
-            <label className="wide">
-              {t("job.salesLine")}
-              <select
+            <div className="wide">
+              {/* One drop-down that can be searched, in place of a find box and a list (owner, 26 Dec 2026). */}
+              <SearchSelect
+                label={t("job.salesLine")}
+                options={(lines.data?.results ?? []).map((l) => ({
+                  value: lineKey(l),
+                  label: t("prodOrder.lineOption", {
+                    order: l.order,
+                    line: l.line_no,
+                    customer: l.customer,
+                    description: l.set_part ? t("job.setPart", { set: l.description, part: l.set_part.description }) : l.description,
+                    left: formatDecimal(l.left),
+                    unit: l.set_part ? l.set_part.unit : l.unit,
+                  }),
+                }))}
                 value={values.sales_line ? `${values.sales_line}:${values.set_part ?? ""}` : ""}
-                onChange={(e) => {
+                onSearch={setFind}
+                onChange={(key) => {
                   // Retest round 3: the line's part fills the part code (it can still be changed).
                   // A set (owner, 25 Dec 2026) is listed part by part: each part has its own job.
-                  const chosen = lines.data?.results.find((l) => lineKey(l) === e.target.value);
+                  const chosen = lines.data?.results.find((l) => lineKey(l) === key);
                   setValues({
                     ...values,
                     sales_line: chosen ? String(chosen.id) : "",
@@ -250,22 +260,8 @@ function NewJob({
                     item: chosen?.part || values.item || "",
                   });
                 }}
-              >
-                <option value="">{t("job.choose")}</option>
-                {lines.data?.results.map((l) => (
-                  <option key={lineKey(l)} value={lineKey(l)}>
-                    {t("prodOrder.lineOption", {
-                      order: l.order,
-                      line: l.line_no,
-                      customer: l.customer,
-                      description: l.set_part ? t("job.setPart", { set: l.description, part: l.set_part.description }) : l.description,
-                      left: formatDecimal(l.left),
-                      unit: l.set_part ? l.set_part.unit : l.unit,
-                    })}
-                  </option>
-                ))}
-              </select>
-            </label>
+              />
+            </div>
           </>
         ) : (
           <label>

@@ -91,6 +91,12 @@ export default function PrintTemplatesPage() {
     queryKey: templateKey(document, design),
     queryFn: () => getTemplate(document, design),
   });
+  // Each template's undo history, kept while the page is open, so that saving a version (which
+  // redraws the designer) does not lose the steps before it (owner, 26 Dec 2026).
+  const histories = useRef(new Map<string, History>());
+  const historyKey = `${document}-${page.data?.design?.id ?? 0}`;
+  if (!histories.current.has(historyKey))
+    histories.current.set(historyKey, { past: [], future: [] });
 
   return (
     <main className="page">
@@ -119,6 +125,7 @@ export default function PrintTemplatesPage() {
         <Designer
           key={`${document}-${page.data.design?.id ?? 0}-${page.data.version ?? 0}`}
           data={page.data}
+          history={histories.current.get(historyKey)!}
         />
       )}
       <ErrorLine error={list.error ?? page.error} />
@@ -294,7 +301,40 @@ function Templates({
   );
 }
 
-function Designer({ data }: { data: TemplatePage }) {
+/** Boxes typed into, or a colour picked by dragging: their changes join into one undo step. */
+const TYPED = new Set([
+  "x",
+  "y",
+  "w",
+  "h",
+  "size",
+  "text",
+  "colour",
+  "fill",
+  "weight",
+]);
+
+/** One step of the designer's undo history: everything a template's layout holds. */
+type Snapshot = {
+  blocks: LayoutBlock[];
+  tableHeight: TableHeight;
+  details: Record<string, boolean>;
+  logo: Layout["logo"];
+};
+type History = { past: Snapshot[]; future: Snapshot[] };
+
+/** Where Ctrl+Z belongs to the browser: undoing typing in a text box or the note. */
+const typesText = (target: EventTarget | null) => {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement)
+    return true;
+  return (
+    target instanceof HTMLInputElement &&
+    ["text", "search", "email", "url", "tel", "password"].includes(target.type)
+  );
+};
+
+function Designer({ data, history }: { data: TemplatePage; history: History }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [blocks, setBlocks] = useState<LayoutBlock[]>(data.layout.blocks);
@@ -307,15 +347,16 @@ function Designer({ data }: { data: TemplatePage }) {
   const [logo, setLogo] = useState<Layout["logo"]>(data.layout.logo ?? null);
   const [selected, setSelected] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  // Step-by-step undo and redo of every change made since the page opened (owner, 25 Dec 2026).
-  type Snapshot = {
-    blocks: LayoutBlock[];
-    tableHeight: TableHeight;
-    details: Record<string, boolean>;
-    logo: Layout["logo"];
-  };
-  const [past, setPast] = useState<Snapshot[]>([]);
-  const [future, setFuture] = useState<Snapshot[]>([]);
+  // Step-by-step undo and redo of every change made since the page opened (owner, 25 Dec 2026),
+  // with Ctrl+Z / Ctrl+Y anywhere on the page (owner, 26 Dec 2026).
+  const [past, setPast] = useState<Snapshot[]>(history.past);
+  const [future, setFuture] = useState<Snapshot[]>(history.future);
+  useEffect(() => {
+    history.past = past;
+    history.future = future;
+  }, [history, past, future]);
+  // Typing in one box (e.g. "Left (mm)": 1, 11, 110) is one step, not one per key.
+  const typing = useRef<string | null>(null);
   const [showGrid, setShowGrid] = useState(false);
   const [snap, setSnap] = useState(0);
   const [zoom, setZoom] = useState(100);
@@ -373,6 +414,7 @@ function Designer({ data }: { data: TemplatePage }) {
 
   const snapshot = (): Snapshot => ({ blocks, tableHeight, details, logo });
   const remember = () => {
+    typing.current = null;
     setPast((list) => [...list.slice(-99), snapshot()]);
     setFuture([]);
     setChanged(true);
@@ -385,24 +427,33 @@ function Designer({ data }: { data: TemplatePage }) {
     setChanged(true);
   };
   const undo = () => {
+    typing.current = null;
     if (!past.length) return;
     setFuture((list) => [snapshot(), ...list]);
     apply(past[past.length - 1]);
     setPast((list) => list.slice(0, -1));
   };
   const redo = () => {
+    typing.current = null;
     if (!future.length) return;
     setPast((list) => [...list, snapshot()]);
     apply(future[0]);
     setFuture((list) => list.slice(1));
   };
-  /** Change a block; `remembered` is false while dragging (the drag's start was remembered). */
+  /** Change a block. "step" is one undo step; "typing" joins the changes typed into the same box
+   * into one step; "drag" adds to the step remembered when the drag began. */
   const update = (
     key: string,
     change: Partial<LayoutBlock>,
-    remembered = true,
+    how: "step" | "typing" | "drag" = "step",
   ) => {
-    if (remembered) remember();
+    const field = `${key}:${Object.keys(change).sort().join(",")}`;
+    const typed = Object.keys(change).every((k) => TYPED.has(k));
+    if (how === "step" || (how === "typing" && !typed)) remember();
+    else if (how === "typing" && typing.current !== field) {
+      remember();
+      typing.current = field;
+    }
     setBlocks((now) =>
       now.map((b) => (b.key === key ? fit({ ...b, ...change }, size) : b)),
     );
@@ -502,13 +553,31 @@ function Designer({ data }: { data: TemplatePage }) {
       now.mode === "move"
         ? { x: to(s.x + dx), y: to(s.y + dy) }
         : { w: to(s.w + dx), h: to(s.h + dy) },
-      false,
+      "drag",
     );
   };
   const stop = () => {
     drag.current = null;
   };
   // The arrow keys move the chosen block by 1 mm; with Shift they change its size.
+  // Ctrl+Z undoes and Ctrl+Y (or Ctrl+Shift+Z) redoes one step, wherever the focus is on the
+  // page, except while typing words in a text box, where they undo the typing as usual.
+  const shortcuts = useRef<(event: globalThis.KeyboardEvent) => void>(() => {});
+  shortcuts.current = (event) => {
+    if (!edit || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+    if (typesText(event.target)) return;
+    const key = event.key.toLowerCase();
+    if (key === "z" && !event.shiftKey) undo();
+    else if (key === "y" || (key === "z" && event.shiftKey)) redo();
+    else return;
+    event.preventDefault();
+  };
+  useEffect(() => {
+    const listen = (event: globalThis.KeyboardEvent) =>
+      shortcuts.current(event);
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  }, []);
   const keys = (event: KeyboardEvent, block: LayoutBlock) => {
     const step: Record<string, [number, number]> = {
       ArrowLeft: [-1, 0],
@@ -668,14 +737,6 @@ function Designer({ data }: { data: TemplatePage }) {
                   ? `${(5 / size.width) * 100}% ${(5 / size.height) * 100}%`
                   : undefined,
               }}
-              onKeyDown={(e) => {
-                if (!edit || !(e.ctrlKey || e.metaKey)) return;
-                const key = e.key.toLowerCase();
-                if (key === "z" && !e.shiftKey) undo();
-                else if (key === "y" || (key === "z" && e.shiftKey)) redo();
-                else return;
-                e.preventDefault();
-              }}
               onPointerMove={move}
               onPointerUp={stop}
               onPointerCancel={stop}
@@ -758,7 +819,7 @@ function Designer({ data }: { data: TemplatePage }) {
                 label={label(chosen)}
                 images={images}
                 edit={edit}
-                onChange={(c) => update(chosen.key, c)}
+                onChange={(c) => update(chosen.key, c, "typing")}
                 onRemove={() => remove(chosen.key)}
               />
             ) : chosen ? (
@@ -773,7 +834,7 @@ function Designer({ data }: { data: TemplatePage }) {
                 minSize={minSize(chosen)}
                 fonts={data.fonts ?? ["helvetica"]}
                 edit={edit}
-                onChange={(c) => update(chosen.key, c)}
+                onChange={(c) => update(chosen.key, c, "typing")}
                 onAllFonts={(font) => {
                   remember();
                   setBlocks((now) =>

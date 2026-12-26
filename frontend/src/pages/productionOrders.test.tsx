@@ -111,6 +111,19 @@ test("an order shows its due dates and what it is short of; the stores raise a r
 test("a new order for a sales order line", async () => {
   const calls = mockApi({
     "GET /api/v1/production-orders/?q=&status=open": { body: { ...list, results: [] } },
+    "GET /api/v1/production-orders/sales-lines/?q=unilever": {
+      body: {
+        results: [
+          {
+            ...order.sales_line,
+            division: "IM",
+            planned: "0",
+            left: "10000",
+            schedule: [{ due_date: "2026-11-22", quantity: "10000" }],
+          },
+        ],
+      },
+    },
     "GET /api/v1/production-orders/sales-lines/?q=": {
       body: {
         results: [
@@ -133,10 +146,18 @@ test("a new order for a sales order line", async () => {
   fireEvent.change(within(form).getByLabelText("Part"), { target: { value: "CAP-28" } });
   fireEvent.change(within(form).getByLabelText("Quantity"), { target: { value: "10000" } });
   fireEvent.change(within(form).getByLabelText("For"), { target: { value: "sales" } });
+  // Owner, 26 Dec 2026: one drop-down for the line. A click lists the open lines; typing asks the
+  // server for the lines that match.
+  const box = within(form).getByRole("combobox", { name: "Sales order line" });
+  fireEvent.click(box);
+  await within(form).findByRole("option", { name: /SO26110801 line 1/ });
+  fireEvent.change(box, { target: { value: "unilever" } });
+  await waitFor(() => expect(calls).toHaveBeenCalledWith("/api/v1/production-orders/sales-lines/?q=unilever", expect.anything()));
   const line = await within(form).findByRole("option", {
     name: /SO26110801 line 1 — Unilever Sri Lanka — Cap, PP, white \(10,000 pcs left to plan\)/,
   });
-  fireEvent.change(within(form).getByLabelText("Sales order line"), { target: { value: (line as HTMLOptionElement).value } });
+  fireEvent.mouseDown(line);
+  expect(box).toHaveValue("SO26110801 line 1 — Unilever Sri Lanka — Cap, PP, white (10,000 pcs left to plan)");
   expect(within(form).getByText(/Delivery schedule: 10,000 by 2026-11-22/)).toBeInTheDocument();
   fireEvent.click(within(form).getByRole("button", { name: "Save the order" }));
   await waitFor(() =>

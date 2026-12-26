@@ -85,8 +85,11 @@ const formApi = {
 test("the clerk creates a draft: division, type, payee with balance, a line", async () => {
   const calls = mockApi({
     ...formApi,
-    "GET /api/v1/payees/?q=Lanka": {
-      body: [{ id: 3, code: "S0003", name: "Lanka Steel (Pvt) Ltd", category: "supplier" }],
+    "GET /api/v1/payees/": {
+      body: [
+        { id: 3, code: "S0003", name: "Lanka Steel (Pvt) Ltd", category: "supplier" },
+        { id: 5, code: "S0005", name: "Ceylon Electricity Board", category: "supplier" },
+      ],
     },
     "POST /api/v1/vouchers/": { status: 201, body: draft },
     "GET /api/v1/vouchers/9/": { body: draft },
@@ -98,15 +101,23 @@ test("the clerk creates a draft: division, type, payee with balance, a line", as
   fireEvent.change(within(form).getByLabelText("Division"), { target: { value: "WS" } });
   await within(form).findByRole("option", { name: "Cheque Payment" });
   // The payee box is there from the start, waiting for the type.
-  expect(within(form).getByLabelText("Find the payee (name or code)")).toBeDisabled();
+  expect(within(form).getByLabelText("Payee (name or code)")).toBeDisabled();
   expect(within(form).getByPlaceholderText("Choose the type first")).toBeInTheDocument();
   fireEvent.change(within(form).getByLabelText("Type"), { target: { value: "CHQ" } });
-  fireEvent.change(within(form).getByLabelText("Find the payee (name or code)"), { target: { value: "Lanka" } });
-  fireEvent.click(await within(form).findByRole("button", { name: "S0003 Lanka Steel (Pvt) Ltd" }));
+  // Owner, 26 Dec 2026: the payee box is a drop-down. A click shows the whole list, with no typing.
+  const box = within(form).getByLabelText("Payee (name or code)");
+  await waitFor(() => expect(box).toBeEnabled());
+  fireEvent.click(box);
+  const list = await within(form).findByRole("listbox", { name: "Matching payees" });
+  expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual([
+    "S0003 Lanka Steel (Pvt) Ltd",
+    "S0005 Ceylon Electricity Board",
+  ]);
+  fireEvent.mouseDown(within(list).getByRole("option", { name: "S0003 Lanka Steel (Pvt) Ltd" }));
   expect(await within(form).findByText(/outstanding on vouchers: LKR 15,000.00/)).toBeInTheDocument();
-  // Once chosen, the list of matches closes.
-  expect(within(form).queryByRole("button", { name: "S0003 Lanka Steel (Pvt) Ltd" })).not.toBeInTheDocument();
-  expect(within(form).getByLabelText("Find the payee (name or code)")).toHaveValue("");
+  // Once chosen, the list closes and the box shows the payee.
+  expect(within(form).queryByRole("listbox")).not.toBeInTheDocument();
+  expect(box).toHaveValue("S0003 Lanka Steel (Pvt) Ltd");
   fireEvent.change(within(form).getByLabelText("Invoice no., line 1"), { target: { value: "INV-1001" } });
   fireEvent.change(within(form).getByLabelText("Amount, line 1"), { target: { value: "25000.00" } });
   // Owner, 18 Nov 2026: tax comes only from a tax code; it is never typed in.
@@ -354,10 +365,11 @@ test("asks before submitting, naming the voucher, the amount and the payee (test
 test("the payee is chosen with the arrow keys and Enter (testing T40)", async () => {
   mockApi({
     ...formApi,
-    "GET /api/v1/payees/?q=poly": {
+    "GET /api/v1/payees/": {
       body: [
         { id: 3, code: "S0003", name: "Polymer Resins Lanka (Pvt) Ltd", category: "supplier" },
         { id: 4, code: "S0004", name: "Polychem Traders", category: "supplier" },
+        { id: 6, code: "S0006", name: "Lanka Steel (Pvt) Ltd", category: "supplier" },
       ],
     },
     "GET /api/v1/vouchers/payee-balance/4/": { body: { waiting_approval: "0.00", approved_unpaid: "0.00", outstanding: "0.00" } },
@@ -366,9 +378,10 @@ test("the payee is chosen with the arrow keys and Enter (testing T40)", async ()
   const form = await screen.findByRole("form", { name: "Voucher details" });
   await within(form).findByRole("option", { name: "Cheque Payment" });
   fireEvent.change(within(form).getByLabelText("Type"), { target: { value: "CHQ" } });
-  const box = within(form).getByRole("combobox", { name: "Find the payee (name or code)" });
+  const box = within(form).getByRole("combobox", { name: "Payee (name or code)" });
   fireEvent.change(box, { target: { value: "poly" } });
   const list = await within(form).findByRole("listbox", { name: "Matching payees" });
+  await waitFor(() => expect(within(list).getAllByRole("option")).toHaveLength(2)); // typing narrows the list
   // The first match is ready for Enter; ↓ moves to the next.
   expect(within(list).getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
   fireEvent.keyDown(box, { key: "ArrowDown" });
@@ -379,7 +392,7 @@ test("the payee is chosen with the arrow keys and Enter (testing T40)", async ()
   fireEvent.keyDown(box, { key: "Enter" });
   expect(await within(form).findByText("Polychem Traders")).toBeInTheDocument();
   expect(within(form).queryByRole("listbox")).not.toBeInTheDocument();
-  expect(box).toHaveValue("");
+  expect(box).toHaveValue("S0004 Polychem Traders");
 
   // Esc closes the list without choosing.
   fireEvent.change(box, { target: { value: "poly" } });

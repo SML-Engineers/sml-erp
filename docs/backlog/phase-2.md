@@ -681,6 +681,9 @@ Status: `[ ]` to do · `[x]` done
   A "Download report" right for each report beside "Download all reports and lists" (which
   keeps everyone who had it). A grid of See and Download ticks per report on Roles and on
   each person's page, saved together with one reason; each change is in the audit log.
+- [x] **P2-26l Company snapshot for selected people** (spec 1.2; owner, 26 Dec 2026)
+  Only the Director and the Accountant see it at the start; the Admin gives it to others in
+  the Reports grid (Roles or the person's page). Tabs and divisions are limited as before.
 
 - [x] **P2-27 Pay Now and invoice tracking** (spec 7A)
   The emailed invoice links to a customer page with the PDF, a Pay Now button through a Sri

@@ -100,7 +100,8 @@ def accrue(user: User, voucher: Voucher) -> JournalEntry | None:
     ]
     entry = journal.post(
         user,
-        entry_date=timezone.localdate(),
+        # A past voucher (catch-up, P2-30) is owed from its own day in the catch-up months.
+        entry_date=voucher.voucher_date if voucher.catch_up else timezone.localdate(),
         narration=f"Voucher {voucher.number} approved by the Director: owed to {payee.name}",
         lines=lines,
         source_type=SOURCE,

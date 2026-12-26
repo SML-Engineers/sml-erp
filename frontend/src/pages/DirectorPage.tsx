@@ -15,6 +15,8 @@ interface Waiting extends VoucherSummary {
   submitted_at: string | null;
   waiting_level: number | null;
   last_comment: string;
+  /** At the Accountant's level: lines still to code before it can be approved. */
+  to_code?: number[];
 }
 
 type Choice = "approve" | "reject";
@@ -85,7 +87,9 @@ export default function DirectorPage() {
     setConfirming(false);
   };
   const tickAll = (choice: Choice | undefined) => {
-    setChoices((now) => ({ ...now, ...Object.fromEntries(rows.map((v) => [v.id, choice])) }));
+    // "Approve all shown" leaves out a voucher still to code (the Accountant codes it first).
+    const tickable = choice === "approve" ? rows.filter((v) => !v.to_code?.length) : rows;
+    setChoices((now) => ({ ...now, ...Object.fromEntries(tickable.map((v) => [v.id, choice])) }));
     setMissing([]);
     setConfirming(false);
   };
@@ -216,12 +220,16 @@ export default function DirectorPage() {
                   <td data-label={t("director.division")}>{v.division}</td>
                   <td className="num" data-label={t("vouchers.total")}>{formatDecimal(v.total_amount)}</td>
                   <td data-label={t("director.approve")}>
-                    <input
-                      type="checkbox"
-                      aria-label={t("director.approveOne", { number: v.number })}
-                      checked={choices[v.id] === "approve"}
-                      onChange={(e) => choose(v.id, "approve", e.target.checked)}
-                    />
+                    {v.to_code?.length ? (
+                      <Link to={`/vouchers/${v.id}`}>{t("director.codeFirst")}</Link>
+                    ) : (
+                      <input
+                        type="checkbox"
+                        aria-label={t("director.approveOne", { number: v.number })}
+                        checked={choices[v.id] === "approve"}
+                        onChange={(e) => choose(v.id, "approve", e.target.checked)}
+                      />
+                    )}
                   </td>
                   <td data-label={t("director.reject")}>
                     <input

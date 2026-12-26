@@ -1294,7 +1294,14 @@
     "noFilesAttached": "No files attached.",
     "noFilesAdvance": "No files yet. Attach the supplier's proforma invoice or written advance request before submitting.",
     "otherPages": "Other voucher pages",
-    "filters": "Filter the vouchers"
+    "filters": "Filter the vouchers",
+    "pastDate": "Past voucher dated (catch-up)",
+    "pastDateHelp": "Only for a bill of the catch-up months entered again from QuickBooks: the voucher is dated and numbered on this day and booked as owed on it. It still needs all three approvals. Leave empty for a voucher of today.",
+    "sendAll": "Send all {{count}} shown to the Accountant",
+    "sendAllCheck": "Send these {{count}} vouchers to the Accountant? Each is checked as if sent on its own; if any is not ready, none is sent.",
+    "sendAllYes": "Yes, send them",
+    "sentAll": "{{count}} vouchers sent to the Accountant.",
+    "sendAllRefused": "Nothing was sent. Fix these and send again:"
   },
   "voucherReview": {
     "title": "Waiting for my approval",
@@ -1371,7 +1378,8 @@
     "noComment": "no comment",
     "sendBackReason": "Send it back instead: say what to check or correct",
     "sentBack": "Voucher {{number}} was sent back.",
-    "summaryOne": "Approve 1 voucher of LKR {{total}}, and reject {{reject}}?"
+    "summaryOne": "Approve 1 voucher of LKR {{total}}, and reject {{reject}}?",
+    "codeFirst": "Code first"
   },
   "voucherActions": {
     "header": "Actions",

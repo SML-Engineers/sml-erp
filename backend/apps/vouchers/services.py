@@ -17,7 +17,7 @@ from django.db import transaction
 from django.db.models import Max, Q, QuerySet, Sum
 from django.utils import timezone
 
-from apps.accounting import taxes
+from apps.accounting import catchup, taxes
 from apps.accounting.models import Account, TaxCode, TaxComponent
 from apps.accounting.services import AccountingError
 from apps.core import approvals
@@ -351,6 +351,9 @@ def _lines(
         elif before is not None and before.invoice_date == line.invoice_date:
             # An approver's edit keeps a date already accepted: not checked again.
             confirmed = before.old_date_confirmed
+        elif voucher.catch_up:
+            # A past voucher (P2-30): its bills are as old as the catch-up months.
+            confirmed = False
         else:
             confirmed = _check_invoice_date(line, where)
         built.append(
@@ -490,9 +493,13 @@ def save(
     transfer_to: CompanyAccount | None = None,
     description: str = "",
     lines: list[LineInput] = (),
+    past_date: date | None = None,
 ) -> Voucher:
     """Create a draft (numbered now, in its division) or change a draft or returned voucher.
-    The lines are replaced; coding the Accountant gave a line is kept for the same line."""
+    The lines are replaced; coding the Accountant gave a line is kept for the same line.
+
+    `past_date` (catch-up, P2-30): a new voucher for a bill of the catch-up months, dated
+    and numbered on that day inside the open catch-up period. It never changes."""
     access = effective_access(user)
     if not access.has("vouchers", "enter"):
         raise VoucherError("Only the Clerk enters vouchers.")
@@ -503,14 +510,28 @@ def save(
             if not division_scope(user).filter(pk=division.pk).exists():
                 raise VoucherError(f"You do not work in division {division.code}.")
             today = timezone.localdate()
+            if past_date is not None:
+                try:
+                    catchup.require(past_date, "The voucher date")
+                except AccountingError as error:
+                    raise VoucherError(str(error)) from None
+                if past_date > today:
+                    raise VoucherError("The voucher date cannot be in the future.")
+            day = past_date or today
             try:
-                number = allocate("voucher", division=division, on_date=today)
+                number = allocate("voucher", division=division, on_date=day)
             except NumberSeriesError as error:
                 raise VoucherError(str(error)) from None
-            voucher = Voucher(number=number, division=division, voucher_date=today, created_by=user)
+            voucher = Voucher(number=number, division=division, voucher_date=day, created_by=user)
+            voucher.catch_up = past_date is not None
         else:
             voucher = Voucher.objects.select_for_update().get(pk=voucher.pk)
             _creator_editing(user, voucher)
+            if past_date is not None and past_date != voucher.voucher_date:
+                raise VoucherError(
+                    "The voucher date is part of the voucher number and cannot change; "
+                    "create a new voucher for the other day."
+                )
             if division is not None and division.pk != voucher.division_id:
                 raise VoucherError(
                     "The division is part of the voucher number and cannot change; "
@@ -1251,6 +1272,35 @@ def decide_many(user: User, decisions: list[Decision]) -> list[Voucher]:
                         done.append(reject(user, voucher, d.reason))
             except VoucherError as error:
                 errors[d.voucher_id] = f"{voucher.number}: {error}"
+        if errors:
+            transaction.set_rollback(True)
+    if errors:
+        raise BulkRefused(errors)
+    return done
+
+
+def submit_many(user: User, voucher_ids: list[int]) -> list[Voucher]:
+    """Send several drafts (or returned vouchers) to the Accountant at once, e.g. a month of
+    catch-up vouchers (P2-30). All or nothing: each is checked exactly as when sent on its own
+    (only its own creator, scans attached, payee, total…); if any is refused nothing is sent
+    and every refused one is reported by voucher id."""
+    ids = list(dict.fromkeys(voucher_ids))
+    if not ids:
+        raise VoucherError("Choose at least one voucher to send.")
+    found = {v.pk: v for v in visible(user).filter(pk__in=ids)}
+    errors: dict[int, str] = {}
+    done = []
+    with transaction.atomic():
+        for pk in ids:
+            voucher = found.get(pk)
+            if voucher is None:
+                errors[pk] = "Voucher not found."
+                continue
+            try:
+                with transaction.atomic():
+                    done.append(submit(user, voucher))
+            except VoucherError as error:
+                errors[pk] = f"{voucher.number}: {error}"
         if errors:
             transaction.set_rollback(True)
     if errors:

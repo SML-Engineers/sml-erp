@@ -128,6 +128,7 @@ def _summary(v: Voucher, user=None, waiting=None, people=None) -> dict:
         "division": v.division.code,
         "payee": None if v.payee is None else {"id": v.payee_id, "name": v.payee.name},
         "voucher_date": v.voucher_date,
+        "catch_up": v.catch_up,
         "total_amount": f"{v.total_amount:.2f}",
         "created_by": v.created_by.full_name,
         "attachments": v.attachments.count(),
@@ -349,6 +350,8 @@ class VoucherInput(serializers.Serializer):
         max_length=500, required=False, allow_blank=True, default=""
     )
     lines = LineInputSerializer(many=True, required=False, default=list)
+    # Catch-up (P2-30): a new voucher for a bill of the catch-up months, dated on its day.
+    past_date = serializers.DateField(required=False, allow_null=True)
 
 
 def _resolve(data: dict) -> dict:
@@ -356,6 +359,8 @@ def _resolve(data: dict) -> dict:
     if vt is None:
         raise VoucherError("Unknown voucher type.")
     values = {"voucher_type": vt, "description": data["description"]}
+    if data.get("past_date"):
+        values["past_date"] = data["past_date"]
     if data.get("division"):
         values["division"] = Division.objects.filter(code=data["division"].upper()).first()
         if values["division"] is None:
@@ -501,6 +506,31 @@ class SubmitView(_Vouchers):
         return Response(_detail(voucher, request.user))
 
 
+class SendManyInput(serializers.Serializer):
+    ids = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
+
+
+class SendManyView(_Vouchers):
+    """Send several drafts to the Accountant at once (a month of catch-up vouchers, P2-30)."""
+
+    def post(self, request):
+        data = SendManyInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        try:
+            done = services.submit_many(request.user, data.validated_data["ids"])
+        except services.BulkRefused as refused:
+            return Response(
+                {
+                    "detail": "Nothing was sent.",
+                    "errors": {str(k): v for k, v in refused.errors.items()},
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except VoucherError as error:
+            return _error(error)
+        return Response({"sent": [v.number for v in done]})
+
+
 class AttachmentListView(_Vouchers):
     parser_classes = [MultiPartParser]
 
@@ -584,6 +614,9 @@ class WaitingView(_Approving):
             row["waiting_for"] = waits["waiting_for"]  # the level in words (testing T41)
             checked = [h for h in approvals.history(services.DOC, v.pk) if h.action == "approve"]
             row["last_comment"] = checked[-1].reason if checked else ""
+            # At the Accountant's level: lines still to code before it can be approved, so the
+            # month list (P2-30) links to the voucher instead of ticking it.
+            row["to_code"] = services.uncoded_lines(v) if waiting.get(v.pk) else []
             result.append(row)
         return Response(result)
 

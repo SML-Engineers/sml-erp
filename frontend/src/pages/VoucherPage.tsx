@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { listDivisions } from "../api/admin";
 import type { CurrentUser } from "../api/auth";
+import { catchUpKey, getCatchUp } from "../api/catchUp";
 import { ApiError } from "../api/client";
 import { approvePaymentCancellation, cancelPayment, rejectPaymentCancellation, waitingFor, whtCertificateUrl } from "../api/payments";
 import { listPayees } from "../api/payees";
@@ -186,6 +187,10 @@ function VoucherForm({ voucher, revise = false }: { me: CurrentUser; voucher?: V
   const [payee, setPayee] = useState<{ id: number; name: string } | null>(voucher?.payee ?? null);
   const [transferTo, setTransferTo] = useState(voucher?.transfer_to ? String(voucher.transfer_to.id) : "");
   const [description, setDescription] = useState(voucher?.description ?? "");
+  // Catch-up (P2-30): a new voucher may be dated on its day in the open catch-up period.
+  const catchUp = useQuery({ queryKey: catchUpKey, queryFn: getCatchUp, enabled: !voucher });
+  const period = catchUp.data?.period?.is_open ? catchUp.data.period : null;
+  const [pastDate, setPastDate] = useState("");
   const [lines, setLines] = useState<VoucherLineInput[]>(
     voucher?.lines.map((l) => ({
       invoice_no: l.invoice_no,
@@ -271,6 +276,7 @@ function VoucherForm({ voucher, revise = false }: { me: CurrentUser; voucher?: V
         transfer_to: type && !type.needs_payee && transferTo ? Number(transferTo) : null,
         description,
         lines: lines.map((l) => ({ ...l, tax_amount: l.tax_code ? "0" : l.tax_amount || "0" })),
+        ...(!voucher && period && pastDate ? { past_date: pastDate } : {}),
       };
       if (voucher && revise) return reviseVoucher(voucher.id, input);
       return voucher ? updateVoucher(voucher.id, input) : createVoucher(input);
@@ -306,6 +312,13 @@ function VoucherForm({ voucher, revise = false }: { me: CurrentUser; voucher?: V
               </option>
             ))}
           </select>
+        </label>
+      )}
+      {!voucher && period && (
+        <label>
+          {t("vouchers.pastDate")}
+          <input type="date" min={period.start} max={period.end} value={pastDate} onChange={(e) => setPastDate(e.target.value)} />
+          <span className="muted">{t("vouchers.pastDateHelp")}</span>
         </label>
       )}
       <label>

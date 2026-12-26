@@ -16,7 +16,7 @@ from apps.core.permissions import AreaAccess
 from apps.masters.models import Customer, CustomerContact
 from apps.production import links as production_links
 
-from . import deliveries, invoices, orders, proformas
+from . import deliveries, invoices, orders, proformas, services
 from .document_pdf import screen_taxes
 from .models import QuotationLine, SalesOrder
 from .services import SalesError
@@ -244,6 +244,12 @@ def _detail(o: SalesOrder, user) -> dict:
             {"id": a.id, "number": a.number, "status": a.status, "amount": str(a.amount)}
             for a in o.advances.all()
         ],
+        # Proformas for the whole order, made at any time (owner, 26 Dec 2026).
+        "proformas": [
+            {"id": p.id, "number": p.number, "status": p.status}
+            for p in proformas.visible(user).filter(sales_order=o).order_by("number")
+        ],
+        "can_make_proforma": o.status in proformas.ORDER_CONFIRMED and services.can_enter(user),
     }
     return body
 

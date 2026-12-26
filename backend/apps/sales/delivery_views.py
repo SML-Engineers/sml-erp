@@ -87,17 +87,13 @@ def _order_lines(order: SalesOrder, note: DeliveryNote | None, user=None) -> lis
                 if line.pk in here and here[line.pk].item_id
                 else ("" if line.pk in here else (getattr(finished.part_for(line), "code", ""))),
                 "cost": str(here[line.pk].cost) if line.pk in here else "0.00",
-                # Sets invoiced for this line; a full set invoice agreed with the customer.
+                # Sets invoiced for this line: only whole sets delivered (owner, 26 Dec 2026);
+                # "whole_set" shows a full set invoice recorded before then.
                 "invoice_quantity": f"{here[line.pk].invoice_quantity:.3f}"
                 if line.pk in here
                 else None,
                 "whole_set": _whole_set(here.get(line.pk)),
                 "note_line": here[line.pk].pk if line.pk in here else None,
-                "can_invoice_whole_set": bool(
-                    user is not None
-                    and line.pk in here
-                    and deliveries.can_invoice_whole_set(user, here[line.pk])
-                ),
                 "schedule": [
                     {"due_date": d.due_date, "quantity": str(d.quantity)}
                     for d in line.schedule.all()
@@ -366,19 +362,6 @@ class DeliveryCancelView(_Deliveries):
         try:
             deliveries.cancel(
                 request.user, _get(request.user, pk), str(request.data.get("reason", ""))
-            )
-        except SalesError as error:
-            return _error(error)
-        return Response(_detail(_get(request.user, pk), request.user))
-
-
-class DeliveryWholeSetView(_Deliveries):
-    """Invoice the full set now: the customer agreed before its last parts are delivered."""
-
-    def post(self, request, pk, line):
-        try:
-            deliveries.invoice_whole_set(
-                request.user, _get(request.user, pk), line, str(request.data.get("reason", ""))
             )
         except SalesError as error:
             return _error(error)

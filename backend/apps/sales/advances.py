@@ -124,6 +124,9 @@ def record(
         raise SalesError("Choose the customer.")
     if not customer.is_active:
         raise SalesError(f"Customer {customer.code} is inactive.")
+    if proforma is not None and sales_order is None and proforma.sales_order_id:
+        # A proforma made from a sales order (owner, 26 Dec 2026): the advance is the order's.
+        sales_order = proforma.sales_order
     if sales_order is not None:
         if sales_order.customer_id != customer.pk:
             raise SalesError(f"Sales order {sales_order.number} is for another customer.")
@@ -149,7 +152,8 @@ def record(
                 f"Proforma {proforma.number} is {proforma.get_status_display().lower()}: an "
                 "advance is against an issued proforma."
             )
-        quotation = proforma.quotation
+        if proforma.quotation_id:
+            quotation = proforma.quotation
     if quotation is not None:
         if quotation.customer_id != customer.pk:
             raise SalesError(f"Quotation {quotation.label} is for another customer.")

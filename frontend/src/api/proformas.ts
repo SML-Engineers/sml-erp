@@ -16,7 +16,10 @@ export interface ProformaSummary {
   status: ProformaStatus;
   division: string;
   customer: { id: number; code: string; name: string };
-  quotation: { id: number; label: string };
+  /** The quotation it was made from; null when made from a sales order. */
+  quotation: { id: number; label: string } | null;
+  /** Made from a sales order instead, for the whole order (owner, 26 Dec 2026). */
+  sales_order: { id: number; number: string } | null;
   currency: string;
   /** Decimals as text, e.g. "645268.25". */
   total_amount: string;
@@ -142,6 +145,9 @@ export function listProformas(filters: { status?: string } = {}) {
 export const getProforma = (id: number) => apiGet<ProformaDetail>(`/proformas/${id}/`);
 export const createProforma = (quotation: QuotationDetail["id"], again = false) =>
   apiSend<ProformaDetail>("POST", "/proformas/", { quotation, again });
+/** A proforma for the whole sales order, at any time (owner, 26 Dec 2026). */
+export const createProformaFromOrder = (salesOrder: number, again = false) =>
+  apiSend<ProformaDetail>("POST", "/proformas/", { sales_order: salesOrder, again });
 export const updateProforma = (id: number, input: ProformaInput) => apiSend<ProformaDetail>("PUT", `/proformas/${id}/`, input);
 export const issueProforma = (id: number) => apiSend<ProformaDetail>("POST", `/proformas/${id}/issue/`, {});
 export const cancelProforma = (id: number, reason: string) => apiSend<ProformaDetail>("POST", `/proformas/${id}/cancel/`, { reason });

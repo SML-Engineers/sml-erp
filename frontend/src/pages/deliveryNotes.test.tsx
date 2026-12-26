@@ -252,8 +252,8 @@ test("Sales cannot issue a delivery note: the stores do when the goods leave (re
   expect(screen.queryByRole("button", { name: /^Issue/ })).not.toBeInTheDocument();
 });
 
-// Sets (owner, 25 Dec 2026): part of a set may go first; the full set is invoiced early only
-// when the customer agrees.
+// Sets (owner, 25 Dec 2026): part of a set may go first; only whole sets delivered are
+// invoiced (owner, 26 Dec 2026).
 const ringSet = {
   ...moulds,
   id: 21,
@@ -265,7 +265,6 @@ const ringSet = {
   invoice_quantity: "0.000",
   note_line: 55,
   whole_set: null,
-  can_invoice_whole_set: true,
   set_parts: [
     {
       id: 101,
@@ -298,18 +297,10 @@ test("a set's parts are typed one by one on a new note", async () => {
   expect(JSON.parse(String(init!.body)).lines[0].parts).toEqual([{ part: 101, quantity: "2", item: "" }]);
 });
 
-test("the full set is invoiced now when the customer agreed", async () => {
+test("a set line offers no full invoice before its last parts", async () => {
   const issued: DNDetail = { ...draft, status: "issued", status_label: "Issued", can_edit: false, can_issue: false, lines: [ringSet] };
-  const calls = mockApi({
-    "GET /api/v1/delivery-notes/8/": { body: issued },
-    "POST /api/v1/delivery-notes/8/lines/55/whole-set/": { body: issued },
-  });
+  mockApi({ "GET /api/v1/delivery-notes/8/": { body: issued } });
   renderAt("/delivery-notes/8", <DeliveryNotePage />, "/delivery-notes/:id");
-  const button = await screen.findByRole("button", { name: "Invoice the full set now" });
-  expect(button).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("What the customer agreed"), { target: { value: "Agreed by phone" } });
-  fireEvent.click(button);
-  await waitFor(() =>
-    expect(calls).toHaveBeenCalledWith("/api/v1/delivery-notes/8/lines/55/whole-set/", expect.objectContaining({ method: "POST", body: JSON.stringify({ reason: "Agreed by phone" }) })),
-  );
+  expect(await screen.findByText(/This note invoices 0 set/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Invoice the full set/ })).not.toBeInTheDocument();
 });

@@ -3,6 +3,10 @@
 - Made from an accepted quotation (won, P15-06) by a Sales Executive who sees it, with its
   customer, terms, discount and prices carried over: each line's price is the quotation's
   price for that quantity (its quantity breaks apply), so prices are never typed again.
+- Or made from a confirmed sales order, for the whole order, at any time: before, during or
+  after its deliveries, also a repeat order with no quotation (owner, 26 Dec 2026). Its lines
+  are the order's lines at the order's prices. It is still not a tax invoice: the tax invoice
+  covers only what has been delivered.
 - Numbered PI{YY}{MM}{DD}-{XX} (owner, 31 Oct 2026) on creation, in the saving transaction
   (rule 10); dated the day it is made, with the exchange rate of that day.
 - Changed by its creator while a draft; then issued, and from then on never changed
@@ -31,7 +35,15 @@ from apps.masters.models import CompanyAccount, Customer
 from apps.masters.services import MastersError, mark_used
 
 from . import pricing
-from .models import CustomerAdvance, ProformaInvoice, ProformaLine, Quotation, QuotationLine
+from .models import (
+    CustomerAdvance,
+    ProformaInvoice,
+    ProformaLine,
+    Quotation,
+    QuotationLine,
+    SalesOrder,
+    SalesOrderLine,
+)
 from .services import SalesError, _decimal, can_enter, sales_tax_code, sees_all
 from .services import visible as visible_quotations
 
@@ -39,6 +51,13 @@ CENT = Decimal("0.01")
 QTY = Decimal("0.001")
 P = ProformaInvoice.Status
 BANK_KINDS = (CompanyAccount.Kind.CURRENT, CompanyAccount.Kind.SAVINGS)
+# A sales order a proforma can be made from: confirmed, before or after its deliveries.
+ORDER_CONFIRMED = (
+    SalesOrder.Status.OPEN,
+    SalesOrder.Status.PARTLY_DELIVERED,
+    SalesOrder.Status.DELIVERED,
+    SalesOrder.Status.COMPLETED,
+)
 
 
 @dataclass
@@ -52,6 +71,7 @@ class LineInput:
     carton_length_cm: object = None
     carton_width_cm: object = None
     carton_height_cm: object = None
+    order_line: SalesOrderLine | None = None
 
 
 # --- Who may do what --------------------------------------------------------------------
@@ -106,13 +126,40 @@ def _optional(value, what: str, step: Decimal) -> Decimal | None:
     return _decimal(value, what, step, positive=False)
 
 
-def _check_line(n: int, line: LineInput, quotation: Quotation) -> dict:
+def _check_line(n: int, line: LineInput, proforma_source: Quotation | SalesOrder) -> dict:
+    """A line checked against what the proforma is made of: a line of its quotation at the
+    quotation's price for the quantity, or a line of its sales order at the order's price."""
     where = f"Line {n}: "
-    source = line.quotation_line
-    if not isinstance(source, QuotationLine) or source.quotation_id != quotation.pk:
-        raise SalesError(where + "choose a line of the quotation.")
-    if source.is_part:
-        raise SalesError(where + "a part of a set is offered with its set.")
+    if isinstance(proforma_source, SalesOrder):
+        ordered = line.order_line
+        if not isinstance(ordered, SalesOrderLine) or ordered.order_id != proforma_source.pk:
+            raise SalesError(where + "choose a line of the sales order.")
+        source = ordered.quotation_line
+        copied = {
+            "order_line": ordered,
+            "quotation_line": source,
+            "description": ordered.description,
+            "drawing_no": ordered.drawing_no,
+            "drawing_rev": ordered.drawing_rev,
+            "unit": ordered.unit,
+            "is_tooling": ordered.is_tooling,
+            "tax_code": ordered.tax_code,
+        }
+    else:
+        source = line.quotation_line
+        if not isinstance(source, QuotationLine) or source.quotation_id != proforma_source.pk:
+            raise SalesError(where + "choose a line of the quotation.")
+        if source.is_part:
+            raise SalesError(where + "a part of a set is offered with its set.")
+        copied = {
+            "quotation_line": source,
+            "description": source.description,
+            "drawing_no": source.drawing_no,
+            "drawing_rev": source.drawing_rev,
+            "unit": source.unit,
+            "is_tooling": source.is_tooling,
+            "tax_code": sales_tax_code(source.quotation.customer, source.tax_code),
+        }
     try:
         quantity = _decimal(line.quantity, "quantity", QTY, positive=True)
         cartons = _optional(line.cartons, "number of cartons", Decimal("1"))
@@ -132,18 +179,11 @@ def _check_line(n: int, line: LineInput, quotation: Quotation) -> dict:
     net, gross = packing["net_weight_kg"], packing["gross_weight_kg"]
     if net is not None and gross is not None and gross < net:
         raise SalesError(where + "the gross weight cannot be less than the net weight.")
-    return {
-        "quotation_line": source,
-        "description": source.description,
-        "drawing_no": source.drawing_no,
-        "drawing_rev": source.drawing_rev,
-        "quantity": quantity,
-        "unit": source.unit,
-        "unit_price": price_for(source, quantity),
-        "is_tooling": source.is_tooling,
-        "tax_code": sales_tax_code(source.quotation.customer, source.tax_code),
-        **packing,
-    }
+    if isinstance(proforma_source, SalesOrder):
+        unit_price = copied["order_line"].unit_price
+    else:
+        unit_price = price_for(source, quantity)
+    return {**copied, "quantity": quantity, "unit_price": unit_price, **packing}
 
 
 def _header(values: dict, proforma: ProformaInvoice) -> dict:
@@ -302,6 +342,74 @@ def create(user: User, quotation: Quotation, *, again: bool = False) -> Proforma
         return proforma
 
 
+def from_order(user: User, order: SalesOrder, *, again: bool = False) -> ProformaInvoice:
+    """A draft proforma for a whole confirmed sales order, at any time: before, during or
+    after its deliveries, also a repeat order with no quotation (owner, 26 Dec 2026). Its lines
+    are the order's lines, quantities and prices, with the order's terms. A second one for the
+    same order is asked for first."""
+    from .orders import visible as visible_orders
+
+    if not can_enter(user):
+        raise SalesError("You cannot make proformas.")
+    if not visible_orders(user).filter(pk=order.pk).exists():
+        raise SalesError("You cannot see this sales order.")
+    if order.status not in ORDER_CONFIRMED:
+        raise SalesError(
+            f"Sales order {order.number} is {order.get_status_display().lower()}: a proforma is "
+            "made from a confirmed order."
+        )
+    existing = [
+        p.number
+        for p in ProformaInvoice.objects.filter(sales_order=order).exclude(status=P.CANCELLED)
+    ]
+    if existing and not again:
+        raise SalesError(
+            f"{', '.join(existing)} already {'exists' if len(existing) == 1 else 'exist'} "
+            "for this sales order. Make another proforma?"
+        )
+    today = timezone.localdate()
+    try:
+        lookup = currencies.rate_on(order.currency, today)
+    except MastersError as error:
+        raise SalesError(str(error)) from None
+    customer = order.customer
+    with audit_context("proforma_created"), transaction.atomic():
+        try:
+            number = allocate("proforma", division=order.division, on_date=today)
+        except NumberSeriesError as error:
+            raise SalesError(str(error)) from None
+        contact = order.contact if order.contact and order.contact.is_active else None
+        proforma = ProformaInvoice.objects.create(
+            number=number,
+            sales_order=order,
+            customer=customer,
+            contact=contact,
+            division=order.division,
+            issue_date=today,
+            currency=order.currency,
+            exchange_rate=lookup.rate,
+            rate_date=lookup.rate_date,
+            customer_po=order.customer_po,
+            payment_terms=order.payment_terms,
+            incoterm=order.incoterm,
+            port_of_destination=customer.port_of_destination if customer.is_export else "",
+            notes=order.notes,
+            discount_pct=order.discount_pct,
+            sscl_in_price=order.sscl_in_price,
+            created_by=user,
+        )
+        checked = [
+            _check_line(n, LineInput(None, line.quantity, order_line=line), order)
+            for n, line in enumerate(
+                order.lines.select_related("tax_code", "quotation_line"), start=1
+            )
+        ]
+        _fill(proforma, checked)
+        currencies.mark_rate_used(lookup)
+        customers.mark_used(customer)
+        return proforma
+
+
 def save(user: User, proforma: ProformaInvoice, *, lines: list[LineInput], **values):
     """Change a draft: its terms, export details, bank account, advance %, discount, and its
     lines (quantities from the quotation's lines, with their packing)."""
@@ -311,11 +419,13 @@ def save(user: User, proforma: ProformaInvoice, *, lines: list[LineInput], **val
             raise SalesError("Only the person who made a draft proforma changes it.")
         if not lines:
             raise SalesError("A proforma needs at least one line.")
-        quotation = proforma.quotation
-        checked = [_check_line(n, line, quotation) for n, line in enumerate(lines, start=1)]
-        used = [line["quotation_line"].pk for line in checked]
+        made_of = proforma.sales_order or proforma.quotation
+        checked = [_check_line(n, line, made_of) for n, line in enumerate(lines, start=1)]
+        key = "order_line" if proforma.sales_order_id else "quotation_line"
+        used = [line[key].pk for line in checked]
         if len(set(used)) != len(used):
-            raise SalesError("Each line of the quotation can appear once.")
+            what = "sales order" if proforma.sales_order_id else "quotation"
+            raise SalesError(f"Each line of the {what} can appear once.")
         for key, value in _header(values, proforma).items():
             setattr(proforma, key, value)
         _fill(proforma, checked)

@@ -239,6 +239,10 @@ def from_proforma(user: User, proforma: ProformaInvoice, *, again: bool = False)
         raise SalesError("You cannot see this proforma.")
     if proforma.status != ProformaInvoice.Status.ISSUED:
         raise SalesError("A sales order is made from an issued proforma.")
+    if proforma.sales_order_id:
+        raise SalesError(
+            f"Proforma {proforma.number} was made from sales order {proforma.sales_order.number}."
+        )
     # Round 1 retest (14 Dec 2026): every order of the proforma's quotation counts, also one
     # made straight from the quotation or from another proforma, as on the quotation page.
     _ask_again(

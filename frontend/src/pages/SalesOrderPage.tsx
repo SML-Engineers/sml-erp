@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 
 import { ApiError } from "../api/client";
 import { INCOTERMS } from "../api/customers";
@@ -24,6 +24,8 @@ import TaxTotals from "../components/TaxTotals";
 import { formatDecimal, formatQuantity } from "../lib/decimal";
 import { formatDate, formatDateTime } from "../lib/time";
 import { listQuotations } from "../api/quotations";
+import { createProformaFromOrder } from "../api/proformas";
+import AskAgain from "../components/AskAgain";
 import { cancelledNote } from "../lib/cancelled";
 import { useSure } from "../components/ConfirmDialog";
 import RelationshipMapLink from "../components/RelationshipMapLink";
@@ -83,10 +85,56 @@ export default function SalesOrderPage() {
           <Actions order={data} />
           <Deliveries order={data} />
           <Invoices order={data} />
+          {(data.can_make_proforma || data.proformas.length > 0) && <OrderProformas order={data} />}
         </>
       )}
       <ErrorLine error={order.error} />
     </main>
+  );
+}
+
+/** Proformas for the whole order, made at any time, before or after deliveries (owner, 26 Dec
+ * 2026). A proforma is not a tax invoice: that covers only what has been delivered. */
+function OrderProformas({ order }: { order: SalesOrderDetail }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const make = useMutation({
+    mutationFn: (again: boolean) => createProformaFromOrder(order.id, again),
+    onSuccess: (made) => navigate(`/proformas/${made.id}`),
+  });
+  const existing = order.proformas.filter((p) => p.status !== "cancelled").map((p) => p.number);
+  const [asking, setAsking] = useState(false);
+  return (
+    <section className="panel" aria-label={t("proformas.title")}>
+      <h2>{t("proformas.title")}</h2>
+      {order.proformas.length > 0 && (
+        <ul className="changes">
+          {order.proformas.map((p) => (
+            <li key={p.id}>
+              <Link to={`/proformas/${p.id}`}>{p.number}</Link> <span className="muted">({t(`proformas.statuses.${p.status}`)})</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {order.can_make_proforma && !asking && (
+        <>
+          <button type="button" disabled={make.isPending} onClick={() => (existing.length > 0 ? setAsking(true) : make.mutate(false))}>
+            {t("proformas.makeForOrder")}
+          </button>
+          <p className="muted">{t("proformas.forOrderHelp")}</p>
+        </>
+      )}
+      {asking && (
+        <AskAgain
+          question={t("proformas.makeAgainOrder", { numbers: existing.join(", "), count: existing.length })}
+          yes={t("proformas.makeAgainYes")}
+          busy={make.isPending}
+          onYes={() => make.mutate(true)}
+          onNo={() => setAsking(false)}
+        />
+      )}
+      <ErrorLine error={make.error} />
+    </section>
   );
 }
 

@@ -16,7 +16,7 @@ from apps.masters.models import CompanyAccount
 
 from . import orders, proforma_email, proforma_printing, proformas, services
 from .document_pdf import screen_taxes
-from .models import ProformaInvoice, QuotationLine, SalesOrder
+from .models import ProformaInvoice, QuotationLine, SalesOrder, SalesOrderLine
 from .services import SalesError
 from .services import visible as visible_quotations
 
@@ -47,7 +47,13 @@ def _summary(p: ProformaInvoice) -> dict:
         "status": p.status,
         "division": p.division.code,
         "customer": {"id": p.customer_id, "code": p.customer.code, "name": p.customer.name},
-        "quotation": {"id": p.quotation_id, "label": p.quotation.label},
+        "quotation": None
+        if p.quotation_id is None
+        else {"id": p.quotation_id, "label": p.quotation.label},
+        # Made from a sales order instead (owner, 26 Dec 2026).
+        "sales_order": None
+        if p.sales_order_id is None
+        else {"id": p.sales_order_id, "number": p.sales_order.number},
         "currency": p.currency.code,
         "total_amount": str(p.total_amount),
         "total_lkr": str(p.total_lkr),
@@ -104,7 +110,11 @@ def _detail(p: ProformaInvoice, user) -> dict:
         "lines": [
             {
                 "line_no": line.line_no,
-                "quotation_line": line.quotation_line_id,
+                # The line it was made from: a quotation line, or on a proforma made from a
+                # sales order, the order's line (see "quotation_lines").
+                "quotation_line": line.order_line_id
+                if p.sales_order_id
+                else line.quotation_line_id,
                 "description": line.description,
                 "drawing_no": line.drawing_no,
                 "drawing_rev": line.drawing_rev,
@@ -133,8 +143,11 @@ def _detail(p: ProformaInvoice, user) -> dict:
             for line in p.lines.all()
         ],
         "packing_totals": {key: _text(value) for key, value in totals.items()},
-        # The quotation's lines it can be made of, with their prices and breaks.
-        "quotation_lines": [
+        # The lines it can be made of, with their prices and breaks: the quotation's, or on a
+        # proforma made from a sales order, the order's (at the order's price, no breaks).
+        "quotation_lines": _order_lines(p)
+        if p.sales_order_id
+        else [
             {
                 "id": line.id,
                 "line_no": line.line_no,
@@ -183,12 +196,30 @@ def _detail(p: ProformaInvoice, user) -> dict:
             .filter(quotation_id=p.quotation_id)
             .exclude(status=SalesOrder.Status.CANCELLED)
             .order_by("number")
-        ],
+        ]
+        if p.quotation_id
+        else [],
+        # A proforma made from a sales order already has its order.
         "can_make_sales_order": p.status == ProformaInvoice.Status.ISSUED
+        and p.sales_order_id is None
         and services.can_enter(user)
         and p.created_by_id == user.pk,
     }
     return body
+
+
+def _order_lines(p: ProformaInvoice) -> list[dict]:
+    return [
+        {
+            "id": line.id,
+            "line_no": line.line_no,
+            "description": line.description,
+            "quantity": str(line.quantity),
+            "unit_price": str(line.unit_price),
+            "breaks": [],
+        }
+        for line in p.sales_order.lines.all()
+    ]
 
 
 class PackingFields(serializers.Serializer):
@@ -239,7 +270,8 @@ class ProformaListView(_Sales):
     def get(self, request):
         rows = (
             proformas.visible(request.user)
-            .select_related("division", "customer", "quotation", "currency", "created_by")
+            .select_related("division", "customer", "quotation", "sales_order", "currency")
+            .select_related("created_by")
             .select_related("cancelled_by")
             .annotate(
                 has_order=Exists(
@@ -253,17 +285,28 @@ class ProformaListView(_Sales):
             rows = rows.filter(status__in=request.query_params["status"].split(","))
         if request.query_params.get("quotation"):
             rows = rows.filter(quotation_id=request.query_params["quotation"])
+        if request.query_params.get("sales_order"):
+            rows = rows.filter(sales_order_id=request.query_params["sales_order"])
         return Response([_summary(p) for p in rows[:2000]])
 
     def post(self, request):
+        again = request.data.get("again") is True
+        if request.data.get("sales_order") is not None:
+            # The whole sales order, at any time (owner, 26 Dec 2026).
+            order = orders.visible(request.user).filter(pk=request.data["sales_order"]).first()
+            if order is None:
+                return _error("Choose one of your sales orders.")
+            try:
+                made = proformas.from_order(request.user, order, again=again)
+            except SalesError as error:
+                return _error(error)
+            return Response(_detail(made, request.user), status=status.HTTP_201_CREATED)
         quotation_id = request.data.get("quotation")
         quotation = visible_quotations(request.user).filter(pk=quotation_id).first()
         if quotation is None:
             return _error("Choose one of your accepted quotations.")
         try:
-            made = proformas.create(
-                request.user, quotation, again=request.data.get("again") is True
-            )
+            made = proformas.create(request.user, quotation, again=again)
         except SalesError as error:
             return _error(error)
         return Response(_detail(made, request.user), status=status.HTTP_201_CREATED)
@@ -280,8 +323,13 @@ class ProformaDetailView(_Sales):
         values = dict(data.validated_data)
         lines = []
         for row in values.pop("lines"):
-            source = QuotationLine.objects.filter(pk=row.pop("quotation_line")).first()
-            lines.append(proformas.LineInput(quotation_line=source, **row))
+            pk_ = row.pop("quotation_line")
+            if proforma.sales_order_id:  # the id is the order's line (see _detail)
+                ordered = SalesOrderLine.objects.filter(pk=pk_).first()
+                lines.append(proformas.LineInput(None, order_line=ordered, **row))
+            else:
+                source = QuotationLine.objects.filter(pk=pk_).first()
+                lines.append(proformas.LineInput(quotation_line=source, **row))
         if "bank_account" in values:
             pk_ = values["bank_account"]
             values["bank_account"] = (

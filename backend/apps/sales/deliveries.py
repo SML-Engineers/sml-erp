@@ -246,57 +246,6 @@ def sets_invoiceable(line: SalesOrderLine, *, besides: DeliveryNote | None = Non
     return max(line.quantity - taken, Decimal("0"))
 
 
-def can_invoice_whole_set(user: User, row: DeliveryNoteLine) -> bool:
-    from . import invoices
-
-    return (
-        row.note.status in COUNTED
-        and row.set_parts.exists()
-        and not hasattr_invoice(row)
-        and sets_invoiceable(row.order_line) > 0
-        and invoices.can_prepare(user)
-    )
-
-
-def hasattr_invoice(row: DeliveryNoteLine) -> bool:
-    return DeliveryNoteLine.objects.filter(pk=row.pk, invoice_line__isnull=False).exists()
-
-
-def invoice_whole_set(user: User, note: DeliveryNote, row_id: int, reason: str) -> DeliveryNote:
-    """The customer agreed to be invoiced for the full set before its last parts are delivered
-    (owner, 25 Dec 2026): this note's set line takes every set not yet invoiced, so the next
-    invoice charges them; the parts still to come stay on the order and are delivered as
-    usual (their stock and cost leave only then), and are never invoiced again."""
-    from . import invoices
-
-    reason = (reason or "").strip()
-    if not reason:
-        raise SalesError("Say what the customer agreed, e.g. Full invoice agreed by phone.")
-    if not invoices.can_prepare(user):
-        raise SalesError("Only Sales or the Accountant prepare tax invoices.")
-    with audit_context("set_invoiced_in_full", reason), transaction.atomic():
-        note = DeliveryNote.objects.select_for_update().get(pk=note.pk)
-        row = note.lines.select_related("order_line").filter(pk=row_id).first()
-        if row is None or not row.set_parts.exists():
-            raise SalesError("Choose a set line of this delivery note.")
-        if note.status not in COUNTED:
-            raise SalesError("Issue the delivery note first.")
-        if hasattr_invoice(row):
-            raise SalesError("This line is already on a tax invoice.")
-        SalesOrderLine.objects.select_for_update().filter(pk=row.order_line_id).first()
-        left = sets_invoiceable(row.order_line)
-        if left <= 0:
-            raise SalesError(f"Line {row.order_line.line_no}: every set is already invoiced.")
-        row.invoice_quantity += left
-        row.whole_set_by = user
-        row.whole_set_at = timezone.now()
-        row.whole_set_reason = reason[:300]
-        row.save(
-            update_fields=["invoice_quantity", "whole_set_by", "whole_set_at", "whole_set_reason"]
-        )
-        return note
-
-
 def set_text(row: DeliveryNoteLine) -> str:
     """For the printed note: what a set holds and the pieces of each part on this note."""
     from .services import set_contents
@@ -502,7 +451,7 @@ def _recheck_sets(note: DeliveryNote) -> None:
         for x in here:
             now[x.part_id] += x.quantity
         sets = complete_sets(line, parts, now) - complete_sets(line, parts, had)
-        # A set already invoiced in full (customer agreed) is not invoiced again.
+        # A set invoiced in full early (before 26 Dec 2026) is not invoiced again.
         billed = min(sets, sets_invoiceable(line, besides=note))
         if (sets, billed) != (row.quantity, row.invoice_quantity):
             row.quantity = sets

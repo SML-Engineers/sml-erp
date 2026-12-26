@@ -777,7 +777,7 @@ Some quotations sell several parts together, e.g. "1 set = 3 pcs, quantity 1".
 - Each part is made on its own job order, counted in pieces of that part (a set is not made on a moulding production order).
 - **Part deliveries** (owner, 25 Dec 2026: "sometimes we deliver it partially"): a delivery note gives the pieces of each part going now, or a number of whole sets. The order shows each part delivered and still to come. Each part leaves finished stock as its own item.
 - A set is normally **invoiced when whole**: a delivery note counts the sets it completes, and only those are invoiced. An earlier part delivery of a set is cancelled only after the later ones.
-- **Full invoice before the last parts** (owner, 25 Dec 2026: "if customer agrees to receive the full invoice, we give him the full invoice"): on an issued delivery note that sent part of a set, Sales or the Accountant can choose **Invoice the full set now**, saying what the customer agreed. The next invoice then charges every set not yet invoiced; the parts still to come stay on the order, are delivered later (their stock and cost leave only then) and are never invoiced again. The customer may pay that invoice in full or in part, as with any invoice.
+- **Only what has been delivered is invoiced** (owner, 26 Dec 2026: "allow them to create the invoice only for the items delivered. but allow them to create a P/I for the whole order at any time"). The full invoice of a set before its last parts, briefly allowed on 25 Dec 2026, is out of use; an early invoice already issued stays and still opens and prints. Complete sets from a part delivery are invoiced straight away. For the whole order, before or after deliveries, make a **proforma invoice from the sales order** (section 5.2); it is not a tax invoice and posts nothing.
 
 **Controls and tracking**
 
@@ -793,6 +793,7 @@ Some quotations sell several parts together, e.g. "1 set = 3 pcs, quantity 1".
 ### 5.2 Proforma invoices
 
 - Created from an accepted quotation or a sales order; prices and terms carried over.
+- From a sales order (owner, 26 Dec 2026): for the whole order at any time, before, during or after its deliveries, also a repeat order with no quotation; the order's lines, quantities and prices, which a draft can change. It shows the sales order instead of the quotation, and no sales order is made from it.
 - Used to request an advance payment, or for the customer's import, LC or bank documents.
 - **Not an accounting entry.** Issuing it records no sale and no receivable.
 - Own number series in the old style, PI{YY}{MM}{DD}-{XX}, e.g. PI261031-01 (owner's decision, 31 Oct 2026), and clearly titled "Proforma Invoice". Discount as on quotations.

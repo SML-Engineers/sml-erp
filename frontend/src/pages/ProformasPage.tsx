@@ -58,7 +58,7 @@ export default function ProformasPage() {
             },
             { id: "date", header: t("vouchers.date"), value: (r) => r.issue_date },
             { id: "customer", header: t("quotations.customer"), value: (r) => r.customer.name },
-            { id: "quotation", header: t("quotations.quotation"), value: (r) => r.quotation.label },
+            { id: "quotation", header: t("quotations.quotation"), value: (r) => r.quotation?.label ?? r.sales_order?.number ?? "" },
             {
               id: "total",
               header: t("vouchers.total"),

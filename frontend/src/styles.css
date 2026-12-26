@@ -479,8 +479,13 @@ tr.flagged {
   padding: 6px 10px;
 }
 
-.menu-toggle {
+/* On a computer the button puts the whole menu away for more room (owner, 26 Dec 2026). */
+.menu-hidden .sidebar {
   display: none;
+}
+
+.menu-hidden .content {
+  margin-left: 0;
 }
 
 .sidebar {
@@ -504,12 +509,52 @@ tr.flagged {
 
 /* Owner, 10 Nov 2026: the group headings in black bold, a little larger, easy to see. */
 .menu-section h2 {
-  margin: 18px 20px 6px;
+  margin: 10px 0 0;
   font-size: 0.875rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--color-heading);
+}
+
+/* Owner, 26 Dec 2026: each heading opens and closes its section. */
+.menu-heading {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 16px 8px 20px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-heading:hover {
+  background: var(--color-surface-alt);
+}
+
+.menu-chevron {
+  font-size: 1rem;
+  color: var(--color-muted);
+  transition: transform 0.15s ease;
+}
+
+.menu-section.closed .menu-chevron {
+  transform: rotate(-90deg);
+}
+
+.menu-all {
+  display: flex;
+  gap: 16px;
+  padding: 0 20px;
+  font-size: 0.8125rem;
 }
 
 /* A sub-heading inside a menu section (the Reports menu's areas). */
@@ -695,8 +740,8 @@ tr.flagged {
 
 /* Phones and small tablets: the menu slides in over the page */
 @media (max-width: 900px) {
-  .menu-toggle {
-    display: inline-block;
+  .menu-hidden .sidebar {
+    display: block;
   }
 
   .sidebar {
